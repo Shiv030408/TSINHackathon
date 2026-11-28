@@ -24,6 +24,8 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
 | `GET /assets/{id}` | T3 | `AssetOverview` |
 | `POST /fairprice/compare` | T4 | `FairPriceResult` |
+| `GET /fairprice/market-prices` | T4 | `MarketPricesResponse` — NABC farm-gate quotes (`?crop=&limit=&refresh=`) |
+| `POST /fairprice/analyse-offer` | T4 | `AnalyseOfferResponse` — deterministic single-offer net + NABC reference |
 | `GET /insights/{id}` | T2 | `InsightsResponse` |
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
 | `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing / empty reply, 504 on timeout) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
@@ -74,6 +76,49 @@ type FairPriceResult = {
   extra_vs_highest_headline_thb: number;  // "the highest sticker price isn't the best deal"
   summary_th: string;                     // filled by the T4 router via LLM; engine leaves it ""
   summary_en?: string;                    // UI prefers this when lang=en
+};
+
+/** Published NABC farm-gate / market quote — never invented. */
+type MarketPriceQuote = {
+  crop?: string;
+  product: string;
+  product_name_th: string; product_name_en: string;
+  market_th: string; market_en: string;
+  province_th: string; province_en: string;
+  price_thb_per_kg?: number;
+  low_thb_per_kg?: number; high_thb_per_kg?: number;
+  price_raw: number; unit_raw: string; unit: string;
+  date: string;  // YYYY-MM-DD
+  n_markets?: number;
+  source: string; source_url: string;
+  period: string;  // daily | weekly | monthly
+};
+
+type MarketPricesResponse = {
+  quotes: MarketPriceQuote[];
+  refreshed: boolean;
+  disclaimer_th: string; disclaimer_en: string;
+};
+
+type AnalyseOfferRequest = {
+  crop: string; quantity_kg: number; offer_thb_per_kg: number;
+  transport_thb?: number; distance_km?: number;
+  transport_cost_per_km_thb?: number; truck_capacity_kg?: number; round_trip?: boolean;
+  commission_pct?: number; fixed_fees_thb?: number; quality_deduction_pct?: number;
+  days_to_payment?: number; grade_label?: string; payment_terms?: string;
+};
+
+type AnalyseOfferResponse = {
+  crop: string; quantity_kg: number; offer_thb_per_kg: number;
+  gross_thb: number; transport_thb: number; commission_thb: number;
+  fixed_fees_thb: number; quality_deduction_thb: number; payment_delay_cost_thb: number;
+  net_thb: number; net_thb_per_kg: number; days_to_payment: number;
+  grade_label?: string; payment_terms?: string;
+  reference_thb_per_kg?: number; reference_date?: string; reference_source?: string;
+  reference_low_thb_per_kg?: number; reference_high_thb_per_kg?: number;
+  vs_reference_thb_per_kg?: number; vs_reference_net_thb_per_kg?: number;
+  disclaimer_th: string; disclaimer_en: string;
+  explanation_th: string; explanation_en: string;
 };
 
 type InsightCard = {

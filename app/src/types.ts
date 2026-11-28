@@ -66,6 +66,80 @@ export type FairPriceResult = {
   summary_en?: string;
 };
 
+export type MarketPriceQuote = {
+  crop?: string;
+  product: string;
+  product_name_th: string;
+  product_name_en: string;
+  market_th: string;
+  market_en: string;
+  province_th: string;
+  province_en: string;
+  price_thb_per_kg?: number;
+  low_thb_per_kg?: number;
+  high_thb_per_kg?: number;
+  price_raw: number;
+  unit_raw: string;
+  unit: string;
+  date: string;
+  n_markets?: number;
+  source: string;
+  source_url: string;
+  period: string;
+};
+
+export type MarketPricesResponse = {
+  quotes: MarketPriceQuote[];
+  refreshed: boolean;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
+export type AnalyseOfferRequest = {
+  crop: string;
+  quantity_kg: number;
+  offer_thb_per_kg: number;
+  transport_thb?: number;
+  distance_km?: number;
+  transport_cost_per_km_thb?: number;
+  truck_capacity_kg?: number;
+  round_trip?: boolean;
+  commission_pct?: number;
+  fixed_fees_thb?: number;
+  quality_deduction_pct?: number;
+  days_to_payment?: number;
+  grade_label?: string;
+  payment_terms?: string;
+};
+
+export type AnalyseOfferResponse = {
+  crop: string;
+  quantity_kg: number;
+  offer_thb_per_kg: number;
+  gross_thb: number;
+  transport_thb: number;
+  commission_thb: number;
+  fixed_fees_thb: number;
+  quality_deduction_thb: number;
+  payment_delay_cost_thb: number;
+  net_thb: number;
+  net_thb_per_kg: number;
+  days_to_payment: number;
+  grade_label?: string;
+  payment_terms?: string;
+  reference_thb_per_kg?: number;
+  reference_date?: string;
+  reference_source?: string;
+  reference_low_thb_per_kg?: number;
+  reference_high_thb_per_kg?: number;
+  vs_reference_thb_per_kg?: number;
+  vs_reference_net_thb_per_kg?: number;
+  disclaimer_th: string;
+  disclaimer_en: string;
+  explanation_th: string;
+  explanation_en: string;
+};
+
 export type InsightCard = {
   id: string;
   type:

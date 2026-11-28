@@ -7,6 +7,8 @@ import type {
   AffordabilityResult,
   AgentChatResponse,
   AgentVoiceResponse,
+  AnalyseOfferRequest,
+  AnalyseOfferResponse,
   AssetOverview,
   FairPriceRequest,
   FairPriceResult,
@@ -14,6 +16,7 @@ import type {
   HarvestPrediction,
   HealthResponse,
   InsightsResponse,
+  MarketPricesResponse,
 } from '../types';
 
 const USE_MOCKS =
@@ -113,6 +116,34 @@ export const client = {
   async compareFairPrice(body: FairPriceRequest): Promise<FairPriceResult> {
     if (USE_MOCKS) return mocks.fairprice;
     return apiFetch('/fairprice/compare', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  async getMarketPrices(opts?: {
+    crop?: string;
+    limit?: number;
+    refresh?: boolean;
+  }): Promise<MarketPricesResponse> {
+    if (USE_MOCKS) {
+      return {
+        quotes: [],
+        refreshed: false,
+        disclaimer_th: 'ราคาอ้างอิงจาก NABC ไม่ใช่การรับประกันข้อเสนอจากผู้ซื้อรายใด',
+        disclaimer_en: 'NABC reference prices are not a guaranteed buyer offer.',
+      };
+    }
+    const q = new URLSearchParams();
+    if (opts?.crop) q.set('crop', opts.crop);
+    if (opts?.limit != null) q.set('limit', String(opts.limit));
+    if (opts?.refresh) q.set('refresh', 'true');
+    const qs = q.toString();
+    return apiFetch(`/fairprice/market-prices${qs ? `?${qs}` : ''}`);
+  },
+
+  async analyseOffer(body: AnalyseOfferRequest): Promise<AnalyseOfferResponse> {
+    return apiFetch('/fairprice/analyse-offer', {
       method: 'POST',
       body: JSON.stringify(body),
     });

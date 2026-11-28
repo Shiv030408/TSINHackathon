@@ -187,3 +187,137 @@ def load_daily(crop: str, path: Path = DATASET_PATH) -> list[tuple[date, float]]
                 rows.append((date.fromisoformat(r["date"]), float(r["price_thb_per_kg"])))
     rows.sort()
     return rows
+
+
+# Display helpers for FairPrice (never invent prices — empty list if missing).
+SOURCE_URL = NABC_URL
+SOURCE_LABEL = "NABC farm-prices dashboard"
+# National series: dashboard publishes median/low/high across buying markets.
+MARKET_TH = "ราคาที่เกษตรกรขายได้ (มัธยฐาน NABC)"
+MARKET_EN = "NABC farm-gate median"
+PROVINCE_TH = "ประเทศไทย"
+PROVINCE_EN = "Thailand"
+
+PRODUCT_LABEL_TH: dict[str, str] = {
+    "rice_hommali": "ข้าวเปลือกเจ้าหอมมะลิ 105",
+    "cassava25": "มันสำปะหลังสด เชื้อแป้ง 25%",
+    "maize145": "ข้าวโพดเลี้ยงสัตว์ ความชื้น 14.5%",
+    "palm_ffb15": "ปาล์มน้ำมัน",
+    "rubber_sheet3": "ยางพาราแผ่นดิบ ชั้น 3",
+}
+PRODUCT_LABEL_EN: dict[str, str] = {
+    "rice_hommali": "Hom Mali 105 paddy",
+    "cassava25": "Fresh cassava root 25% starch",
+    "maize145": "Maize 14.5% moisture",
+    "palm_ffb15": "Oil palm FFB",
+    "rubber_sheet3": "RSS3 rubber sheet",
+}
+
+
+def load_points(crop: str, path: Path = DATASET_PATH) -> list[PricePoint]:
+    """Full PricePoint rows for a crop, oldest first."""
+    if not path.exists():
+        return []
+    out: list[PricePoint] = []
+    with path.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r.get("crop") != crop:
+                continue
+            try:
+                out.append(
+                    PricePoint(
+                        date=date.fromisoformat(r["date"]),
+                        product=r["product"],
+                        crop=r["crop"] or None,
+                        unit=r["unit"],
+                        median=float(r["median"]),
+                        low=float(r["low"]) if r.get("low") not in (None, "") else None,
+                        high=float(r["high"]) if r.get("high") not in (None, "") else None,
+                        n_markets=int(r["n_markets"]) if r.get("n_markets") not in (None, "") else None,
+                    )
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+    out.sort(key=lambda p: p.date)
+    return out
+
+
+def latest_point(crop: str, path: Path = DATASET_PATH) -> PricePoint | None:
+    pts = load_points(crop, path)
+    return pts[-1] if pts else None
+
+
+def quote_dict(p: PricePoint) -> dict[str, Any]:
+    """API-shaped row for FairPrice market list. Prices are real NABC values only."""
+    per_kg = p.price_thb_per_kg
+    low_kg = (
+        round(p.low / PRODUCT_MAP[p.product][1], 4)
+        if p.low is not None and p.product in PRODUCT_MAP
+        else None
+    )
+    high_kg = (
+        round(p.high / PRODUCT_MAP[p.product][1], 4)
+        if p.high is not None and p.product in PRODUCT_MAP
+        else None
+    )
+    return {
+        "crop": p.crop,
+        "product": p.product,
+        "product_name_th": PRODUCT_LABEL_TH.get(p.product, p.product),
+        "product_name_en": PRODUCT_LABEL_EN.get(p.product, p.product),
+        "market_th": MARKET_TH,
+        "market_en": MARKET_EN,
+        "province_th": PROVINCE_TH,
+        "province_en": PROVINCE_EN,
+        "price_thb_per_kg": per_kg,
+        "low_thb_per_kg": low_kg,
+        "high_thb_per_kg": high_kg,
+        "price_raw": p.median,
+        "unit_raw": p.unit,
+        "unit": "บาท/กก.",
+        "date": p.date.isoformat(),
+        "n_markets": p.n_markets,
+        "source": SOURCE_LABEL,
+        "source_url": SOURCE_URL,
+        "period": "daily",
+    }
+
+
+def market_quotes(
+    crop: str | None = None,
+    *,
+    limit: int = 14,
+    path: Path = DATASET_PATH,
+) -> list[dict[str, Any]]:
+    """Newest-first quotes. If crop is None, latest point for each mapped crop."""
+    crops = [crop] if crop else sorted({c for c, _ in PRODUCT_MAP.values() if c})
+    rows: list[dict[str, Any]] = []
+    for c in crops:
+        if not c:
+            continue
+        pts = load_points(c, path)
+        if not pts:
+            continue
+        # Newest first, capped
+        for p in reversed(pts[-max(1, limit) :]):
+            rows.append(quote_dict(p))
+    return rows
+
+
+def try_refresh_from_network(timeout: float = 25.0) -> int:
+    """Fetch live dashboard and overwrite CSV. Returns row count, or -1 on failure."""
+    import httpx
+
+    try:
+        resp = httpx.get(
+            NABC_URL,
+            timeout=timeout,
+            follow_redirects=True,
+            headers={"User-Agent": "HarvestLens/0.1 (hackathon fairprice)"},
+        )
+        resp.raise_for_status()
+        points = parse_dashboard(resp.text)
+        write_csv(points)
+        return len(points)
+    except Exception:
+        return -1
