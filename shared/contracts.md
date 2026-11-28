@@ -19,7 +19,8 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | Method & path | Owner | Returns |
 |---|---|---|
 | `GET /health` | T1 | `{ ok: true, llm_configured: boolean }` (no secret) |
-| `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number }` |
+| `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number, tts_configured: boolean }` |
+| `POST /agent/tts` | T5 | `{ audio_base64, content_type, source: "elevenlabs"\|"none" }` for `{ text, lang: "en"\|"th" }` — ElevenLabs TTS (`ELEVENLABS_API_KEY`); empty audio when key missing (client falls back to on-device speech) |
 | `GET /farmers/{id}/summary` | T1 | farmer profile + cash, savings, debt |
 | `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
 | `POST /harvest/income-calc` | T3 | `HarvestIncomeResponse` — farmer-entered qty × price (optional NABC price) |
@@ -31,7 +32,7 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `GET /insights/{id}` | T2 | `InsightsResponse` |
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
 | `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing / empty reply, 504 on timeout) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
-| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — same LLM key rules as chat |
+| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — Whisper STT + same LLM key rules as chat; spoken playback via `/agent/tts` |
 | `POST /onboarding/detect-parcels` | T1 | Multipart `file` (satellite image) → `DetectParcelsResponse` via Gemini vision (`GEMINI_API_KEY`). Normalized 0–1 boxes only; farmer labels crops in-app. Template boxes when key missing / failure. |
 | `POST /onboarding/extract-records` | T1 | Multipart `files` (images) + optional `hint` → `ExtractRecordsResponse` via Gemini vision (`GEMINI_API_KEY`). Always `verified: false`. Empty template fallback when key missing. |
 | `POST /onboarding/organise-history` | T1 | `{ records: ExtractedRecordItem[] }` → rolled-up `FinancialHistorySummary` (sums only; no invented prices) |
@@ -258,5 +259,12 @@ type DetectParcelsResponse = {
   source: "gemini" | "fallback";
   disclaimer_th: string;
   disclaimer_en: string;
+};
+
+type AgentTtsRequest = { text: string; lang: "en" | "th" };
+type AgentTtsResponse = {
+  audio_base64: string;       // empty when ELEVENLABS_API_KEY missing / TTS failed
+  content_type: string;       // "audio/mpeg"
+  source: "elevenlabs" | "none";
 };
 ```

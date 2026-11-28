@@ -158,8 +158,86 @@ def test_agent_status_reports_llm_flag():
     body = r.json()
     assert body["ok"] is True
     assert isinstance(body["llm_configured"], bool)
+    assert isinstance(body["tts_configured"], bool)
     assert body["provider"]
     assert body["agent_llm_timeout_s"] >= 30.0
+
+
+def test_tts_endpoint_none_without_key(monkeypatch):
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    with patch("app.llm.synthesize", return_value=b"") as synth:
+        r = client.post(
+            "/agent/tts",
+            json={"text": "สวัสดีครับ", "lang": "th"},
+        )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["source"] == "none"
+    assert body["audio_base64"] == ""
+    assert body["content_type"] == "audio/mpeg"
+    synth.assert_called_once()
+
+
+def test_tts_endpoint_elevenlabs_base64():
+    fake_mp3 = b"ID3fake-mp3-bytes"
+    with patch("app.llm.synthesize", return_value=fake_mp3) as synth:
+        r = client.post(
+            "/agent/tts",
+            json={"text": "Sell after harvest.", "lang": "en"},
+        )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["source"] == "elevenlabs"
+    assert body["content_type"] == "audio/mpeg"
+    import base64
+
+    assert base64.b64decode(body["audio_base64"]) == fake_mp3
+    synth.assert_called_once_with("Sell after harvest.", lang="en")
+
+
+def test_tts_endpoint_empty_text_skips_synthesize():
+    with patch("app.llm.synthesize", return_value=b"x") as synth:
+        r = client.post("/agent/tts", json={"text": "  ", "lang": "th"})
+    assert r.status_code == 200
+    assert r.json()["source"] == "none"
+    synth.assert_not_called()
+
+
+def test_synthesize_picks_separate_voices(monkeypatch):
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID_EN", "voice-en-id")
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID_TH", "voice-th-id")
+    captured: list[str] = []
+
+    class FakeResp:
+        content = b"mp3"
+
+        def raise_for_status(self) -> None:
+            return None
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, content=None):
+            captured.append(url)
+            return FakeResp()
+
+    import app.llm as llm_mod
+
+    with patch("httpx.Client", FakeClient):
+        out_en = llm_mod.synthesize("Hello", lang="en")
+        out_th = llm_mod.synthesize("สวัสดี", lang="th")
+    assert out_en == b"mp3"
+    assert out_th == b"mp3"
+    assert any("voice-en-id" in u for u in captured)
+    assert any("voice-th-id" in u for u in captured)
 
 
 def test_chat_503_when_no_key_and_fallback_disabled(monkeypatch):

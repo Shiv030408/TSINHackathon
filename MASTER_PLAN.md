@@ -105,6 +105,9 @@ GEMINI_API_KEY=
 USE_AGENT_FALLBACK=false       # true = canned /agent replies without a key (demo only)
 LLM_TIMEOUT_S=8                # insights / FairPrice summary
 AGENT_LLM_TIMEOUT_S=32         # agent reply + Whisper (one LLM round for chat)
+ELEVENLABS_API_KEY=            # TTS EN+TH — set on Render dashboard; never commit
+ELEVENLABS_VOICE_ID_EN=        # optional override (default Rachel)
+ELEVENLABS_VOICE_ID_TH=        # optional override (default Lily)
 SUPABASE_URL=
 SUPABASE_SERVICE_KEY=
 USE_SEED_JSON=false            # true = skip Supabase and read app/seed.json (offline fallback)
