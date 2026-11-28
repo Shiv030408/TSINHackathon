@@ -193,10 +193,10 @@ def test_voice_503_when_no_key_and_fallback_disabled():
 
 def test_chat_uses_openai_complete_when_configured():
     """Tool select + reply both go through llm.complete (OpenAI path)."""
-    calls: list[str] = []
+    calls: list[dict] = []
 
-    def fake_complete(prompt, json_schema=None, *, system=None):
-        calls.append(prompt[:80])
+    def fake_complete(prompt, json_schema=None, *, system=None, timeout=None):
+        calls.append({"prompt": prompt[:80], "timeout": timeout})
         if json_schema and "tools" in str(json_schema):
             return (
                 '{"tools":[{"name":"get_harvest","args":{}},'
@@ -218,3 +218,22 @@ def test_chat_uses_openai_complete_when_configured():
     assert "Sell after harvest" in result.reply_en
     assert len(calls) >= 2  # tool selection + final reply
     assert "get_harvest" in result.used_tools or "get_insights" in result.used_tools
+    # Agent tool-select + final reply must use AGENT_LLM_TIMEOUT_S (insights tools
+    # may also call complete with the default 8s — that is fine).
+    from app import llm as llm_mod
+
+    agent_calls = [
+        c
+        for c in calls
+        if "Choose which tools" in c["prompt"] or "Using ONLY these tool results" in c["prompt"]
+    ]
+    assert len(agent_calls) >= 2
+    assert all(c["timeout"] == llm_mod.AGENT_LLM_TIMEOUT_S for c in agent_calls)
+    assert llm_mod.AGENT_LLM_TIMEOUT_S >= 20.0
+
+
+def test_agent_timeout_constants():
+    from app import llm as llm_mod
+
+    assert llm_mod.LLM_TIMEOUT_S == 8.0
+    assert llm_mod.AGENT_LLM_TIMEOUT_S >= 20.0

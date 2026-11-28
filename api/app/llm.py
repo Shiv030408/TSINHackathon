@@ -29,7 +29,10 @@ load_dotenv(_ROOT_DIR / ".env")
 # Optional documented defaults file (empty keys) — only fills still-missing names
 load_dotenv(_ROOT_DIR / ".env.example")
 
-LLM_TIMEOUT_S = 8.0
+# Default for single-shot features (insights, FairPrice summary). Agent overrides.
+LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "8") or "8")
+# Tool-select + reply (and STT) need headroom; 8s often forces silent fallback.
+AGENT_LLM_TIMEOUT_S = float(os.getenv("AGENT_LLM_TIMEOUT_S", "20") or "20")
 
 
 def provider_name() -> str:
@@ -61,14 +64,17 @@ def complete(
     json_schema: dict[str, Any] | None = None,
     *,
     system: str | None = None,
+    timeout: float | None = None,
 ) -> str:
     """Chat completion. Returns text (or JSON string if schema given).
 
     Falls back to "{}" / empty string when no API key is configured or the
-    call fails / times out (>8s).
+    call fails / times out. Default timeout is LLM_TIMEOUT_S (8s); the agent
+    passes AGENT_LLM_TIMEOUT_S (20s) for tool-calling.
     """
     empty = "{}" if json_schema else ""
     provider = _provider()
+    wait = LLM_TIMEOUT_S if timeout is None else timeout
     if not llm_configured():
         logger.info(
             "llm.complete skipped: no API key for provider=%s (set OPENAI_API_KEY or GEMINI_API_KEY)",
@@ -77,9 +83,13 @@ def complete(
         return empty
     try:
         if provider == "gemini":
-            result = _complete_gemini(prompt, json_schema, system=system)
+            result = _complete_gemini(
+                prompt, json_schema, system=system, timeout=wait
+            )
         else:
-            result = _complete_openai(prompt, json_schema, system=system)
+            result = _complete_openai(
+                prompt, json_schema, system=system, timeout=wait
+            )
         if not (result or "").strip():
             logger.warning(
                 "llm.complete returned empty content (provider=%s); callers should use fallback",
@@ -89,13 +99,19 @@ def complete(
         return result
     except Exception:
         logger.exception(
-            "llm.complete failed (provider=%s); returning empty for fallback",
+            "llm.complete failed (provider=%s, timeout=%ss); returning empty for fallback",
             provider,
+            wait,
         )
         return empty
 
 
-def transcribe(audio_bytes: bytes, lang: str = "th") -> str:
+def transcribe(
+    audio_bytes: bytes,
+    lang: str = "th",
+    *,
+    timeout: float | None = None,
+) -> str:
     """Speech-to-text. Returns "" when unavailable."""
     if not audio_bytes:
         return ""
@@ -103,10 +119,11 @@ def transcribe(audio_bytes: bytes, lang: str = "th") -> str:
     if not api_key:
         logger.info("llm.transcribe skipped: OPENAI_API_KEY not set")
         return ""
+    wait = AGENT_LLM_TIMEOUT_S if timeout is None else timeout
     try:
         import httpx
 
-        with httpx.Client(timeout=LLM_TIMEOUT_S) as client:
+        with httpx.Client(timeout=wait) as client:
             files = {"file": ("audio.m4a", audio_bytes, "audio/mp4")}
             data = {"model": "whisper-1", "language": lang}
             resp = client.post(
@@ -118,7 +135,7 @@ def transcribe(audio_bytes: bytes, lang: str = "th") -> str:
             resp.raise_for_status()
             return resp.json().get("text", "")
     except Exception:
-        logger.exception("llm.transcribe failed")
+        logger.exception("llm.transcribe failed (timeout=%ss)", wait)
         return ""
 
 
@@ -127,6 +144,7 @@ def _complete_openai(
     json_schema: dict[str, Any] | None,
     *,
     system: str | None,
+    timeout: float,
 ) -> str:
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -147,7 +165,7 @@ def _complete_openai(
     if json_schema:
         body["response_format"] = {"type": "json_object"}
 
-    with httpx.Client(timeout=LLM_TIMEOUT_S) as client:
+    with httpx.Client(timeout=timeout) as client:
         resp = client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={
@@ -165,6 +183,7 @@ def _complete_gemini(
     json_schema: dict[str, Any] | None,
     *,
     system: str | None,
+    timeout: float,
 ) -> str:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -183,7 +202,7 @@ def _complete_gemini(
     )
     body = {"contents": [{"parts": [{"text": text}]}]}
 
-    with httpx.Client(timeout=LLM_TIMEOUT_S) as client:
+    with httpx.Client(timeout=timeout) as client:
         resp = client.post(url, json=body)
         resp.raise_for_status()
         parts = resp.json()["candidates"][0]["content"]["parts"]
