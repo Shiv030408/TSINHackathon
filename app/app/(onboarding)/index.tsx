@@ -42,10 +42,10 @@ export default function WelcomeScreen() {
           }>
           <Enter>
             <View style={styles.hero}>
-              <Text style={[styles.brand, { fontFamily: active.displayBold }]}>
+              <Text style={[styles.brand, { fontFamily: active.sansSemi }]}>
                 {t.appName}
               </Text>
-              <Text style={[styles.title, { fontFamily: active.display }]}>
+              <Text style={[styles.title, { fontFamily: active.displayBold }]}>
                 {t.onboarding.welcomeTitle}
               </Text>
               <Text style={[styles.body, { fontFamily: active.sans }]}>
@@ -83,21 +83,21 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   hero: { gap: spacing.sm, paddingTop: spacing.xl },
   brand: {
-    fontSize: 14,
-    letterSpacing: 1.4,
-    textTransform: 'uppercase',
-    color: colors.accentDeep,
+    fontSize: 15,
+    letterSpacing: -0.2,
+    color: colors.primary,
     marginBottom: spacing.sm,
   },
   title: {
     ...typography.brand,
-    fontSize: 32,
-    lineHeight: 40,
+    fontSize: 34,
+    lineHeight: 41,
+    letterSpacing: 0.37,
   },
   body: {
     ...typography.body,
     fontSize: 17,
-    lineHeight: 26,
+    lineHeight: 24,
     color: colors.textSecondary,
     marginTop: spacing.sm,
   },

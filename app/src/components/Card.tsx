@@ -10,6 +10,10 @@ type Props = {
   elevated?: boolean;
 };
 
+/**
+ * Inset grouped card — secondarySystemGroupedBackground feel
+ * (color.md › Mobile system colors; lists-and-tables inset style).
+ */
 export function Card({ children, style, elevated = false }: Props) {
   return (
     <View style={[styles.card, elevated && styles.elevated, style]}>{children}</View>
@@ -19,7 +23,7 @@ export function Card({ children, style, elevated = false }: Props) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.bgElevated,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     ...continuous,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
@@ -29,6 +33,6 @@ const styles = StyleSheet.create({
   },
   elevated: {
     ...shadows.card,
-    borderColor: 'rgba(20, 61, 40, 0.10)',
+    borderColor: 'rgba(27, 67, 50, 0.08)',
   },
 });

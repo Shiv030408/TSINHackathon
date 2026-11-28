@@ -33,28 +33,18 @@ function getLinearGradient(): GradientComponent | null {
 
 const LinearGradient = getLinearGradient();
 
-/** Soft field-atmosphere gradient — solid fallback if LinearGradient unavailable. */
+/** Soft atmosphere — solid grouped-bg fallback if LinearGradient unavailable. */
 export function ScreenBackground({ children, style }: Props) {
   return (
     <View style={[styles.root, style]}>
       {LinearGradient ? (
-        <>
-          <LinearGradient
-            colors={[colors.atmosphereTop, colors.atmosphereMid, colors.atmosphereBottom]}
-            locations={[0, 0.45, 1]}
-            start={{ x: 0.1, y: 0 }}
-            end={{ x: 0.9, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={['rgba(20, 61, 40, 0.045)', 'transparent', 'rgba(184, 144, 46, 0.04)']}
-            locations={[0, 0.55, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.wash}
-            pointerEvents="none"
-          />
-        </>
+        <LinearGradient
+          colors={[colors.atmosphereTop, colors.atmosphereMid, colors.atmosphereBottom]}
+          locations={[0, 0.4, 1]}
+          start={{ x: 0.2, y: 0 }}
+          end={{ x: 0.8, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
       ) : null}
       <View style={styles.frame}>{children}</View>
     </View>
@@ -70,10 +60,7 @@ const styles = StyleSheet.create({
       default: {},
     }),
   },
-  wash: {
-    ...StyleSheet.absoluteFill,
-  },
-  /** Cap line length on wide web viewports (expo-design-system / readability). */
+  /** Cap line length on wide web viewports. */
   frame: {
     flex: 1,
     width: '100%',

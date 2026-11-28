@@ -33,7 +33,7 @@ export default function FindFarmScreen() {
             <Enter>
               <StepHint label={t.onboarding.findBadge} />
               <View style={styles.hero}>
-                <Text style={[styles.title, { fontFamily: active.display }]}>
+                <Text style={[styles.title, { fontFamily: active.displayBold }]}>
                   {t.onboarding.findTitle}
                 </Text>
                 <Text style={[styles.sub, { fontFamily: active.sans }]}>
@@ -82,20 +82,20 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { gap: spacing.lg, paddingBottom: spacing.md },
   hero: { gap: spacing.sm },
-  title: { ...typography.brand, fontSize: 30, lineHeight: 38 },
+  title: { ...typography.brand, fontSize: 34, lineHeight: 41, letterSpacing: 0.37 },
   sub: {
     ...typography.body,
     fontSize: 17,
-    lineHeight: 26,
+    lineHeight: 24,
     color: colors.textSecondary,
   },
   field: { gap: spacing.sm },
-  label: { ...typography.label },
+  label: { ...typography.label, textTransform: 'none' as const },
   input: {
     minHeight: Math.max(touchTarget + 12, 56),
-    borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSoft,
     backgroundColor: colors.bgElevated,
     paddingHorizontal: spacing.md,
     fontSize: 18,

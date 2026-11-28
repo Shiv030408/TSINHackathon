@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useLanguage } from '../i18n/LanguageContext';
-import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import { colors, continuous, radius, spacing, touchTarget, typography } from '../theme';
 import { ScreenBackground } from './ScreenBackground';
 
 type Props = {
@@ -43,9 +43,10 @@ const styles = StyleSheet.create({
     minHeight: 160,
   },
   badge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    ...continuous,
     backgroundColor: colors.dangerSoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -53,20 +54,21 @@ const styles = StyleSheet.create({
   badgeText: {
     color: colors.danger,
     fontWeight: '700',
-    fontSize: 18,
+    fontSize: 20,
   },
   text: {
     ...typography.body,
-    color: colors.danger,
+    color: colors.text,
     textAlign: 'center',
   },
   btn: {
-    minHeight: touchTarget,
-    minWidth: 120,
+    minHeight: Math.max(touchTarget, 50),
+    minWidth: 140,
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
+    ...continuous,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -74,5 +76,6 @@ const styles = StyleSheet.create({
   btnText: {
     ...typography.subtitle,
     color: colors.textOnPrimary,
+    letterSpacing: -0.4,
   },
 });
