@@ -37,7 +37,17 @@ import {
 } from '@/src/onboarding/ui';
 import { colors, continuous, radius, shadows, spacing, typography } from '@/src/theme';
 
-const CROPS: PlotCrop[] = ['jasmine_rice', 'cassava', 'sugarcane', 'beans', 'other'];
+const CROPS: PlotCrop[] = [
+  'jasmine_rice',
+  'cassava',
+  'sugarcane',
+  'maize',
+  'rubber',
+  'oil_palm',
+  'pineapple',
+  'beans',
+  'other',
+];
 
 /** Hold analysing UI at least this long even if detect finishes early. */
 const ANALYSING_MIN_MS = 3000;

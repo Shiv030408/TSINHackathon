@@ -6,10 +6,13 @@ no token needed):
   faostat_thai_monthly_prices.csv  month, series, price_thb_per_kg
       Monthly producer (farm-gate) prices, LCU/tonne / 1000. Series:
       faostat_paddy (all paddy rice, NOT Hom Mali), faostat_cassava (fresh roots),
-      faostat_maize. About 2010 onwards, with gaps (e.g. most of 2021).
+      faostat_maize, faostat_sugarcane, faostat_rubber (natural rubber, primary
+      forms), faostat_oil_palm (fresh fruit bunches), faostat_pineapple. About
+      2010 onwards (oil palm 2018), with gaps (e.g. most of 2021).
   faostat_thai_yields.csv          year, crop, yield_kg_per_ha, yield_kg_per_rai
       National yields (1 rai = 0.16 ha) for jasmine_rice (all rice), cassava,
-      sugarcane.
+      sugarcane, maize, rubber, oil_palm, pineapple (per year for the
+      perennials rubber and oil palm).
   faostat_thai_livestock_prices.csv  year, species, price_thb_per_kg_live
       Annual farm-gate live-weight ("biological") producer prices for cattle,
       buffalo, pig, chicken, duck. Used by assets.py for cattle, buffalo, pigs.
@@ -47,8 +50,12 @@ LIVESTOCK_ITEMS = {
 }
 
 PRICE_ITEMS = {"Rice": "faostat_paddy", "Cassava, fresh": "faostat_cassava",
-               "Maize (corn)": "faostat_maize"}
-YIELD_ITEMS = {"Rice": "jasmine_rice", "Cassava, fresh": "cassava", "Sugar cane": "sugarcane"}
+               "Maize (corn)": "faostat_maize", "Sugar cane": "faostat_sugarcane",
+               "Natural rubber in primary forms": "faostat_rubber",
+               "Oil palm fruit": "faostat_oil_palm", "Pineapples": "faostat_pineapple"}
+YIELD_ITEMS = {"Rice": "jasmine_rice", "Cassava, fresh": "cassava", "Sugar cane": "sugarcane",
+               "Maize (corn)": "maize", "Natural rubber in primary forms": "rubber",
+               "Oil palm fruit": "oil_palm", "Pineapples": "pineapple"}
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
           "September", "October", "November", "December"]
 RAI_PER_HA = 6.25

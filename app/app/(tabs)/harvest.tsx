@@ -39,7 +39,8 @@ import {
 } from '@/src/theme';
 import type { HarvestIncomeResponse, HarvestPrediction } from '@/src/types';
 
-const CALC_CROPS = ['jasmine_rice', 'cassava'] as const;
+// Crops with a NABC farm-gate price (the calculator's default price source).
+const CALC_CROPS = ['jasmine_rice', 'cassava', 'maize', 'rubber', 'oil_palm'] as const;
 
 // Seed data is anchored to this date (end of the 90-day price history), matching
 // demo_today() in api/app/services/harvest.py. Override with EXPO_PUBLIC_DEMO_TODAY.
@@ -53,6 +54,10 @@ const CROP: Record<string, { mono: string; th: string; en: string; color: string
   jasmine_rice: { mono: 'JR', th: 'ข้าวหอมมะลิ', en: 'Jasmine rice', color: colors.accent },
   cassava: { mono: 'CS', th: 'มันสำปะหลัง', en: 'Cassava', color: colors.assetLivestock },
   sugarcane: { mono: 'SC', th: 'อ้อย', en: 'Sugarcane', color: colors.primaryMid },
+  maize: { mono: 'MZ', th: 'ข้าวโพด', en: 'Maize', color: colors.accentDeep },
+  pineapple: { mono: 'PA', th: 'สับปะรด', en: 'Pineapple', color: colors.assetCrop },
+  rubber: { mono: 'RB', th: 'ยางพารา', en: 'Rubber', color: colors.assetEquipment },
+  oil_palm: { mono: 'OP', th: 'ปาล์มน้ำมัน', en: 'Oil palm', color: colors.assetLand },
 };
 
 // T3-only labels (shared ones come from t.harvest via useLanguage)
@@ -528,9 +533,10 @@ const styles = StyleSheet.create({
   },
   band: { position: 'absolute', top: 0, bottom: 0, borderRadius: 5 },
   marker: { position: 'absolute', top: 0, bottom: 0, width: 3, marginLeft: -1.5 },
-  chipRow: { flexDirection: 'row', gap: spacing.sm },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: touchTarget,

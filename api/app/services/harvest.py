@@ -4,8 +4,12 @@ Deterministic, no LLM. For each plot:
 
     expected_harvest_date = planted_on + CROP_CYCLE_DAYS[crop]
                             (jasmine rice: flowering in October + 30 days, see
-                            PHOTOPERIOD_FLOWERING)
+                            PHOTOPERIOD_FLOWERING; sugarcane: first mill
+                            crushing-season day >= planted + 300 days; rubber and
+                            oil palm: next month of sales once mature, see
+                            PERENNIAL_MATURITY_YEARS)
     yield_expected_kg     = area_rai * BASELINE_KG_PER_RAI[crop] * CONDITION_FACTOR[condition]
+                            (perennials: one month, i.e. the yearly baseline / 12)
     yield low / high      = expected -/+ 15%
     forecast price        = market_prices row for that crop nearest the harvest date
                             (FALLBACK_PRICE_THB_PER_KG if there are no prices)
@@ -35,8 +39,30 @@ from typing import Any, Iterable
 CROP_CYCLE_DAYS: dict[str, int] = {
     "jasmine_rice": 120,   # only used for crops not in PHOTOPERIOD_FLOWERING
     "cassava": 300,
-    "sugarcane": 365,
+    "sugarcane": 365,      # not used: see CANE_SEASON_MONTHS
+    "maize": 120,          # Thai field-corn hybrids: 110-120 days to dry harvest
+    "pineapple": 540,      # first crop: ~12 months to flower induction + ~6 to fruit
 }
+
+# Sugarcane can only be sold while the mills crush. FAOSTAT's monthly Thai
+# sugarcane prices (app/datasets/faostat_thai_monthly_prices.csv, 2010-2025)
+# exist only for November-May, and mostly December-April (Dec 14, Jan 16, Feb 14,
+# Mar 14, Apr 10 of 86 months; none June-October). Cane needs about 10 months to
+# mature, so: harvest = first day in Dec-Apr on or after planted + 300 days.
+# Planted May -> March (10 months); planted October -> next December (14 months),
+# matching Thai rainy-season and dry-season ("ข้ามแล้ง") cane.
+CANE_SEASON_MONTHS = (12, 1, 2, 3, 4)
+CANE_MIN_DAYS = 300
+
+# Perennials are harvested all year once mature, so the "harvest" is the next
+# month of sales: today + 30 days (or the maturity date for young trees), with a
+# month's yield (yearly baseline / 12). Years to first harvest are standard Thai
+# agronomy: rubber is tapped from about year 7, oil palm bears from year 3.
+# Not modelled: rubber's leaf-fall break (tapping slows Feb-Apr) and the value
+# of the trees themselves.
+PERENNIAL_MATURITY_YEARS: dict[str, int] = {"rubber": 7, "oil_palm": 3}
+PERENNIAL_ROUND_DAYS = 30
+KNOWN_CROPS = frozenset(CROP_CYCLE_DAYS) | frozenset(PERENNIAL_MATURITY_YEARS)
 
 # Hom Mali (KDML105) is photoperiod-sensitive: it flowers when days shorten in
 # October, whatever the planting date, so "planted + 120 days" is wrong for it.
@@ -58,10 +84,17 @@ GRAIN_FILL_DAYS = 30
 # - sugarcane 8,630 kg/rai -> 8,600 (was 11,000; 2020-21 droughts included)
 # - rice: FAOSTAT's ~475 kg/rai is all rice, incl. irrigated dry-season crops.
 #   Rain-fed Hom Mali in Isan yields less, so 400 stays (below the national mean).
+# - maize 736 -> 740, pineapple 3,744 -> 3,700 (per crop)
+# - rubber 218 -> 220 (dry rubber), oil palm 2,894 -> 2,900 (fresh fruit bunches):
+#   both per rai per YEAR of tapped / bearing area.
 BASELINE_KG_PER_RAI: dict[str, float] = {
     "jasmine_rice": 400.0,
     "cassava": 3300.0,
     "sugarcane": 8600.0,
+    "maize": 740.0,
+    "pineapple": 3700.0,
+    "rubber": 220.0,
+    "oil_palm": 2900.0,
 }
 
 CONDITION_FACTOR: dict[str, float] = {
@@ -70,11 +103,17 @@ CONDITION_FACTOR: dict[str, float] = {
     "poor": 0.8,
 }
 
-# Used only if market_prices has no rows for a crop.
+# Used only if market_prices has no rows for a crop (the seed has none for the
+# newer crops). Maize, oil palm, rubber: NABC farm-gate mean, 27 Nov 2025 - 26 Nov
+# 2026. Pineapple: FAOSTAT farm-gate mean, Feb 2024 - Jan 2025.
 FALLBACK_PRICE_THB_PER_KG: dict[str, float] = {
     "jasmine_rice": 15.0,
     "cassava": 2.5,
     "sugarcane": 1.1,
+    "maize": 9.6,
+    "oil_palm": 7.5,
+    "rubber": 74.0,
+    "pineapple": 12.1,
 }
 
 log = logging.getLogger(__name__)
@@ -86,12 +125,20 @@ CROP_NAME_EN: dict[str, str] = {
     "jasmine_rice": "Jasmine rice",
     "cassava": "Cassava",
     "sugarcane": "Sugarcane",
+    "maize": "Maize",
+    "pineapple": "Pineapple",
+    "rubber": "Rubber",
+    "oil_palm": "Oil palm",
 }
 
 CROP_NAME_TH: dict[str, str] = {
     "jasmine_rice": "ข้าวหอมมะลิ",
     "cassava": "มันสำปะหลัง",
     "sugarcane": "อ้อย",
+    "maize": "ข้าวโพดเลี้ยงสัตว์",
+    "pineapple": "สับปะรด",
+    "rubber": "ยางพารา",
+    "oil_palm": "ปาล์มน้ำมัน",
 }
 
 THAI_MONTHS_SHORT = [
@@ -131,10 +178,27 @@ def demo_today(market_prices: Iterable[dict] | None = None) -> date:
     return min(dates) + timedelta(days=PRICE_HISTORY_DAYS - 1)
 
 
-def harvest_date(crop: str, planted_on: Any) -> date:
-    if crop not in CROP_CYCLE_DAYS:
+def _add_years(d: date, years: int) -> date:
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:  # 29 Feb
+        return d.replace(year=d.year + years, day=28)
+
+
+def harvest_date(crop: str, planted_on: Any, today: date | None = None) -> date:
+    """Expected (next) harvest date. `today` only matters for perennials."""
+    if crop not in KNOWN_CROPS:
         raise ValueError(f"UNKNOWN_CROP: {crop}")
     planted = _to_date(planted_on)
+    if crop in PERENNIAL_MATURITY_YEARS:
+        mature = _add_years(planted, PERENNIAL_MATURITY_YEARS[crop])
+        today = today or date.today()
+        return max(mature, today + timedelta(days=PERENNIAL_ROUND_DAYS))
+    if crop == "sugarcane":
+        d = planted + timedelta(days=CANE_MIN_DAYS)
+        if d.month in CANE_SEASON_MONTHS:
+            return d
+        return date(d.year, 12, 1)  # May-November: wait for the mills to open
     if crop in PHOTOPERIOD_FLOWERING:
         month, day = PHOTOPERIOD_FLOWERING[crop]
         flowering = max(date(planted.year, month, day),
@@ -147,7 +211,10 @@ def expected_yield_kg(crop: str, area_rai: float, condition: str) -> float:
     if crop not in BASELINE_KG_PER_RAI:
         raise ValueError(f"UNKNOWN_CROP: {crop}")
     factor = CONDITION_FACTOR.get(condition, 1.0)
-    return float(area_rai) * BASELINE_KG_PER_RAI[crop] * factor
+    per_harvest = BASELINE_KG_PER_RAI[crop]
+    if crop in PERENNIAL_MATURITY_YEARS:
+        per_harvest /= 12  # one month of a yearly yield
+    return float(area_rai) * per_harvest * factor
 
 
 def nearest_price(crop: str, target: date, market_prices: Iterable[dict]) -> float:
@@ -190,7 +257,7 @@ def _real_price(crop: str, target: date, as_of: date) -> tuple[float, float, flo
 def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict:
     crop = plot["crop"]
     area = float(plot["area_rai"])
-    h_date = harvest_date(crop, plot["planted_on"])
+    h_date = harvest_date(crop, plot["planted_on"], today)
     y_exp = expected_yield_kg(crop, area, plot.get("condition", "average"))
     y_low, y_high = y_exp * (1 - YIELD_SPREAD), y_exp * (1 + YIELD_SPREAD)
     price = round(nearest_price(crop, h_date, market_prices), 2)
@@ -219,9 +286,11 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
         when = "วันนี้"
     else:
         when = f"ถึงกำหนดแล้วตั้งแต่ {thai_date(h_date)}"
+    perennial = crop in PERENNIAL_MATURITY_YEARS
     explanation_th = (
         f"{name} {area_txt} ไร่ เก็บเกี่ยว{when} "
-        f"คาดว่าได้ประมาณ {yield_kg['expected']:,} กก. "
+        + ("(ผลผลิต 1 เดือน) " if perennial else "")
+        + f"คาดว่าได้ประมาณ {yield_kg['expected']:,} กก. "
         f"ราคาคาดการณ์ {price:.2f} บาท/กก. "
         f"รายได้ราว ฿{income['low']:,}–฿{income['high']:,}"
     )
@@ -233,8 +302,9 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
     else:
         when_en = f"overdue since {h_date.isoformat()}"
     explanation_en = (
-        f"{area_txt} rai of {CROP_NAME_EN.get(crop, crop).lower()}, harvest {when_en}. "
-        f"Expect about {yield_kg['expected']:,} kg at a forecast "
+        f"{area_txt} rai of {CROP_NAME_EN.get(crop, crop).lower()}, harvest {when_en}"
+        + (" (one month of output). " if perennial else ". ")
+        + f"Expect about {yield_kg['expected']:,} kg at a forecast "
         f"{price:.2f} THB/kg, income roughly ฿{income['low']:,}–฿{income['high']:,}"
     )
 

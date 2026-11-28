@@ -18,6 +18,10 @@ export type PlotCrop =
   | 'jasmine_rice'
   | 'cassava'
   | 'sugarcane'
+  | 'maize'
+  | 'pineapple'
+  | 'rubber'
+  | 'oil_palm'
   | 'beans'
   | 'other';
 
@@ -224,9 +228,11 @@ export function rollHistory(records: ExtractedRecord[]): FinancialHistory {
 }
 
 /** Map onboarding crop → FairPrice / harvest contract crop when possible. */
-export function toApiCrop(crop: PlotCrop): 'jasmine_rice' | 'cassava' | 'sugarcane' {
-  if (crop === 'cassava' || crop === 'sugarcane' || crop === 'jasmine_rice') return crop;
-  return 'jasmine_rice';
+export type ApiCrop = Exclude<PlotCrop, 'beans' | 'other'>;
+
+export function toApiCrop(crop: PlotCrop): ApiCrop {
+  if (crop === 'beans' || crop === 'other') return 'jasmine_rice';
+  return crop;
 }
 
 export function primaryFairPriceDefaults(parcels: OnboardingParcel[]): {

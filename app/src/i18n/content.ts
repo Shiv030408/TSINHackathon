@@ -46,6 +46,10 @@ const CROP_LABEL: Record<string, { en: string; th: string }> = {
   jasmine_rice: { en: 'Jasmine rice', th: 'ข้าวหอมมะลิ' },
   cassava: { en: 'Cassava', th: 'มันสำปะหลัง' },
   sugarcane: { en: 'Sugarcane', th: 'อ้อย' },
+  maize: { en: 'Maize', th: 'ข้าวโพด' },
+  pineapple: { en: 'Pineapple', th: 'สับปะรด' },
+  rubber: { en: 'Rubber', th: 'ยางพารา' },
+  oil_palm: { en: 'Oil palm', th: 'ปาล์มน้ำมัน' },
 };
 
 /** Display name for crop API keys (never show raw jasmine_rice). */

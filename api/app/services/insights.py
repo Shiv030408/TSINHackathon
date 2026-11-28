@@ -61,8 +61,9 @@ def _harvest_predictions(farmer_id: str) -> list[dict[str, Any]]:
         return list(load_mock("harvest.json"))
 
 
-# Crops whose harvest can be stored for weeks; fresh cassava root spoils in days.
-_STORABLE = {"jasmine_rice"}
+# Crops whose harvest can be stored for weeks: rice paddy, dried maize, rubber sheet.
+# Fresh cassava root, cane, oil palm bunches and pineapple must be sold in days.
+_STORABLE = {"jasmine_rice", "maize", "rubber"}
 
 
 def _harvest_sale_facts(farmer_id: str) -> list[dict[str, Any]]:

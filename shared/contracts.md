@@ -7,7 +7,7 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | Table | Key fields |
 |---|---|
 | `farmers` | id, name, province, household_size, cash_on_hand_thb, savings_thb, debt_thb |
-| `plots` | id, farmer_id, crop (`jasmine_rice` \| `cassava` \| `sugarcane`), area_rai, planted_on, condition (`good` \| `average` \| `poor`) |
+| `plots` | id, farmer_id, crop (`jasmine_rice` \| `cassava` \| `sugarcane` \| `maize` \| `rubber` \| `oil_palm` \| `pineapple`), area_rai, planted_on, condition (`good` \| `average` \| `poor`) |
 | `assets` | id, farmer_id, type (`land` \| `equipment` \| `livestock` \| `crop`), name, quantity, unit_value_thb, purchase_year, useful_life_years |
 | `transactions` | id, farmer_id, date, kind (`income` \| `expense`), category, amount_thb, recurring (`none` \| `monthly` \| `yearly`) |
 | `market_prices` | crop, date, price_thb_per_kg (90 days of history + 60 days of mocked forecast) |
