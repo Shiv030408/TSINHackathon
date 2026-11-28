@@ -7,11 +7,11 @@ import type { OfferBreakdown } from '../types';
 /** Muted, distinguishable colours for each deduction (net uses theme primary). */
 const SEGMENT_COLORS = {
   net: colors.primary,
-  transport: '#D9A066',
-  commission: '#8FAFC2',
-  fees: '#B3A3CC',
-  quality: '#C9B77A',
-  delay: '#D48E80',
+  transport: colors.accent,
+  commission: '#6B8F71',
+  fees: '#8A9E7A',
+  quality: colors.accentDeep,
+  delay: colors.danger,
 } as const;
 
 type SegmentKey = keyof typeof SEGMENT_COLORS;

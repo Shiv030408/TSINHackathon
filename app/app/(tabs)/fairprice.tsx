@@ -9,16 +9,19 @@ import {
 } from 'react-native';
 
 import { client } from '@/src/api/client';
+import { BrandHeader } from '@/src/components/BrandHeader';
 import { BreakdownBar } from '@/src/components/BreakdownBar';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
+import { Enter, StaggerIn } from '@/src/components/motion';
+import { ScreenBackground } from '@/src/components/ScreenBackground';
 import type { Lang, Strings } from '@/src/i18n';
 import { containsThai, localize } from '@/src/i18n';
 import { buyerDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
 import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
 
 const CROPS = ['jasmine_rice', 'cassava'] as const;
@@ -124,17 +127,18 @@ export default function FairPriceScreen() {
       : t.common.error;
 
   return (
+    <ScreenBackground>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
-      <View>
-        <Text style={styles.title}>{f.title}</Text>
-        <Text style={styles.sub}>{f.subtitle}</Text>
-      </View>
+      <Enter>
+        <BrandHeader title={f.title} subtitle={f.subtitle} />
+      </Enter>
 
       {/* Inputs */}
-      <Card>
+      <Enter delayMs={70}>
+      <Card elevated>
         <Text style={styles.label}>{f.crop}</Text>
         <View style={styles.chips}>
           {CROPS.map((c) => {
@@ -184,20 +188,22 @@ export default function FairPriceScreen() {
           <Text style={styles.btnText}>{f.compare}</Text>
         </Pressable>
       </Card>
+      </Enter>
 
       {/* Results */}
       {loading ? (
         <View style={styles.stateBox}>
-          <LoadingState />
+          <LoadingState bare />
         </View>
       ) : error || !result ? (
         <View style={styles.stateBox}>
-          <ErrorState message={errorMessage} onRetry={onCompare} />
+          <ErrorState bare message={errorMessage} onRetry={onCompare} />
         </View>
       ) : (
         <Results result={result} f={f} lang={lang} />
       )}
     </ScrollView>
+    </ScreenBackground>
   );
 }
 
@@ -220,7 +226,8 @@ function Results({
 
   return (
     <>
-      <Card style={styles.callout}>
+      <StaggerIn index={0}>
+      <Card style={styles.callout} elevated>
         <Text style={styles.calloutLabel}>{f.bestDeal}</Text>
         {showExtra ? (
           <>
@@ -246,17 +253,21 @@ function Results({
         )}
         {showSummary ? <Text style={styles.summary}>{summary}</Text> : null}
       </Card>
+      </StaggerIn>
 
-      <Text style={styles.section}>{f.ranking}</Text>
-      {result.offers.map((o) => (
-        <OfferCard
-          key={o.buyer_id}
-          offer={o}
-          f={f}
-          lang={lang}
-          isBest={o.buyer_id === best.buyer_id}
-          isHeadline={o.buyer_id === headline?.buyer_id}
-        />
+      <Enter delayMs={120}>
+        <Text style={styles.section}>{f.ranking}</Text>
+      </Enter>
+      {result.offers.map((o, index) => (
+        <StaggerIn key={o.buyer_id} index={index + 1}>
+          <OfferCard
+            offer={o}
+            f={f}
+            lang={lang}
+            isBest={o.buyer_id === best.buyer_id}
+            isHeadline={o.buyer_id === headline?.buyer_id}
+          />
+        </StaggerIn>
       ))}
     </>
   );
@@ -348,34 +359,35 @@ function OfferCard({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
-  title: { ...typography.title },
-  sub: { ...typography.caption },
-  label: { ...typography.caption, color: colors.text, fontWeight: '600' },
+  label: { ...typography.label, color: colors.textMuted },
 
   chips: { flexDirection: 'row', gap: spacing.sm },
   chip: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: touchTarget,
     paddingVertical: spacing.sm,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
+    borderColor: colors.borderSoft,
+    backgroundColor: colors.bgElevated,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { ...typography.body, color: colors.text },
-  chipTextActive: { color: colors.white, fontWeight: '700' },
+  chipText: { ...typography.body, color: colors.text, fontFamily: fonts.sansMedium },
+  chipTextActive: { color: colors.textOnPrimary, fontFamily: fonts.sansBold },
 
   input: {
     ...typography.subtitle,
+    minHeight: touchTarget,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderColor: colors.borderSoft,
+    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.white,
   },
   inputInvalid: { borderColor: colors.danger },
   helper: { ...typography.caption },
@@ -383,23 +395,26 @@ const styles = StyleSheet.create({
 
   btn: {
     backgroundColor: colors.primary,
-    padding: spacing.md,
+    minHeight: touchTarget,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
     borderRadius: radius.md,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: spacing.xs,
   },
   btnDisabled: { opacity: 0.5 },
   btnPressed: { opacity: 0.85 },
-  btnText: { color: colors.white, fontWeight: '700', fontSize: 16 },
+  btnText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
 
   stateBox: { minHeight: 200 },
 
   callout: {
     backgroundColor: colors.primarySoft,
     borderColor: colors.primary,
-    borderWidth: 2,
+    borderWidth: 1.5,
   },
-  calloutLabel: { ...typography.caption, color: colors.primary, fontWeight: '700' },
+  calloutLabel: { ...typography.label, color: colors.primary },
   calloutTitle: { ...typography.subtitle, fontSize: 18, color: colors.text },
   calloutSub: { ...typography.caption },
   summary: { ...typography.body, color: colors.textMuted },
@@ -431,8 +446,8 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   tag: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.sm },
   tagNeutral: { backgroundColor: colors.surface },
-  tagWarning: { backgroundColor: '#F6E7C1' },
-  tagAccent: { backgroundColor: '#F3DFC4' },
+  tagWarning: { backgroundColor: colors.warningSoft },
+  tagAccent: { backgroundColor: colors.accentSoft },
   tagGood: { backgroundColor: colors.primarySoft },
   tagText: { fontSize: 12, color: colors.textMuted },
   tagTextWarning: { color: colors.warning, fontWeight: '700' },

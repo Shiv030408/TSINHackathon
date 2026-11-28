@@ -1,15 +1,19 @@
 // T3 — Harvest Prediction tab.
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { client } from '@/src/api/client';
+import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
+import { Enter, StaggerIn } from '@/src/components/motion';
+import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { harvestExplanation } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { colors, fonts, radius, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
 
 // Seed data is anchored to this date (end of the 90-day price history), matching
@@ -164,43 +168,55 @@ export default function HarvestScreen() {
 
   const total = rows.reduce((s, p) => s + p.income_thb.expected, 0);
   return (
+    <ScreenBackground>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-      <Text style={styles.title}>{t.harvest.title}</Text>
-      <Text style={styles.caption}>{t.harvest.subtitle}</Text>
-      <View style={styles.header}>
-        <Text style={styles.headerLabel}>{L[lang].totalIncome}</Text>
-        <Money amount={total} style={styles.headerValue} />
-      </View>
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
+      <Enter>
+        <BrandHeader title={t.harvest.title} subtitle={t.harvest.subtitle} />
+      </Enter>
+      <Enter delayMs={80}>
+        <LinearGradient
+          colors={[colors.heroGreen, colors.heroGreenDeep]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.header}>
+          <Text style={styles.headerLabel}>{L[lang].totalIncome}</Text>
+          <Money amount={total} style={styles.headerValue} />
+        </LinearGradient>
+      </Enter>
       {rows.length === 0 ? (
         <Text style={styles.caption}>{L[lang].empty}</Text>
       ) : (
-        rows.map((p) => <HarvestCard key={p.plot_id} p={p} />)
+        rows.map((p, i) => (
+          <StaggerIn key={p.plot_id} index={i + 2}>
+            <HarvestCard p={p} />
+          </StaggerIn>
+        ))
       )}
     </ScrollView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
-  title: { ...typography.title },
   caption: { ...typography.caption },
-  header: { backgroundColor: colors.primary, borderRadius: radius.lg, padding: spacing.md },
-  headerLabel: { color: colors.primarySoft, fontSize: 14 },
-  headerValue: { color: colors.white, fontSize: 30, marginTop: spacing.xs },
+  header: { borderRadius: radius.xl, padding: spacing.lg },
+  headerLabel: { color: colors.accentSoft, fontSize: 14, fontFamily: fonts.sansMedium },
+  headerValue: { color: colors.textOnPrimary, fontSize: 32, marginTop: spacing.xs, fontFamily: fonts.money },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
   icon: { fontSize: 36 },
   cropName: { ...typography.subtitle, fontSize: 18 },
-  strong: { ...typography.body, fontWeight: '700' },
-  label: { ...typography.body, fontWeight: '600', marginTop: spacing.sm, color: colors.textMuted },
+  strong: { ...typography.body, fontFamily: fonts.sansBold },
+  label: { ...typography.body, fontFamily: fonts.sansSemi, marginTop: spacing.sm, color: colors.textMuted },
   income: { fontSize: 24 },
   explain: { ...typography.caption, marginTop: spacing.sm, lineHeight: 20 },
-  badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  badgeText: { color: colors.white, fontWeight: '700', fontSize: 13 },
+  badge: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
+  badgeText: { color: colors.white, fontFamily: fonts.sansBold, fontSize: 13 },
   track: { height: 12, backgroundColor: colors.surface, borderRadius: 6, overflow: 'hidden' },
   band: { position: 'absolute', top: 0, bottom: 0, borderRadius: 6 },
   marker: { position: 'absolute', top: 0, bottom: 0, width: 4, marginLeft: -2 },

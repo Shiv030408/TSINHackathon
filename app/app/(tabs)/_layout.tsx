@@ -1,9 +1,9 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { MicButton } from '@/src/components/MicButton';
 import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
-import { colors } from '@/src/theme';
+import { colors, fonts, spacing, touchTarget } from '@/src/theme';
 
 function tabColor(color: unknown) {
   return typeof color === 'string' ? color : colors.tabInactive;
@@ -11,14 +11,22 @@ function tabColor(color: unknown) {
 
 function TabLabel({ label, color }: { label: string; color: unknown }) {
   return (
-    <Text style={{ color: tabColor(color), fontSize: 11, fontWeight: '600' }}>
+    <Text
+      style={{
+        color: tabColor(color),
+        fontSize: 11,
+        fontFamily: fonts.sansSemi,
+        marginTop: 2,
+      }}>
       {label}
     </Text>
   );
 }
 
 function TabIcon({ emoji, color }: { emoji: string; color: unknown }) {
-  return <Text style={{ color: tabColor(color), fontSize: 18 }}>{emoji}</Text>;
+  return (
+    <Text style={{ color: tabColor(color), fontSize: 18, lineHeight: 22 }}>{emoji}</Text>
+  );
 }
 
 function TabNavigator() {
@@ -31,12 +39,39 @@ function TabNavigator() {
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.tabInactive,
-          headerStyle: { backgroundColor: colors.bg },
-          headerTitleStyle: { color: colors.text, fontWeight: '700' },
+          headerStyle: {
+            backgroundColor: colors.atmosphereTop,
+            shadowColor: 'transparent',
+            elevation: 0,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.borderSoft,
+          },
+          headerTitleStyle: {
+            color: colors.text,
+            fontFamily: fonts.display,
+            fontSize: 18,
+          },
           headerRight: () => <LanguageToggle />,
           tabBarStyle: {
             backgroundColor: colors.bgElevated,
-            borderTopColor: colors.border,
+            borderTopColor: colors.borderSoft,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            height: Platform.OS === 'ios' ? 88 : 64,
+            paddingTop: spacing.xs,
+            paddingBottom: Platform.OS === 'ios' ? spacing.lg : spacing.sm,
+            ...Platform.select({
+              ios: {
+                shadowColor: colors.primary,
+                shadowOpacity: 0.06,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: -2 },
+              },
+              android: { elevation: 8 },
+              default: {},
+            }),
+          },
+          tabBarItemStyle: {
+            minHeight: touchTarget,
           },
         }}>
         <Tabs.Screen
@@ -88,5 +123,5 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: colors.bg },
 });

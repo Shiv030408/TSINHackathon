@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, fonts, radius, shadows, spacing, typography } from '../theme';
 import { Money } from './Money';
 
 type Props = {
@@ -10,9 +10,9 @@ type Props = {
 
 export function StatTile({ label, amount }: Props) {
   return (
-    <View style={styles.tile}>
+    <View style={styles.tile} accessibilityRole="summary">
       <Text style={styles.label}>{label}</Text>
-      <Money amount={amount} />
+      <Money amount={amount} style={styles.amount} />
     </View>
   );
 }
@@ -20,13 +20,22 @@ export function StatTile({ label, amount }: Props) {
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
+    minHeight: 88,
+    backgroundColor: colors.bgElevated,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    ...shadows.soft,
   },
   label: {
-    ...typography.caption,
+    ...typography.label,
     color: colors.textMuted,
+  },
+  amount: {
+    fontFamily: fonts.money,
+    fontSize: 20,
+    color: colors.primary,
   },
 });

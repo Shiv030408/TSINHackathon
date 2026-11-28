@@ -10,14 +10,17 @@ import {
 } from 'react-native';
 
 import { client } from '@/src/api/client';
+import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
+import { Enter, StaggerIn } from '@/src/components/motion';
+import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { StatTile } from '@/src/components/StatTile';
 import { containsThai, localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
 import type {
   AffordabilityResult,
   AssetOverview,
@@ -134,17 +137,22 @@ export default function HomeScreen() {
   }
 
   return (
+    <ScreenBackground>
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
-      <Text style={styles.title}>{t.home.greeting}</Text>
-      <Text style={styles.sub}>{t.home.subtitle}</Text>
+      <Enter>
+        {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
+        <BrandHeader title={t.home.greeting} subtitle={t.home.subtitle} />
+      </Enter>
 
-      <View style={styles.row}>
-        <StatTile label={t.home.netWorth} amount={assets.net_worth_thb} />
-        <StatTile label={t.home.cash} amount={summary.cash_on_hand_thb} />
-      </View>
+      <Enter delayMs={80}>
+        <View style={styles.row}>
+          <StatTile label={t.home.netWorth} amount={assets.net_worth_thb} />
+          <StatTile label={t.home.cash} amount={summary.cash_on_hand_thb} />
+        </View>
+      </Enter>
 
-      <Card style={styles.chartCard}>
+      <StaggerIn index={2}>
+      <Card style={styles.chartCard} elevated>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>{t.home.cashflowTitle}</Text>
           <Text style={styles.source}>
@@ -189,18 +197,22 @@ export default function HomeScreen() {
         </View>
         <Text style={styles.chartHint}>{t.home.balanceCaption}</Text>
       </Card>
+      </StaggerIn>
 
-      <Text style={styles.sectionTitle}>{t.home.insights}</Text>
+      <Enter delayMs={200}>
+        <Text style={styles.sectionTitle}>{t.home.insights}</Text>
+      </Enter>
       {insights.cards
         .slice()
         .sort((a, b) => a.priority - b.priority)
-        .map((card) => {
+        .map((card, index) => {
           const title = localize(lang, card.title_en, card.title_th);
           const body = localize(lang, card.body_en, card.body_th);
           const action = localize(lang, card.action_en, card.action_th);
           const showAction = Boolean(action) && !(lang === 'en' && containsThai(action));
           return (
-            <Card key={card.id}>
+            <StaggerIn key={card.id} index={index + 3}>
+            <Card>
               <View style={styles.cardHeading}>
                 <View style={[styles.priorityDot, card.priority === 1 && styles.priorityHigh]} />
                 <Text style={styles.cardTitle}>
@@ -211,10 +223,12 @@ export default function HomeScreen() {
               {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
               {showAction ? <Text style={styles.action}>{action}</Text> : null}
             </Card>
+            </StaggerIn>
           );
         })}
 
-      <Card>
+      <StaggerIn index={8}>
+      <Card elevated>
         <Text style={styles.sectionTitle}>{t.home.affordTitle}</Text>
         <Text style={styles.cardBody}>{t.home.affordSubtitle}</Text>
         <TextInput
@@ -283,25 +297,27 @@ export default function HomeScreen() {
           </View>
         ) : null}
       </Card>
+      </StaggerIn>
     </ScrollView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
   badge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.surface,
-    color: colors.textMuted,
+    backgroundColor: colors.accentSoft,
+    color: colors.accentDeep,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
     overflow: 'hidden',
     fontSize: 12,
+    fontFamily: fonts.sansSemi,
+    marginBottom: spacing.xs,
   },
-  title: { ...typography.title },
-  sub: { ...typography.caption },
   row: { flexDirection: 'row', gap: spacing.sm },
   sectionTitle: { ...typography.subtitle },
   chartCard: { gap: spacing.md },
@@ -324,31 +340,32 @@ const styles = StyleSheet.create({
   incomeBar: { backgroundColor: colors.primary },
   expenseBar: { backgroundColor: colors.accent },
   monthLabel: { ...typography.caption, fontSize: 11 },
-  balanceLabel: { color: colors.text, fontSize: 10, fontWeight: '600' },
+  balanceLabel: { color: colors.text, fontSize: 10, fontFamily: fonts.sansSemi },
   chartHint: { ...typography.caption, fontSize: 11 },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   priorityDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.warning },
   priorityHigh: { backgroundColor: colors.danger },
   cardTitle: { ...typography.subtitle, flex: 1 },
   cardBody: { ...typography.body, color: colors.textMuted },
-  action: { ...typography.caption, color: colors.primary, fontWeight: '600' },
+  action: { ...typography.caption, color: colors.primary, fontFamily: fonts.sansSemi },
   input: {
-    minHeight: 46,
-    borderColor: colors.border,
+    minHeight: touchTarget,
+    borderColor: colors.borderSoft,
     borderWidth: 1,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     color: colors.text,
     backgroundColor: colors.white,
     fontSize: 15,
+    fontFamily: fonts.sans,
   },
   costRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   currencyPrefix: { ...typography.subtitle, color: colors.textMuted },
   costInput: { flex: 1 },
   bahtLabel: { ...typography.caption },
   button: {
-    minHeight: 46,
-    borderRadius: radius.sm,
+    minHeight: touchTarget,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
@@ -356,11 +373,11 @@ const styles = StyleSheet.create({
   },
   buttonPressed: { opacity: 0.82 },
   buttonDisabled: { opacity: 0.65 },
-  buttonText: { color: colors.white, fontWeight: '700', fontSize: 15 },
-  errorText: { color: colors.danger, fontSize: 13 },
-  verdict: { borderRadius: radius.sm, padding: spacing.md, gap: spacing.xs },
-  verdictYes: { backgroundColor: colors.primarySoft },
-  verdictWait: { backgroundColor: '#FFF1D8' },
-  verdictNo: { backgroundColor: '#FBE7E4' },
+  buttonText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 15 },
+  errorText: { color: colors.danger, fontSize: 13, fontFamily: fonts.sansMedium },
+  verdict: { borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
+  verdictYes: { backgroundColor: colors.successSoft },
+  verdictWait: { backgroundColor: colors.warningSoft },
+  verdictNo: { backgroundColor: colors.dangerSoft },
   verdictTitle: { ...typography.subtitle },
 });
