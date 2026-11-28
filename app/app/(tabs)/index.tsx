@@ -20,7 +20,7 @@ import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { DEMO_FARM_PARCELS, DEMO_SATELLITE_SOURCE } from '@/src/onboarding/demoFarm';
+import { DEMO_ANALYSED_FARM_SOURCE, DEMO_FARM_PARCELS } from '@/src/onboarding/demoFarm';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { parcelTotals } from '@/src/onboarding/storage';
 import {
@@ -58,10 +58,8 @@ export default function HomeScreen() {
     return DEMO_FARM_PARCELS;
   }, [profile?.parcels]);
 
-  const farmImage = useMemo(() => {
-    if (profile?.satelliteUri) return { uri: profile.satelliteUri };
-    return DEMO_SATELLITE_SOURCE;
-  }, [profile?.satelliteUri]);
+  // Always show pre-analysed farm visual (outlines baked in) — demo-stable.
+  const farmImage = DEMO_ANALYSED_FARM_SOURCE;
 
   const farmTotals = useMemo(() => parcelTotals(farmParcels), [farmParcels]);
 
@@ -243,6 +241,7 @@ export default function HomeScreen() {
             parcels={farmParcels}
             labelFor={(p) => t.onboarding.plotCrops[p.crop]}
             emptyLabel={t.home.noSatellite}
+            showOutlines={false}
           />
         </Enter>
 

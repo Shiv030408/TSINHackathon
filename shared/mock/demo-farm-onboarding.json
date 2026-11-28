@@ -3,7 +3,7 @@
   "display_name": "Somchai Jaidee",
   "display_name_th": "สมชาย ใจดี",
   "province": "อุบลราชธานี",
-  "satellite_asset": "demo-farm-satellite",
+  "satellite_asset": "demo-analysed-farm",
   "parcels": [
     {
       "id": "plot-rice-1",
@@ -84,8 +84,8 @@
       "verified": false
     }
   ],
-  "detect_disclaimer_th": "จำลองจากฟาร์มตัวอย่างสมชาย — ปรับกรอบและป้ายพืชได้",
-  "detect_disclaimer_en": "Demo Somchai farm — adjust boxes and crop labels if needed.",
+  "detect_disclaimer_th": "ฟาร์มตัวอย่างสมชาย — วิเคราะห์ไว้แล้ว",
+  "detect_disclaimer_en": "Demo Somchai — fields pre-analysed.",
   "extract_disclaimer_th": "จำลองจากเอกสารตัวอย่าง — ยังไม่ยืนยัน จนกว่าคุณจะตรวจและยืนยัน",
   "extract_disclaimer_en": "Demo extract from sample records — unverified until you confirm."
 }

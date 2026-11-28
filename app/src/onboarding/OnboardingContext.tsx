@@ -14,6 +14,7 @@ import {
   DEMO_FARM,
   cloneDemoParcels,
   cloneDemoRecords,
+  demoAnalysedFarmUri,
   resolveSatelliteUri,
 } from './demoFarm';
 import {
@@ -208,7 +209,9 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       ? baseRecords.map((r) => ({ ...r, verified: true }))
       : baseRecords;
     const history = rollHistory(records);
-    const satelliteUri = resolveSatelliteUri(draft.satelliteUri);
+    // Prefer pre-analysed farm visual so Home matches parcels reveal.
+    const satelliteUri =
+      demoAnalysedFarmUri() || resolveSatelliteUri(draft.satelliteUri);
     const next = await saveOnboardingComplete({
       farmerId: DEMO_FARMER_ID,
       displayName: draft.displayName.trim() || DEMO_FARM.displayName,
