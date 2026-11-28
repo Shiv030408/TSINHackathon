@@ -24,9 +24,12 @@ export function containsThai(text: string | null | undefined): boolean {
 
 /**
  * Prefer the active language field.
- * When lang==='en', never return Thai-script text — even if the "English" API
- * field accidentally embeds Thai (e.g. expense labels). Callers may synthesize
- * a structured English fallback when this returns ''.
+ * When lang==='en', prefer Thai-free text — even if the "English" API field
+ * accidentally embeds Thai (e.g. expense labels). If neither field is
+ * Thai-free, fall back to whatever text exists (English first) rather than ''
+ * so the UI never shows a blank; callers can check containsThai() on the
+ * result to synthesize a structured English fallback.
+ * Returns '' only when both fields are empty.
  * When lang==='th', prefer Thai then English.
  */
 export function localize(
@@ -39,7 +42,7 @@ export function localize(
   if (lang === 'en') {
     if (english && !containsThai(english)) return english;
     if (thai && !containsThai(thai)) return thai;
-    return '';
+    return english || thai;
   }
   return thai || english;
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -275,6 +276,35 @@ def test_heuristic_caps_at_two_tools():
 def test_meta_question_uses_summary_only():
     tools = agent_service._select_tools("What can you do?", "en")
     assert tools == [{"name": "get_summary", "args": {}}]
+
+
+# Thai letters/digits; U+0E3F (฿ baht sign) is allowed in English copy.
+_THAI_LETTERS = re.compile(r"[฀-฾เ-๿]")
+
+
+def _fallback_chat_en(message: str):
+    with patch("app.llm.llm_configured", return_value=False), patch(
+        "app.llm.agent_fallback_allowed", return_value=True
+    ):
+        return agent_service.chat("demo-somchai", message, prefer_lang="en")
+
+
+def test_fallback_buyer_reply_en_has_english_name():
+    result = _fallback_chat_en("Which buyer pays the best net?")
+    assert result.source == "fallback"
+    assert "compare_prices" in result.used_tools
+    assert "Ubon Agricultural Coop" in result.reply_en
+    assert not _THAI_LETTERS.search(result.reply_en), result.reply_en
+    assert result.reply_th  # Thai reply still uses the Thai name
+
+
+def test_fallback_tractor_reply_en_has_english_item():
+    result = _fallback_chat_en("Can I afford a ฿45,000 walk-behind tractor?")
+    assert result.source == "fallback"
+    assert "check_affordability" in result.used_tools
+    assert "walk-behind tractor" in result.reply_en
+    assert not _THAI_LETTERS.search(result.reply_en), result.reply_en
+    assert "รถไถเดินตาม" in result.reply_th
 
 
 def test_agent_timeout_constants():
