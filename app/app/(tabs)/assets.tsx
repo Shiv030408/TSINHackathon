@@ -172,6 +172,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
     paddingBottom: layout.scrollBottomClearance,
+    paddingRight: spacing.md + 56,
   },
   caption: { ...typography.caption, color: colors.textSecondary },
   body: { ...typography.body },

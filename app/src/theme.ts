@@ -246,9 +246,11 @@ export function formatThb(amount: number, lang: 'en' | 'th' = 'th'): string {
   return amount < 0 ? `−฿${body}` : `฿${body}`;
 }
 
-/** Rewrite embedded ฿-600 / ฿-1,200 style strings inside API copy. */
+/** Rewrite embedded -฿600 / ฿-600 style strings inside API copy. */
 export function normalizeThbInText(text: string): string {
-  return text.replace(/฿-(\d[\d,]*)/g, '−฿$1');
+  return text
+    .replace(/฿-(\d[\d,]*)/g, '−฿$1')
+    .replace(/-฿(\d[\d,]*)/g, '−฿$1');
 }
 
 /** Compact cashflow axis label, e.g. −฿1k. */

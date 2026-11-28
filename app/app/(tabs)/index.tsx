@@ -324,6 +324,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
     paddingBottom: layout.scrollBottomClearance,
+    paddingRight: spacing.md + 56,
   },
   badge: {
     alignSelf: 'flex-start',
