@@ -154,6 +154,12 @@ export const en = {
     llmUnavailable: 'API key missing — set OPENAI_API_KEY in api/.env',
     fallbackNotice: 'Demo fallback reply (no OpenAI)',
     micUnavailable: 'Mic unavailable — type instead',
+    micPermissionDenied:
+      'Microphone permission denied — enable it in Settings, or type a question.',
+    micNotReady:
+      'Mic was not ready — hold a moment longer, or type a question.',
+    micSimulatorHint:
+      'Simulator has no mic — type a question, or test voice on a real iPhone.',
     chips: {
       sellOrWait: 'Sell rice now or wait?',
       bestBuyer: 'Best net buyer?',
