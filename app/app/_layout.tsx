@@ -20,6 +20,10 @@ export const unstable_settings = {
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+/** Testing only — show onboarding every launch (ignore completed). Default off. */
+const FORCE_ONBOARDING =
+  (process.env.EXPO_PUBLIC_FORCE_ONBOARDING ?? 'false').toLowerCase() === 'true';
+
 function RootNavigator() {
   const { t } = useLanguage();
   const { fonts: activeFonts } = useAppFonts();
@@ -29,13 +33,17 @@ function RootNavigator() {
   if (!ready) return null;
 
   const inOnboarding = segments[0] === '(onboarding)';
+  const needsOnboarding = FORCE_ONBOARDING || !completed;
 
   // Gate once: first-run → onboarding (lang → photo → parcels → records → confirm),
   // then existing tabs. Reopen from Home sets reopening so the user can re-enter.
+  // EXPO_PUBLIC_FORCE_ONBOARDING=true ignores completed (every launch → onboarding).
   return (
     <>
-      {!completed && !inOnboarding ? <Redirect href="/(onboarding)" /> : null}
-      {completed && inOnboarding && !reopening ? <Redirect href="/(tabs)" /> : null}
+      {needsOnboarding && !inOnboarding ? <Redirect href="/(onboarding)" /> : null}
+      {!FORCE_ONBOARDING && completed && inOnboarding && !reopening ? (
+        <Redirect href="/(tabs)" />
+      ) : null}
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.atmosphereTop },
