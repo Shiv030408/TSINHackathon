@@ -1,20 +1,24 @@
 // T3 — Asset Overview tab.
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { client } from '@/src/api/client';
+import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
+import { Enter, StaggerIn } from '@/src/components/motion';
+import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { colors, fonts, radius, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
 const TYPE_META: Record<string, { th: string; en: string; icon: string; color: string }> = {
   land: { th: 'ที่ดิน', en: 'Land', icon: '🏞️', color: colors.primary },
-  equipment: { th: 'เครื่องมือ/เครื่องจักร', en: 'Equipment', icon: '🚜', color: '#1565C0' },
+  equipment: { th: 'เครื่องมือ/เครื่องจักร', en: 'Equipment', icon: '🚜', color: '#2A6B40' },
   livestock: { th: 'ปศุสัตว์', en: 'Livestock', icon: '🐄', color: '#8B5E3C' },
   crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: '🌾', color: colors.accent },
 };
@@ -112,25 +116,36 @@ export default function AssetsScreen() {
   if (!data) return <LoadingState />;
 
   return (
+    <ScreenBackground>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-      <Text style={styles.title}>{t.assets.title}</Text>
-      <Text style={styles.caption}>{t.assets.subtitle}</Text>
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
+      <Enter>
+        <BrandHeader title={t.assets.title} subtitle={t.assets.subtitle} />
+      </Enter>
 
-      <View style={styles.header}>
-        <Text style={styles.headerLabel}>{t.assets.netWorth}</Text>
-        <Money amount={data.net_worth_thb} style={styles.headerValue} />
-        <Text style={styles.headerSub}>
-          {t.assets.total} ฿{new Intl.NumberFormat('th-TH').format(data.total_value_thb)}
-        </Text>
-        <Text style={styles.headerHint}>{L[lang].formula}</Text>
-      </View>
+      <Enter delayMs={80}>
+        <LinearGradient
+          colors={[colors.heroGreen, colors.heroGreenDeep]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.header}>
+          <Text style={styles.headerLabel}>{t.assets.netWorth}</Text>
+          <Money amount={data.net_worth_thb} style={styles.headerValue} />
+          <Text style={styles.headerSub}>
+            {t.assets.total} ฿{new Intl.NumberFormat('th-TH').format(data.total_value_thb)}
+          </Text>
+          <Text style={styles.headerHint}>{L[lang].formula}</Text>
+        </LinearGradient>
+      </Enter>
 
-      <Breakdown data={data} />
+      <StaggerIn index={2}>
+        <Breakdown data={data} />
+      </StaggerIn>
 
-      <Card>
+      <StaggerIn index={3}>
+      <Card elevated>
         <Text style={styles.sectionTitle}>{L[lang].items}</Text>
         {data.items.map((i) => (
           <View key={i.id} style={styles.itemRow}>
@@ -145,34 +160,36 @@ export default function AssetsScreen() {
           </View>
         ))}
       </Card>
+      </StaggerIn>
     </ScrollView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
-  title: { ...typography.title },
   caption: { ...typography.caption },
   body: { ...typography.body },
-  header: { backgroundColor: colors.primary, borderRadius: radius.lg, padding: spacing.md },
-  headerLabel: { color: colors.primarySoft, fontSize: 14 },
-  headerValue: { color: colors.white, fontSize: 30, marginTop: spacing.xs },
-  headerSub: { color: colors.primarySoft, fontSize: 14, marginTop: spacing.sm },
-  headerHint: { color: colors.primarySoft, fontSize: 12, marginTop: 2, opacity: 0.8 },
+  header: { borderRadius: radius.xl, padding: spacing.lg },
+  headerLabel: { color: colors.accentSoft, fontSize: 14, fontFamily: fonts.sansMedium },
+  headerValue: { color: colors.textOnPrimary, fontSize: 32, marginTop: spacing.xs, fontFamily: fonts.money },
+  headerSub: { color: colors.primarySoft, fontSize: 14, marginTop: spacing.sm, fontFamily: fonts.sans },
+  headerHint: { color: colors.primarySoft, fontSize: 12, marginTop: 2, opacity: 0.85, fontFamily: fonts.sans },
   sectionTitle: { ...typography.subtitle },
   stack: { flexDirection: 'row', height: 16, borderRadius: radius.sm, overflow: 'hidden', marginVertical: spacing.xs },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  rowMoney: { fontSize: 15, color: colors.text },
+  rowMoney: { fontSize: 15, color: colors.text, fontFamily: fonts.money },
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.surface,
+    minHeight: 48,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSoft,
   },
   itemIcon: { fontSize: 24 },
-  itemName: { ...typography.body, fontWeight: '600' },
+  itemName: { ...typography.body, fontFamily: fonts.sansSemi },
 });

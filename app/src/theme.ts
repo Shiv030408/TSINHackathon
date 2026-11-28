@@ -1,41 +1,171 @@
-/** HarvestLens visual tokens — warm paddy green / earth, light UI. */
+/** HarvestLens visual tokens — premium Thai farm finance (rice-green + straw gold). */
 
 export const colors = {
-  bg: '#F3F7F0',
-  bgElevated: '#FFFFFF',
-  surface: '#E7EFE3',
-  border: '#C9D6C2',
-  text: '#1C2A1A',
-  textMuted: '#5A6B56',
-  primary: '#2F6B3A',
-  primarySoft: '#D7EAD9',
-  accent: '#C47A1A',
-  danger: '#B33A2B',
-  warning: '#B8840F',
-  success: '#2F6B3A',
-  mic: '#1F4D2A',
-  tabInactive: '#7A8B76',
+  /** Soft field mist — 60% surface */
+  bg: '#E8F0E4',
+  bgElevated: '#F7FBF5',
+  surface: '#D8E6D2',
+  surfaceMuted: '#C5D6BE',
+  border: '#B4C8AC',
+  borderSoft: 'rgba(27, 77, 46, 0.10)',
+
+  /** Deep rice / ink — 30% */
+  text: '#13281A',
+  textSecondary: 'rgba(19, 40, 26, 0.82)',
+  textMuted: 'rgba(19, 40, 26, 0.58)',
+  textOnPrimary: '#F7FBF5',
+  textOnAccent: '#1A1408',
+
+  /** Brand green — 10% accent moments */
+  primary: '#1B4D2E',
+  primaryMid: '#2A6B40',
+  primarySoft: '#D4E8D6',
+  primaryGhost: 'rgba(27, 77, 46, 0.06)',
+
+  /** Warm straw / harvest gold */
+  accent: '#C49A3C',
+  accentSoft: '#F3E6C4',
+  accentDeep: '#8F6A1C',
+
+  danger: '#A33A2C',
+  dangerSoft: '#F8E4E0',
+  warning: '#A67C12',
+  warningSoft: '#F6EBD0',
+  success: '#1B4D2E',
+  successSoft: '#D4E8D6',
+
+  mic: '#163F26',
+  tabInactive: '#6B7D68',
   white: '#FFFFFF',
+  black: '#0A120C',
+
+  /** Atmospheric gradient stops */
+  atmosphereTop: '#DDEDD6',
+  atmosphereMid: '#E8F0E4',
+  atmosphereBottom: '#F4F7F0',
+  heroGreen: '#1B4D2E',
+  heroGreenDeep: '#0F3320',
 } as const;
 
+/** 8-point grid (also allows 4pt half-steps). */
 export const spacing = {
+  xxs: 4,
   xs: 4,
   sm: 8,
   md: 16,
   lg: 24,
   xl: 32,
+  xxl: 48,
+  section: 32,
 } as const;
 
 export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
+  xl: 24,
+  pill: 999,
 } as const;
 
+export const fonts = {
+  sans: 'DMSans_400Regular',
+  sansMedium: 'DMSans_500Medium',
+  sansSemi: 'DMSans_600SemiBold',
+  sansBold: 'DMSans_700Bold',
+  display: 'Fraunces_600SemiBold',
+  displayBold: 'Fraunces_700Bold',
+  money: 'DMSans_700Bold',
+} as const;
+
+export const shadows = {
+  card: {
+    shadowColor: '#13281A',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  fab: {
+    shadowColor: '#0F3320',
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  soft: {
+    shadowColor: '#1B4D2E',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+} as const;
+
+export const motion = {
+  screenEnterMs: 420,
+  cardStaggerMs: 70,
+  pressMs: 160,
+} as const;
+
+export const hitSlop = {
+  sm: { top: 8, bottom: 8, left: 8, right: 8 },
+  md: { top: 12, bottom: 12, left: 12, right: 12 },
+} as const;
+
+/** Minimum touch target (iOS HIG / skill). */
+export const touchTarget = 44;
+
 export const typography = {
-  title: { fontSize: 24, fontWeight: '700' as const, color: colors.text },
-  subtitle: { fontSize: 16, fontWeight: '600' as const, color: colors.text },
-  body: { fontSize: 15, fontWeight: '400' as const, color: colors.text },
-  caption: { fontSize: 13, fontWeight: '400' as const, color: colors.textMuted },
-  money: { fontSize: 20, fontWeight: '700' as const, color: colors.primary },
+  brand: {
+    fontFamily: fonts.displayBold,
+    fontSize: 28,
+    lineHeight: 34,
+    color: colors.text,
+  },
+  title: {
+    fontFamily: fonts.display,
+    fontSize: 24,
+    lineHeight: 30,
+    color: colors.text,
+  },
+  subtitle: {
+    fontFamily: fonts.sansSemi,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.text,
+  },
+  body: {
+    fontFamily: fonts.sans,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.text,
+  },
+  caption: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
+  },
+  money: {
+    fontFamily: fonts.money,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.primary,
+    fontVariant: ['tabular-nums'] as const,
+  },
+  moneyHero: {
+    fontFamily: fonts.money,
+    fontSize: 32,
+    lineHeight: 38,
+    color: colors.textOnPrimary,
+    fontVariant: ['tabular-nums'] as const,
+  },
+  label: {
+    fontFamily: fonts.sansSemi,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.4,
+    color: colors.textMuted,
+    textTransform: 'uppercase' as const,
+  },
 };

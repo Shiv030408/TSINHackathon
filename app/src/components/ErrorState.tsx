@@ -1,26 +1,36 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useLanguage } from '../i18n/LanguageContext';
-import { colors, radius, spacing, typography } from '../theme';
+import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import { ScreenBackground } from './ScreenBackground';
 
 type Props = {
   message?: string;
   onRetry?: () => void;
+  bare?: boolean;
 };
 
-export function ErrorState({ message, onRetry }: Props) {
+export function ErrorState({ message, onRetry, bare }: Props) {
   const { t } = useLanguage();
-
-  return (
+  const body = (
     <View style={styles.wrap}>
+      <View style={styles.badge}>
+        <Text style={styles.badgeText}>!</Text>
+      </View>
       <Text style={styles.text}>{message ?? t.common.error}</Text>
       {onRetry ? (
-        <Pressable onPress={onRetry} style={styles.btn}>
+        <Pressable
+          onPress={onRetry}
+          style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
+          accessibilityRole="button"
+          accessibilityLabel={t.common.retry}>
           <Text style={styles.btnText}>{t.common.retry}</Text>
         </Pressable>
       ) : null}
     </View>
   );
+  if (bare) return body;
+  return <ScreenBackground>{body}</ScreenBackground>;
 }
 
 const styles = StyleSheet.create({
@@ -30,6 +40,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
     padding: spacing.lg,
+    minHeight: 160,
+  },
+  badge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    color: colors.danger,
+    fontWeight: '700',
+    fontSize: 18,
   },
   text: {
     ...typography.body,
@@ -37,13 +61,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   btn: {
+    minHeight: touchTarget,
+    minWidth: 120,
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  btnPressed: { opacity: 0.85 },
   btnText: {
-    color: colors.white,
-    fontWeight: '600',
+    ...typography.subtitle,
+    color: colors.textOnPrimary,
   },
 });

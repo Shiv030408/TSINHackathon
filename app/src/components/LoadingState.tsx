@@ -2,18 +2,20 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { useLanguage } from '../i18n/LanguageContext';
 import { colors, spacing, typography } from '../theme';
+import { ScreenBackground } from './ScreenBackground';
 
-type Props = { message?: string };
+type Props = { message?: string; bare?: boolean };
 
-export function LoadingState({ message }: Props) {
+export function LoadingState({ message, bare }: Props) {
   const { t } = useLanguage();
-
-  return (
+  const body = (
     <View style={styles.wrap}>
       <ActivityIndicator color={colors.primary} size="large" />
       <Text style={styles.text}>{message ?? t.common.loading}</Text>
     </View>
   );
+  if (bare) return body;
+  return <ScreenBackground>{body}</ScreenBackground>;
 }
 
 const styles = StyleSheet.create({
@@ -23,6 +25,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.md,
     padding: spacing.lg,
+    minHeight: 160,
   },
   text: {
     ...typography.body,

@@ -19,10 +19,13 @@ import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, client } from '@/src/api/client';
+import { BrandHeader } from '@/src/components/BrandHeader';
+import { Enter, PressScale } from '@/src/components/motion';
+import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { localize } from '@/src/i18n';
 import type { Lang } from '@/src/i18n';
-import { colors, radius, spacing, typography } from '@/src/theme';
+import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
 
 type Bubble = {
   id: string;
@@ -251,8 +254,11 @@ export default function VoiceScreen() {
   ]);
 
   return (
+    <ScreenBackground style={{ flex: 1 }}>
     <View style={[styles.screen, { paddingBottom: insets.bottom + spacing.sm }]}>
-      <Text style={styles.title}>{t.voice.title}</Text>
+      <Enter>
+        <BrandHeader title={t.voice.title} showBrand />
+      </Enter>
 
       <View style={styles.chipsBlock}>
         <Text style={styles.chipsLabel}>{t.voice.suggestions}</Text>
@@ -318,20 +324,24 @@ export default function VoiceScreen() {
         </View>
       ) : null}
 
-      <Pressable
-        onPressIn={() => void startHold()}
-        onPressOut={() => void endHold()}
-        disabled={busy && !holding}
-        style={[
-          styles.mic,
-          holding && styles.micActive,
-          busy && !holding && styles.disabled,
-        ]}>
-        <Text style={styles.micEmoji}>🎤</Text>
-        <Text style={styles.micText}>
-          {holding ? t.voice.releaseToSend : t.voice.holdToTalk}
-        </Text>
-      </Pressable>
+      <PressScale pressed={holding}>
+        <Pressable
+          onPressIn={() => void startHold()}
+          onPressOut={() => void endHold()}
+          disabled={busy && !holding}
+          accessibilityRole="button"
+          accessibilityLabel={holding ? t.voice.releaseToSend : t.voice.holdToTalk}
+          style={[
+            styles.mic,
+            holding && styles.micActive,
+            busy && !holding && styles.disabled,
+          ]}>
+          <Text style={styles.micEmoji}>🎤</Text>
+          <Text style={styles.micText}>
+            {holding ? t.voice.releaseToSend : t.voice.holdToTalk}
+          </Text>
+        </Pressable>
+      </PressScale>
 
       <Text style={styles.sub}>{t.voice.typeFallback}</Text>
       <View style={styles.inputRow}>
@@ -352,18 +362,18 @@ export default function VoiceScreen() {
         </Pressable>
       </View>
     </View>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: 'transparent',
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     gap: spacing.sm,
   },
-  title: { ...typography.title },
   chipsBlock: { gap: spacing.xs },
   chipsLabel: { ...typography.caption, fontWeight: '600' },
   chipsRow: { gap: spacing.sm, paddingVertical: spacing.xs },
@@ -371,12 +381,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: touchTarget,
+    justifyContent: 'center',
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderSoft,
     maxWidth: 280,
   },
-  chipText: { ...typography.caption, color: colors.primary, fontWeight: '600' },
+  chipText: { ...typography.caption, color: colors.primary, fontFamily: fonts.sansSemi },
   list: { flex: 1 },
   listContent: { gap: spacing.sm, paddingVertical: spacing.sm, flexGrow: 1 },
   empty: {
@@ -401,7 +413,7 @@ const styles = StyleSheet.create({
   },
   bubbleError: {
     alignSelf: 'stretch',
-    backgroundColor: '#FCE8E6',
+    backgroundColor: colors.dangerSoft,
     borderWidth: 1,
     borderColor: colors.danger,
   },
@@ -421,42 +433,46 @@ const styles = StyleSheet.create({
   statusText: { ...typography.caption },
   mic: {
     backgroundColor: colors.mic,
+    minHeight: touchTarget + 12,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: spacing.sm,
+    borderWidth: 2,
+    borderColor: 'rgba(243, 230, 196, 0.28)',
   },
   micActive: {
     backgroundColor: colors.danger,
-    transform: [{ scale: 1.02 }],
   },
   micEmoji: { fontSize: 22 },
-  micText: { color: colors.white, fontWeight: '700', fontSize: 16 },
+  micText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
   sub: { ...typography.caption },
   inputRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end' },
   input: {
     flex: 1,
-    minHeight: 48,
+    minHeight: touchTarget,
     maxHeight: 100,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderSoft,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     backgroundColor: colors.bgElevated,
     color: colors.text,
+    fontFamily: fonts.sans,
     textAlignVertical: 'top',
   },
   send: {
     backgroundColor: colors.primary,
+    minHeight: touchTarget,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     borderRadius: radius.md,
     justifyContent: 'center',
   },
-  sendText: { color: colors.white, fontWeight: '700' },
+  sendText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold },
   disabled: { opacity: 0.55 },
 });
