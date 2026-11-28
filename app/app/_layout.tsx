@@ -16,7 +16,7 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { LanguageProvider, LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
-import { colors } from '@/src/theme';
+import { colors, fonts } from '@/src/theme';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -35,7 +35,7 @@ function RootNavigator() {
         headerStyle: { backgroundColor: colors.atmosphereTop },
         headerTintColor: colors.text,
         headerTitleStyle: {
-          fontFamily: 'DMSans_600SemiBold',
+          fontFamily: fonts.sansSemi,
           color: colors.text,
         },
         contentStyle: { backgroundColor: colors.bg },
@@ -55,10 +55,12 @@ function RootNavigator() {
 
 /**
  * LanguageProvider must wrap the entire navigator tree (Stack + tabs + modals).
- * Screens/components also tolerate a missing provider via useLanguage's EN fallback.
+ * Never block the tree on custom fonts — useFonts is fire-and-forget.
+ * If fonts hang/fail on device, screens still mount (system font fallback).
  */
 export default function RootLayout() {
-  const [loaded] = useFonts({
+  // Soft-fail: ignore loaded/error — do not gate render on fonts.
+  useFonts({
     DMSans_400Regular,
     DMSans_500Medium,
     DMSans_600SemiBold,
@@ -68,12 +70,8 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [loaded]);
-
-  if (!loaded) return null;
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   return (
     <LanguageProvider>
