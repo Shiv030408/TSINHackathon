@@ -11,10 +11,11 @@ from app.routers import assets, fairprice, farmers, harvest, insights, voice
 
 app = FastAPI(title="HarvestLens API", version="0.1.0")
 
+# Hackathon: allow Expo Go / any origin. credentials=False required with "*".
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
