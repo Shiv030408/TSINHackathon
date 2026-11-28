@@ -61,53 +61,35 @@ copy .env.example .env        # EXPO_PUBLIC_USE_MOCKS=false (hits the API)
 npx expo start                # scan the QR code with Expo Go
 ```
 
-To hit a **deployed** API from Expo Go (no LAN IP), set in `app/.env`:
-
-```
-EXPO_PUBLIC_USE_MOCKS=false
-EXPO_PUBLIC_API_URL=https://<service>.onrender.com
-```
-
-For a **local** API from a phone on the same Wi-Fi: `EXPO_PUBLIC_API_URL=http://<your-laptop-LAN-IP>:8000` (`localhost` does not work from a phone). Prefer Render for demos; see [`api/RENDER.md`](./api/RENDER.md). Typecheck with `npx tsc --noEmit`.
+The app defaults to the **public Render API** (`https://harvestlens-api-3rqn.onrender.com`) when `EXPO_PUBLIC_API_URL` is unset — copy `app/.env.example` or leave the URL out. No laptop / LAN API for demos. See [`api/RENDER.md`](./api/RENDER.md). Typecheck with `npx tsc --noEmit`.
 
 - Expo reads `.env` only at startup: after changing it, restart with `npx expo start -c`.
 - Web: `app.json` uses `web.output: "server"`, so in dev the web build only renders static HTML. To try it in a browser locally, temporarily set it to `"single"` (don't commit that).
 
-### Live voice/chat (real OpenAI) — Ayush checklist
+### Live voice/chat — smoke against Render
 
-Put the key in **`api/.env`** (not only the empty root `.env.example`). Env is loaded by absolute path, so cwd does not matter, but **restart uvicorn after editing**.
+API keys live on the **Render dashboard** (never in git). Warm the free tier, then:
 
 ```bash
-# api/.env
-cat > api/.env <<'EOF'
-LLM_PROVIDER=openai
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-4o-mini
-USE_AGENT_FALLBACK=false
-USE_SEED_JSON=true
-AGENT_LLM_TIMEOUT_S=32
-EOF
-
-cd api && uvicorn app.main:app --reload --port 8000
+API=https://harvestlens-api-3rqn.onrender.com
 
 # Expect llm_configured: true
-curl -s http://127.0.0.1:8000/health
-curl -s http://127.0.0.1:8000/agent/status
+curl -sS "$API/health"
+curl -sS "$API/agent/status"
 
 # Expect "source":"llm" (not fallback)
-curl -s http://127.0.0.1:8000/agent/chat \
+curl -sS "$API/agent/chat" \
   -H 'Content-Type: application/json' \
   -d '{"farmer_id":"demo-somchai","message":"ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?","prefer_lang":"th"}'
 
-# App — must hit the API, not bundled mocks
-cd ../app
-cp .env.example .env
-# EXPO_PUBLIC_USE_MOCKS=false
-# EXPO_PUBLIC_API_URL=http://127.0.0.1:8000   # or laptop LAN IP on a phone
-npx expo start -c
+# App — hits Render by default (no laptop backend)
+cd app
+cp .env.example .env   # EXPO_PUBLIC_API_URL already set to Render
+npx expo start -c --tunnel
 ```
 
-Without a key and without `USE_AGENT_FALLBACK=true`, `/agent/chat` and `/agent/voice` return **HTTP 503**. With the key set, text chat and hold-to-talk both go through Whisper STT (voice) + tool-calling OpenAI (`source: "llm"`).
+Without a key and without `USE_AGENT_FALLBACK=true`, `/agent/chat` and `/agent/voice` return **HTTP 503**. With the key set on Render, text chat and hold-to-talk both go through Whisper STT (voice) + tool-calling OpenAI (`source: "llm"`).
+
 ## Deploy (Render)
 
 Step-by-step (Blueprint or manual Web Service, env vars, Expo): see **[`api/RENDER.md`](./api/RENDER.md)**.
@@ -117,8 +99,8 @@ Short version:
 1. Render dashboard → **New → Blueprint** → connect `Shiv030408/TSINHackathon` (uses root `render.yaml`), **or** **New → Web Service** with **Root Directory** `api`.
 2. Build: `pip install -r requirements.txt` · Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT` · Health: `/health` · Python 3.12.
 3. Set **`OPENAI_API_KEY`** in the dashboard (never in git). Blueprint already sets `USE_SEED_JSON=true`, `LLM_PROVIDER=openai`, `OPENAI_MODEL=gpt-4o-mini`, `AGENT_LLM_TIMEOUT_S=32`, `USE_AGENT_FALLBACK=false`.
-4. After deploy: `curl -sS https://<service>.onrender.com/health` (cold start ~30–60s).
-5. In `app/.env`: `EXPO_PUBLIC_API_URL=https://<service>.onrender.com` and `EXPO_PUBLIC_USE_MOCKS=false`, then `cd app && npx expo start -c --tunnel`.
+4. After deploy: `curl -sS https://harvestlens-api-3rqn.onrender.com/health` (cold start ~30–60s).
+5. App already defaults to that URL (`app/.env.example` + `client.ts`). Copy `.env.example` → `app/.env` if needed, then `cd app && npx expo start -c --tunnel`.
 
 ## Supabase (optional)
 

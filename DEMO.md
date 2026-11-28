@@ -23,7 +23,7 @@ If the engine is missing, the endpoint falls back to `shared/mock/fairprice.json
 - [ ] Record the **backup video** (section 4) and copy it to the laptop, the phone and the shared drive.
 - [ ] `api/.env` has the LLM key set (`LLM_PROVIDER=openai` + `OPENAI_API_KEY`). Insights and the FairPrice summary fall back to templates without it, but **the voice/chat agent does not** (see the next item).
 - [ ] **`api/.env` has `USE_AGENT_FALLBACK=true`.** Since PR #18 the agent returns **HTTP 503** ("OPENAI_API_KEY is not configured" / "LLM call failed") instead of a canned answer. That happens with no key, and also when an LLM or Whisper call fails mid-demo. With the key set **and** `USE_AGENT_FALLBACK=true`, you get real AI answers, plus a template answer if a call fails on stage. Restart the API after editing `.env`. Check: `<API_URL>/agent/status` should show `"llm_configured": true`.
-- [ ] `app/.env` has `EXPO_PUBLIC_API_URL=<Render or LAN URL>` and `EXPO_PUBLIC_USE_MOCKS=false`.
+- [ ] `app/.env` has `EXPO_PUBLIC_API_URL=https://harvestlens-api-3rqn.onrender.com` (or omit — app default) and `EXPO_PUBLIC_USE_MOCKS=false`.
 - [ ] Phone charged. Charger and USB cable in the bag.
 - [ ] Android: `scrcpy` installed on the laptop and tested over USB. iOS: AirPlay / QuickTime mirroring tested.
 - [ ] Mobile hotspot tested as Wi-Fi backup.
