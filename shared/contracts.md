@@ -19,14 +19,14 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | Method & path | Owner | Returns |
 |---|---|---|
 | `GET /health` | T1 | `{ ok: true, llm_configured: boolean }` (no secret) |
-| `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string }` |
+| `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number }` |
 | `GET /farmers/{id}/summary` | T1 | farmer profile + cash, savings, debt |
 | `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
 | `GET /assets/{id}` | T3 | `AssetOverview` |
 | `POST /fairprice/compare` | T4 | `FairPriceResult` |
 | `GET /insights/{id}` | T2 | `InsightsResponse` |
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
-| `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
+| `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing / empty reply, 504 on timeout) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
 | `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — same LLM key rules as chat |
 
 ## Response shapes
