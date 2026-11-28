@@ -7,11 +7,12 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { StatTile } from '@/src/components/StatTile';
-import { th } from '@/src/i18n/th';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
 export default function AssetsScreen() {
+  const { t } = useLanguage();
   const [data, setData] = useState<AssetOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,11 +23,11 @@ export default function AssetsScreen() {
     try {
       setData(await client.getAssets());
     } catch (e) {
-      setError(e instanceof Error ? e.message : th.common.error);
+      setError(e instanceof Error ? e.message : t.common.error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.common.error]);
 
   useEffect(() => {
     void load();
@@ -39,11 +40,11 @@ export default function AssetsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{th.assets.title}</Text>
-      <Text style={styles.sub}>{th.assets.subtitle}</Text>
+      <Text style={styles.title}>{t.assets.title}</Text>
+      <Text style={styles.sub}>{t.assets.subtitle}</Text>
       <View style={styles.row}>
-        <StatTile label={th.assets.total} amount={data.total_value_thb} />
-        <StatTile label={th.assets.netWorth} amount={data.net_worth_thb} />
+        <StatTile label={t.assets.total} amount={data.total_value_thb} />
+        <StatTile label={t.assets.netWorth} amount={data.net_worth_thb} />
       </View>
       {data.by_type.map((t) => (
         <Card key={t.type}>

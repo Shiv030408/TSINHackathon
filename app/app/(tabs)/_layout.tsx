@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MicButton } from '@/src/components/MicButton';
-import { th } from '@/src/i18n/th';
+import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
 import { colors } from '@/src/theme';
 
 function tabColor(color: unknown) {
@@ -22,6 +22,8 @@ function TabIcon({ emoji, color }: { emoji: string; color: unknown }) {
 }
 
 export default function TabLayout() {
+  const { t } = useLanguage();
+
   return (
     <View style={styles.root}>
       <Tabs
@@ -30,6 +32,7 @@ export default function TabLayout() {
           tabBarInactiveTintColor: colors.tabInactive,
           headerStyle: { backgroundColor: colors.bg },
           headerTitleStyle: { color: colors.text, fontWeight: '700' },
+          headerRight: () => <LanguageToggle />,
           tabBarStyle: {
             backgroundColor: colors.bgElevated,
             borderTopColor: colors.border,
@@ -38,17 +41,17 @@ export default function TabLayout() {
         <Tabs.Screen
           name="index"
           options={{
-            title: th.tabs.home,
-            tabBarLabel: ({ color }) => <TabLabel label={th.tabs.home} color={color} />,
+            title: t.tabs.home,
+            tabBarLabel: ({ color }) => <TabLabel label={t.tabs.home} color={color} />,
             tabBarIcon: ({ color }) => <TabIcon emoji="🏠" color={color} />,
           }}
         />
         <Tabs.Screen
           name="harvest"
           options={{
-            title: th.tabs.harvest,
+            title: t.tabs.harvest,
             tabBarLabel: ({ color }) => (
-              <TabLabel label={th.tabs.harvest} color={color} />
+              <TabLabel label={t.tabs.harvest} color={color} />
             ),
             tabBarIcon: ({ color }) => <TabIcon emoji="🌾" color={color} />,
           }}
@@ -56,9 +59,9 @@ export default function TabLayout() {
         <Tabs.Screen
           name="fairprice"
           options={{
-            title: th.tabs.fairprice,
+            title: t.tabs.fairprice,
             tabBarLabel: ({ color }) => (
-              <TabLabel label={th.tabs.fairprice} color={color} />
+              <TabLabel label={t.tabs.fairprice} color={color} />
             ),
             tabBarIcon: ({ color }) => <TabIcon emoji="⚖️" color={color} />,
           }}
@@ -66,9 +69,9 @@ export default function TabLayout() {
         <Tabs.Screen
           name="assets"
           options={{
-            title: th.tabs.assets,
+            title: t.tabs.assets,
             tabBarLabel: ({ color }) => (
-              <TabLabel label={th.tabs.assets} color={color} />
+              <TabLabel label={t.tabs.assets} color={color} />
             ),
             tabBarIcon: ({ color }) => <TabIcon emoji="📦" color={color} />,
           }}

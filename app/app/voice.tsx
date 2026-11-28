@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -19,7 +19,7 @@ import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { client } from '@/src/api/client';
-import { th } from '@/src/i18n/th';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 type Bubble = {
@@ -28,13 +28,6 @@ type Bubble = {
   text: string;
   en?: string;
 };
-
-const CHIPS = [
-  th.voice.chips.sellOrWait,
-  th.voice.chips.bestBuyer,
-  th.voice.chips.affordTractor,
-  th.voice.chips.howMuchSave,
-] as const;
 
 function speakThai(text: string) {
   Speech.stop();
@@ -45,6 +38,7 @@ function speakThai(text: string) {
 }
 
 export default function VoiceScreen() {
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [draft, setDraft] = useState('');
@@ -54,6 +48,16 @@ export default function VoiceScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const listRef = useRef<FlatList<Bubble>>(null);
   const holdStarted = useRef(false);
+
+  const chips = useMemo(
+    () => [
+      t.voice.chips.sellOrWait,
+      t.voice.chips.bestBuyer,
+      t.voice.chips.affordTractor,
+      t.voice.chips.howMuchSave,
+    ],
+    [t],
+  );
 
   useEffect(() => {
     void (async () => {
@@ -86,7 +90,7 @@ export default function VoiceScreen() {
       const trimmed = message.trim();
       if (!trimmed || busy) return;
       setBusy(true);
-      setStatus(th.voice.thinking);
+      setStatus(t.voice.thinking);
       pushBubble({ role: 'user', text: trimmed });
       setDraft('');
       try {
@@ -96,7 +100,7 @@ export default function VoiceScreen() {
           text: res.reply_th,
           en: res.reply_en,
         });
-        setStatus(th.voice.speaking);
+        setStatus(t.voice.speaking);
         speakThai(res.reply_th);
       } catch {
         pushBubble({
@@ -109,14 +113,14 @@ export default function VoiceScreen() {
         setStatus(null);
       }
     },
-    [busy, pushBubble],
+    [busy, pushBubble, t.voice.speaking, t.voice.thinking],
   );
 
   const startHold = useCallback(async () => {
     if (busy) return;
     holdStarted.current = true;
     setHolding(true);
-    setStatus(th.voice.listening);
+    setStatus(t.voice.listening);
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
@@ -136,14 +140,14 @@ export default function VoiceScreen() {
       setStatus(null);
       holdStarted.current = false;
     }
-  }, [busy, recorder]);
+  }, [busy, recorder, t.voice.listening]);
 
   const endHold = useCallback(async () => {
     if (!holdStarted.current) return;
     holdStarted.current = false;
     setHolding(false);
     setBusy(true);
-    setStatus(th.voice.thinking);
+    setStatus(t.voice.thinking);
     try {
       await recorder.stop();
       const uri = recorder.uri;
@@ -152,7 +156,7 @@ export default function VoiceScreen() {
 
       if (!uri) {
         // Recording unavailable — text agent with the main demo question
-        const message = th.voice.chips.sellOrWait;
+        const message = t.voice.chips.sellOrWait;
         pushBubble({ role: 'user', text: message });
         const chat = await client.agentChat('demo-somchai', message);
         replyTh = chat.reply_th;
@@ -183,7 +187,7 @@ export default function VoiceScreen() {
         text: replyTh,
         en: replyEn,
       });
-      setStatus(th.voice.speaking);
+      setStatus(t.voice.speaking);
       speakThai(replyTh);
     } catch {
       // Text fallback path when mic/upload fails
@@ -196,19 +200,19 @@ export default function VoiceScreen() {
       setBusy(false);
       setStatus(null);
     }
-  }, [pushBubble, recorder]);
+  }, [pushBubble, recorder, t.voice.chips.sellOrWait, t.voice.speaking, t.voice.thinking]);
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom + spacing.sm }]}>
-      <Text style={styles.title}>{th.voice.title}</Text>
+      <Text style={styles.title}>{t.voice.title}</Text>
 
       <View style={styles.chipsBlock}>
-        <Text style={styles.chipsLabel}>{th.voice.suggestions}</Text>
+        <Text style={styles.chipsLabel}>{t.voice.suggestions}</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsRow}>
-          {CHIPS.map((chip) => (
+          {chips.map((chip) => (
             <Pressable
               key={chip}
               disabled={busy}
@@ -228,9 +232,7 @@ export default function VoiceScreen() {
         contentContainerStyle={styles.listContent}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            กดค้างไมค์ พิมพ์คำถาม หรือแตะคำถามแนะนำ
-          </Text>
+          <Text style={styles.empty}>{t.voice.emptyHint}</Text>
         }
         renderItem={({ item }) => (
           <View
@@ -239,7 +241,7 @@ export default function VoiceScreen() {
               item.role === 'user' ? styles.bubbleUser : styles.bubbleAssistant,
             ]}>
             <Text style={styles.bubbleRole}>
-              {item.role === 'user' ? th.voice.you : th.voice.assistant}
+              {item.role === 'user' ? t.voice.you : t.voice.assistant}
             </Text>
             <Text
               style={[
@@ -271,16 +273,16 @@ export default function VoiceScreen() {
         ]}>
         <Text style={styles.micEmoji}>🎤</Text>
         <Text style={styles.micText}>
-          {holding ? th.voice.releaseToSend : th.voice.holdToTalk}
+          {holding ? t.voice.releaseToSend : t.voice.holdToTalk}
         </Text>
       </Pressable>
 
-      <Text style={styles.sub}>{th.voice.typeFallback}</Text>
+      <Text style={styles.sub}>{t.voice.typeFallback}</Text>
       <View style={styles.inputRow}>
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder={th.voice.chips.sellOrWait}
+          placeholder={t.voice.chips.sellOrWait}
           placeholderTextColor={colors.textMuted}
           style={styles.input}
           editable={!busy}
@@ -290,7 +292,7 @@ export default function VoiceScreen() {
           onPress={() => void ask(draft)}
           disabled={busy || !draft.trim()}
           style={[styles.send, (busy || !draft.trim()) && styles.disabled]}>
-          <Text style={styles.sendText}>{th.voice.send}</Text>
+          <Text style={styles.sendText}>{t.voice.send}</Text>
         </Pressable>
       </View>
     </View>
