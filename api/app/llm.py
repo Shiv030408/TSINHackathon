@@ -83,15 +83,29 @@ def elevenlabs_configured() -> bool:
     return bool(os.getenv("ELEVENLABS_API_KEY", "").strip())
 
 
-# Public ElevenLabs voice IDs (overridable). Multilingual model speaks TH+EN.
-# Rachel (EN), Lily (multilingual / Thai-friendly).
-_DEFAULT_VOICE_EN = "21m00Tcm4TlvDq8ikWAM"
-_DEFAULT_VOICE_TH = "pFZP5JQG7iL355Av5gJT"
-_DEFAULT_TTS_MODEL = "eleven_multilingual_v2"
+# Premade ElevenLabs voices only — free-tier API rejects Voice Library IDs (HTTP 402)
+# and unknown IDs (404). Rachel/Lily were failing on Render (402 / 404).
+# George (EN) + Alice (TH) are official premade multilingual-capable voices.
+_DEFAULT_VOICE_EN = "JBFqnCBsd6RMkjVDRZzb"  # George
+_DEFAULT_VOICE_TH = "Xb7hH8MSUJpSbSDYk0k2"  # Alice
+_FALLBACK_VOICE = "pNInz6obpgDQGcFmaJgB"  # Adam (premade backup)
+# Flash has a larger free-tier character budget than multilingual_v2.
+_DEFAULT_TTS_MODEL = "eleven_flash_v2_5"
 
 
 # TTS often needs longer than the 8s single-shot LLM budget.
 TTS_TIMEOUT_S = float(os.getenv("TTS_TIMEOUT_S", "20") or "20")
+
+
+def _eleven_voices(lang: str) -> list[str]:
+    """Ordered voice IDs to try (primary then premade fallback)."""
+    voice_en = os.getenv("ELEVENLABS_VOICE_ID_EN", "").strip() or _DEFAULT_VOICE_EN
+    voice_th = os.getenv("ELEVENLABS_VOICE_ID_TH", "").strip() or _DEFAULT_VOICE_TH
+    primary = voice_en if lang == "en" else voice_th
+    voices = [primary]
+    if _FALLBACK_VOICE not in voices:
+        voices.append(_FALLBACK_VOICE)
+    return voices
 
 
 def synthesize(
@@ -104,6 +118,7 @@ def synthesize(
     """ElevenLabs TTS. Returns mp3 bytes, or empty bytes when unavailable.
 
     Separate voices for EN vs TH via ELEVENLABS_VOICE_ID_EN / _TH.
+    Retries a premade backup voice on HTTP 402 (paid/library) or 404.
     """
     cleaned = (text or "").strip()
     if not cleaned:
@@ -115,16 +130,14 @@ def synthesize(
             raise LlmError("ELEVENLABS_API_KEY not configured")
         return b""
 
-    voice_en = os.getenv("ELEVENLABS_VOICE_ID_EN", "").strip() or _DEFAULT_VOICE_EN
-    voice_th = os.getenv("ELEVENLABS_VOICE_ID_TH", "").strip() or _DEFAULT_VOICE_TH
-    voice_id = voice_en if lang == "en" else voice_th
     model = os.getenv("ELEVENLABS_MODEL_ID", "").strip() or _DEFAULT_TTS_MODEL
     wait = TTS_TIMEOUT_S if timeout is None else timeout
+    voices = _eleven_voices(lang)
+    last_err = ""
 
     try:
         import httpx
 
-        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
         body = {
             "text": cleaned,
             "model_id": model,
@@ -134,32 +147,56 @@ def synthesize(
             },
         }
         with httpx.Client(timeout=httpx.Timeout(wait)) as client:
-            resp = client.post(
-                url,
-                headers={
-                    "xi-api-key": api_key,
-                    "Content-Type": "application/json",
-                    "Accept": "audio/mpeg",
-                },
-                json=body,
-            )
-            if resp.status_code >= 400:
-                # Never log the API key; body may include a short error message.
-                snippet = (resp.text or "")[:180].replace(api_key, "***")
-                logger.error(
-                    "llm.synthesize ElevenLabs HTTP %s voice=%s model=%s: %s",
-                    resp.status_code,
-                    voice_id,
-                    model,
-                    snippet,
+            for i, voice_id in enumerate(voices):
+                url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+                resp = client.post(
+                    url,
+                    headers={
+                        "xi-api-key": api_key,
+                        "Content-Type": "application/json",
+                        "Accept": "audio/mpeg",
+                    },
+                    json=body,
                 )
-                resp.raise_for_status()
-            audio = resp.content or b""
-            if not audio:
-                logger.warning("llm.synthesize returned empty audio")
-                if raise_on_error:
-                    raise LlmError("ElevenLabs returned empty audio")
-            return audio
+                if resp.status_code in (402, 404) and i + 1 < len(voices):
+                    snippet = (resp.text or "")[:160].replace(api_key, "***")
+                    logger.warning(
+                        "llm.synthesize voice=%s HTTP %s — retrying premade fallback: %s",
+                        voice_id,
+                        resp.status_code,
+                        snippet,
+                    )
+                    last_err = f"HTTP {resp.status_code} voice={voice_id}"
+                    continue
+                if resp.status_code >= 400:
+                    snippet = (resp.text or "")[:180].replace(api_key, "***")
+                    logger.error(
+                        "llm.synthesize ElevenLabs HTTP %s voice=%s model=%s: %s",
+                        resp.status_code,
+                        voice_id,
+                        model,
+                        snippet,
+                    )
+                    if resp.status_code == 402:
+                        raise LlmError(
+                            "ElevenLabs 402: free tier blocked this voice or quota "
+                            "exhausted — use a premade voice ID or top up credits"
+                        )
+                    if resp.status_code == 404:
+                        raise LlmError(
+                            f"ElevenLabs 404: voice_id not found ({voice_id})"
+                        )
+                    resp.raise_for_status()
+                audio = resp.content or b""
+                if not audio:
+                    logger.warning("llm.synthesize returned empty audio")
+                    if raise_on_error:
+                        raise LlmError("ElevenLabs returned empty audio")
+                    return b""
+                return audio
+        if raise_on_error:
+            raise LlmError(f"TTS failed after voice retries ({last_err})")
+        return b""
     except LlmError:
         raise
     except Exception as exc:
@@ -167,9 +204,58 @@ def synthesize(
         if raise_on_error:
             if _is_timeout(exc):
                 raise LlmTimeoutError(f"TTS timed out after {wait}s") from exc
-            # Strip any accidental key leak from httpx URL/message.
             msg = str(exc).replace(api_key, "***")[:240]
             raise LlmError(f"TTS failed: {msg}") from exc
+        return b""
+
+
+def synthesize_openai(
+    text: str,
+    lang: str = "th",
+    *,
+    timeout: float | None = None,
+    raise_on_error: bool = False,
+) -> bytes:
+    """OpenAI TTS fallback (nova/onyx) when ElevenLabs is blocked/out of quota."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return b""
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        if raise_on_error:
+            raise LlmError("OPENAI_API_KEY not configured for TTS fallback")
+        return b""
+    wait = TTS_TIMEOUT_S if timeout is None else timeout
+    # Separate-ish voices: shimmer ~ softer (TH), onyx ~ deeper (EN)
+    voice = "onyx" if lang == "en" else "nova"
+    try:
+        import httpx
+
+        with httpx.Client(timeout=httpx.Timeout(wait)) as client:
+            resp = client.post(
+                "https://api.openai.com/v1/audio/speech",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": os.getenv("OPENAI_TTS_MODEL", "tts-1").strip() or "tts-1",
+                    "input": cleaned,
+                    "voice": voice,
+                    "response_format": "mp3",
+                },
+            )
+            if resp.status_code >= 400:
+                snippet = (resp.text or "")[:180].replace(api_key, "***")
+                logger.error("llm.synthesize_openai HTTP %s: %s", resp.status_code, snippet)
+                resp.raise_for_status()
+            return resp.content or b""
+    except Exception as exc:
+        logger.exception("llm.synthesize_openai failed (lang=%s)", lang)
+        if raise_on_error:
+            if _is_timeout(exc):
+                raise LlmTimeoutError(f"OpenAI TTS timed out after {wait}s") from exc
+            raise LlmError(f"OpenAI TTS failed: {str(exc).replace(api_key, '***')[:200]}") from exc
         return b""
 
 

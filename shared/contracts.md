@@ -20,7 +20,7 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 |---|---|---|
 | `GET /health` | T1 | `{ ok: true, llm_configured: boolean }` (no secret) |
 | `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number, tts_configured: boolean }` |
-| `POST /agent/tts` | T5 | `{ audio_base64, content_type, source: "elevenlabs"\|"none" }` for `{ text, lang: "en"\|"th" }` — ElevenLabs TTS (`ELEVENLABS_API_KEY`); empty audio when key missing (client falls back to on-device speech) |
+| `POST /agent/tts` | T5 | `{ audio_base64, content_type, source: "elevenlabs"\|"openai"\|"none" }` for `{ text, lang: "en"\|"th" }` — ElevenLabs premade voices first (`ELEVENLABS_API_KEY`); OpenAI TTS fallback if ElevenLabs 402/404/quota; empty/`none` when neither works |
 | `GET /farmers/{id}/summary` | T1 | farmer profile + cash, savings, debt |
 | `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
 | `POST /harvest/income-calc` | T3 | `HarvestIncomeResponse` — farmer-entered qty × price (optional NABC price) |
@@ -263,8 +263,8 @@ type DetectParcelsResponse = {
 
 type AgentTtsRequest = { text: string; lang: "en" | "th" };
 type AgentTtsResponse = {
-  audio_base64: string;       // empty when ELEVENLABS_API_KEY missing / TTS failed
+  audio_base64: string;       // empty when no cloud TTS available
   content_type: string;       // "audio/mpeg"
-  source: "elevenlabs" | "none";
+  source: "elevenlabs" | "openai" | "none";
 };
 ```

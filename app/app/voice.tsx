@@ -105,14 +105,6 @@ async function enablePlaybackMode() {
   });
 }
 
-function speakOnDevice(text: string, lang: Lang) {
-  Speech.stop();
-  Speech.speak(text, {
-    language: lang === 'en' ? 'en' : 'th-TH',
-    rate: 0.92,
-  });
-}
-
 export default function VoiceScreen() {
   const { t, lang } = useLanguage();
   const { farmerId } = useFarmer();
@@ -165,7 +157,7 @@ export default function VoiceScreen() {
     }
   }, []);
 
-  /** Always POST /agent/tts (ElevenLabs). expo-speech only if TTS fails. */
+  /** Always POST /agent/tts (ElevenLabs → OpenAI). No silent expo-speech robot. */
   const speakReply = useCallback(
     async (text: string, replyLang: Lang) => {
       const trimmed = text.trim();
@@ -174,12 +166,13 @@ export default function VoiceScreen() {
       const gen = ttsGen.current;
       setStatus(t.voice.speaking);
 
-      let usedElevenLabs = false;
       try {
-        // Forced path for typed chat + voice replies (EN and TH).
         const tts = await client.agentTts(trimmed, replyLang);
         if (gen !== ttsGen.current) return;
-        if (tts.source === 'elevenlabs' && tts.audio_base64) {
+        if (
+          (tts.source === 'elevenlabs' || tts.source === 'openai') &&
+          tts.audio_base64
+        ) {
           const dir = cacheDirectory;
           if (!dir) {
             throw new Error('No cache directory for TTS audio');
@@ -194,17 +187,14 @@ export default function VoiceScreen() {
           const player = createAudioPlayer({ uri: path }, { downloadFirst: false });
           ttsPlayer.current = player;
           player.play();
-          usedElevenLabs = true;
           return;
         }
-        // Key missing / empty payload — fall through to on-device speech.
       } catch {
-        // Network / 502 / timeout — fall through.
+        // Cloud TTS failed — do NOT use expo-speech robot voice.
       }
+      // Text bubble already shown; skip on-device robot TTS.
       if (gen !== ttsGen.current) return;
-      if (!usedElevenLabs) {
-        speakOnDevice(trimmed, replyLang);
-      }
+      setStatus(null);
     },
     [stopTts, t.voice.speaking],
   );

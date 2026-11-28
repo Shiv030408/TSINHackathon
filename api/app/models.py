@@ -37,11 +37,11 @@ class AgentTtsRequest(BaseModel):
 
 
 class AgentTtsResponse(BaseModel):
-    """Base64 mp3 from ElevenLabs; empty audio_base64 when key missing / TTS failed."""
+    """Base64 mp3 from ElevenLabs (or OpenAI fallback); empty when no TTS available."""
 
     audio_base64: str = ""
     content_type: str = "audio/mpeg"
-    source: Literal["elevenlabs", "none"] = "none"
+    source: Literal["elevenlabs", "openai", "none"] = "none"
 
 
 class FarmerSummary(BaseModel):

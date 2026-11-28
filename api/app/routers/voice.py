@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import os
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -35,34 +36,62 @@ def agent_status() -> AgentStatusResponse:
 
 @router.post("/agent/tts", response_model=AgentTtsResponse)
 def agent_tts(body: AgentTtsRequest) -> AgentTtsResponse:
-    """ElevenLabs TTS for spoken replies.
+    """Spoken replies: ElevenLabs first (EN/TH premade voices), then OpenAI TTS.
 
-    Missing key → empty audio (client may fall back to on-device speech).
-    Key set but ElevenLabs fails → HTTP 502 so the client can surface / fall back.
+    Avoids on-device robot speech when cloud TTS can still produce audio.
     """
     text = (body.text or "").strip()
     if not text:
         return AgentTtsResponse(audio_base64="", content_type="audio/mpeg", source="none")
-    if not llm.elevenlabs_configured():
-        return AgentTtsResponse(audio_base64="", content_type="audio/mpeg", source="none")
-    try:
-        audio = llm.synthesize(
-            text,
-            lang=body.lang,
-            timeout=llm.TTS_TIMEOUT_S,
-            raise_on_error=True,
-        )
-    except llm.LlmTimeoutError as exc:
-        raise HTTPException(status_code=504, detail=str(exc)) from exc
-    except llm.LlmError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    if not audio:
-        raise HTTPException(status_code=502, detail="ElevenLabs returned empty audio")
-    return AgentTtsResponse(
-        audio_base64=base64.b64encode(audio).decode("ascii"),
-        content_type="audio/mpeg",
-        source="elevenlabs",
-    )
+
+    eleven_err: str | None = None
+    if llm.elevenlabs_configured():
+        try:
+            audio = llm.synthesize(
+                text,
+                lang=body.lang,
+                timeout=llm.TTS_TIMEOUT_S,
+                raise_on_error=True,
+            )
+            if audio:
+                return AgentTtsResponse(
+                    audio_base64=base64.b64encode(audio).decode("ascii"),
+                    content_type="audio/mpeg",
+                    source="elevenlabs",
+                )
+            eleven_err = "ElevenLabs returned empty audio"
+        except llm.LlmTimeoutError as exc:
+            eleven_err = str(exc)
+        except llm.LlmError as exc:
+            eleven_err = str(exc)
+
+    # OpenAI TTS fallback — better than expo-speech when ElevenLabs is 402/404/quota.
+    if llm.llm_configured() and os.getenv("OPENAI_API_KEY", "").strip():
+        try:
+            audio = llm.synthesize_openai(
+                text,
+                lang=body.lang,
+                timeout=llm.TTS_TIMEOUT_S,
+                raise_on_error=True,
+            )
+            if audio:
+                return AgentTtsResponse(
+                    audio_base64=base64.b64encode(audio).decode("ascii"),
+                    content_type="audio/mpeg",
+                    source="openai",
+                )
+        except llm.LlmTimeoutError as exc:
+            raise HTTPException(
+                status_code=504,
+                detail=eleven_err or str(exc),
+            ) from exc
+        except llm.LlmError as exc:
+            detail = "; ".join(x for x in (eleven_err, str(exc)) if x)
+            raise HTTPException(status_code=502, detail=detail or str(exc)) from exc
+
+    if eleven_err:
+        raise HTTPException(status_code=502, detail=eleven_err)
+    return AgentTtsResponse(audio_base64="", content_type="audio/mpeg", source="none")
 
 
 def _agent_http_error(exc: agent_service.AgentLlmUnavailable) -> HTTPException:
