@@ -16,7 +16,7 @@ MONTHS = 6
 CACHE_PATH = Path(__file__).resolve().parents[1] / "cache" / "insights.json"
 _MEMORY_CACHE: dict[str, InsightsResponse] = {}
 # Bump when card logic changes so cached cards from older code are not served.
-CACHE_VERSION = 2
+CACHE_VERSION = 3  # 3: harvest in Dec, NSO living costs (old cards said "short ฿600")
 
 
 def _month_key(value: date) -> str:

@@ -148,7 +148,7 @@
       "date": "2025-06-05",
       "kind": "expense",
       "category": "household",
-      "amount_thb": 4500,
+      "amount_thb": 12344,
       "recurring": "monthly"
     },
     {
@@ -175,7 +175,7 @@
       "date": "2025-07-05",
       "kind": "expense",
       "category": "household",
-      "amount_thb": 4500,
+      "amount_thb": 12344,
       "recurring": "monthly"
     },
     {
@@ -202,7 +202,7 @@
       "date": "2025-08-05",
       "kind": "expense",
       "category": "household",
-      "amount_thb": 4500,
+      "amount_thb": 12344,
       "recurring": "monthly"
     },
     {
@@ -229,7 +229,7 @@
       "date": "2025-09-05",
       "kind": "expense",
       "category": "household",
-      "amount_thb": 4500,
+      "amount_thb": 12344,
       "recurring": "monthly"
     },
     {
@@ -256,7 +256,7 @@
       "date": "2025-10-05",
       "kind": "expense",
       "category": "household",
-      "amount_thb": 4500,
+      "amount_thb": 12344,
       "recurring": "monthly"
     },
     {
@@ -283,7 +283,7 @@
       "date": "2025-11-05",
       "kind": "expense",
       "category": "household",
-      "amount_thb": 4500,
+      "amount_thb": 12344,
       "recurring": "monthly"
     },
     {

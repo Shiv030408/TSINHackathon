@@ -2,23 +2,39 @@
   {
     "plot_id": "plot-rice-1",
     "crop": "jasmine_rice",
-    "area_rai": 15,
-    "expected_harvest_date": "2026-01-15",
-    "yield_kg": { "low": 5100, "expected": 6000, "high": 6900 },
-    "forecast_price_thb_per_kg": 14.5,
-    "income_thb": { "low": 73950, "expected": 87000, "high": 100050 },
-    "explanation_th": "ข้าวหอมมะลิ 15 ไร่ สภาพดี คาดเก็บเกี่ยวกลางมกราคม ได้ประมาณ 6,000 กก.",
-    "explanation_en": "15 rai of jasmine rice in good condition; mid-January harvest expected around 6,000 kg."
+    "area_rai": 15.0,
+    "expected_harvest_date": "2025-12-01",
+    "yield_kg": {
+      "low": 5610.0,
+      "expected": 6600.0,
+      "high": 7590.0
+    },
+    "forecast_price_thb_per_kg": 15.5,
+    "income_thb": {
+      "low": 83252,
+      "expected": 102300,
+      "high": 122654
+    },
+    "explanation_th": "ข้าวหอมมะลิ 15 ไร่ เก็บเกี่ยวอีก 3 วัน (1 ธ.ค. 2568) คาดว่าได้ประมาณ 6,600 กก. ราคาคาดการณ์ 15.50 บาท/กก. รายได้ราว ฿83,252–฿122,654",
+    "explanation_en": "15 rai of jasmine rice, harvest in 3 days (2025-12-01). Expect about 6,600 kg at a forecast 15.50 THB/kg, income roughly ฿83,252–฿122,654"
   },
   {
     "plot_id": "plot-cassava-1",
     "crop": "cassava",
-    "area_rai": 8,
+    "area_rai": 8.0,
     "expected_harvest_date": "2026-06-20",
-    "yield_kg": { "low": 23800, "expected": 28000, "high": 32200 },
-    "forecast_price_thb_per_kg": 2.8,
-    "income_thb": { "low": 66640, "expected": 78400, "high": 90160 },
-    "explanation_th": "มันสำปะหลัง 8 ไร่ คาดเก็บเกี่ยวมิถุนายน ได้ประมาณ 28,000 กก.",
-    "explanation_en": "8 rai of cassava; June harvest expected around 28,000 kg."
+    "yield_kg": {
+      "low": 22440.0,
+      "expected": 26400.0,
+      "high": 30360.0
+    },
+    "forecast_price_thb_per_kg": 2.25,
+    "income_thb": {
+      "low": 37250,
+      "expected": 59400,
+      "high": 85615
+    },
+    "explanation_th": "มันสำปะหลัง 8 ไร่ เก็บเกี่ยวอีก 204 วัน (20 มิ.ย. 2569) คาดว่าได้ประมาณ 26,400 กก. ราคาคาดการณ์ 2.25 บาท/กก. รายได้ราว ฿37,250–฿85,615",
+    "explanation_en": "8 rai of cassava, harvest in 204 days (2026-06-20). Expect about 26,400 kg at a forecast 2.25 THB/kg, income roughly ฿37,250–฿85,615"
   }
 ]

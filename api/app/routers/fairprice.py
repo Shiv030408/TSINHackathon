@@ -38,6 +38,13 @@ NO_BUYERS = "NO_BUYERS_FOR_CROP"
 SUMMARY_TIMEOUT_S = 8.0
 SUMMARY_MAX_CHARS = 300
 
+# Cost of waiting to be paid = what that money costs the farmer. BAAC (the state
+# farm bank) MRR, its rate for good individual borrowers: 6.575%/year
+# (baac.or.th/help-center/rate/loan-interest-rates, 28 Nov 2026) -> 0.548%/month.
+# The engine's own default (1.5%/month, informal-credit level) stays for direct callers.
+BAAC_MRR_PCT_PER_YEAR = 6.575
+FARMER_MONTHLY_INTEREST_PCT = round(BAAC_MRR_PCT_PER_YEAR / 12, 3)
+
 # Module-level pool so a slow LLM call never blocks the response: on timeout we
 # return the template and let the worker finish (llm.py has its own 8 s timeout).
 _summary_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="fairprice-summary")
@@ -305,7 +312,8 @@ def analyse_offer(body: AnalyseOfferRequest) -> AnalyseOfferResponse:
     """Deterministic buyer-offer net calc + optional NABC reference compare."""
     ref = _reference_for(body.crop)
     raw = fairprice_engine.analyse_offer(
-        fairprice_engine.AnalyseOfferInput.model_validate(body.model_dump()),
+        fairprice_engine.AnalyseOfferInput.model_validate(
+            {**body.model_dump(), "monthly_interest_rate_pct": FARMER_MONTHLY_INTEREST_PCT}),
         **ref,
     )
     result = AnalyseOfferResponse.model_validate(raw.model_dump())
@@ -335,6 +343,7 @@ def compare(body: FairPriceRequest) -> FairPriceResult:
         buyers=[engine.Buyer.model_validate(b) for b in buyers],
         transport_cost_per_km_thb=body.transport_cost_per_km_thb,
         truck_capacity_kg=body.truck_capacity_kg,
+        monthly_interest_rate_pct=FARMER_MONTHLY_INTEREST_PCT,
     )
     try:
         raw = engine.compare_offers(inp)
