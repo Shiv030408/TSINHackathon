@@ -68,6 +68,7 @@ export const en = {
     perKg: '/kg',
     netTotal: 'Net you receive',
     paymentDays: 'Paid in {days} days',
+    paymentDaysOne: 'Paid in 1 day',
     breakdown: {
       net: 'Net',
       transport: 'Transport',
