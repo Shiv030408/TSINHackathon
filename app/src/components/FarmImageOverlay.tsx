@@ -1,6 +1,6 @@
 /**
- * Satellite (or demo aerial) + dashed field outlines.
- * Shared by Home; mirrors onboarding ParcelOutline pattern.
+ * Farm visual for Home. Demo path uses a pre-analysed image with outlines
+ * baked in (`showOutlines=false`). Live outline overlays remain optional.
  */
 import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 
@@ -15,6 +15,8 @@ type Props = {
   labelFor: (parcel: OnboardingParcel) => string;
   emptyLabel?: string;
   height?: number;
+  /** When false, skip ParcelOutline (image already has labels). Default true. */
+  showOutlines?: boolean;
 };
 
 export function FarmImageOverlay({
@@ -23,6 +25,7 @@ export function FarmImageOverlay({
   labelFor,
   emptyLabel,
   height = 200,
+  showOutlines = true,
 }: Props) {
   return (
     <View style={[styles.wrap, { height }]} accessibilityRole="image">
@@ -33,14 +36,16 @@ export function FarmImageOverlay({
           {emptyLabel ? <Text style={styles.emptyText}>{emptyLabel}</Text> : null}
         </View>
       )}
-      {parcels.map((p) => (
-        <ParcelOutline
-          key={p.id}
-          label={labelFor(p)}
-          active={false}
-          box={p.box}
-        />
-      ))}
+      {showOutlines
+        ? parcels.map((p) => (
+            <ParcelOutline
+              key={p.id}
+              label={labelFor(p)}
+              active={false}
+              box={p.box}
+            />
+          ))
+        : null}
     </View>
   );
 }

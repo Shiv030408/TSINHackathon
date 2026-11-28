@@ -45,8 +45,14 @@ type DemoFarmJson = {
 
 const raw = require('../../../shared/mock/demo-farm-onboarding.json') as DemoFarmJson;
 
-/** Bundled aerial stand-in (Home + onboarding). Prefer .jpg from Home #63. */
+/** Bundled raw aerial (under Analysing / photo skip seed). */
 export const DEMO_SATELLITE_SOURCE: ImageSourcePropType = require('../../assets/images/demo-farm-satellite.jpg');
+
+/**
+ * Pre-analysed AgroAI-style farm (outlines + crop labels baked in).
+ * Shown after Analysing theatre and on Home — avoids fragile live detect boxes.
+ */
+export const DEMO_ANALYSED_FARM_SOURCE: ImageSourcePropType = require('../../assets/demo-analysed-farm.jpg');
 
 export const DEMO_FARM = {
   farmerId: (raw.farmer_id || DEMO_FARMER_ID) as typeof DEMO_FARMER_ID,
@@ -88,12 +94,31 @@ export function demoSatelliteUri(): string {
   return '';
 }
 
-/** Prefer user pick; otherwise bundled demo sat for Home bounding boxes. */
+/** URI for the pre-analysed demo farm image (post-analyse + Home). */
+export function demoAnalysedFarmUri(): string {
+  try {
+    const resolved = Image.resolveAssetSource(DEMO_ANALYSED_FARM_SOURCE);
+    if (resolved?.uri) return resolved.uri;
+  } catch {
+    // fall through
+  }
+  return '';
+}
+
+/** Prefer user pick; otherwise bundled raw demo sat (pre-analyse). */
 export function resolveSatelliteUri(uri: string | null | undefined): string | null {
   const trimmed = uri?.trim();
   if (trimmed) return trimmed;
   const demo = demoSatelliteUri();
   return demo || null;
+}
+
+/** Prefer saved URI; fall back to pre-analysed demo visual. */
+export function resolveAnalysedFarmUri(uri: string | null | undefined): string | null {
+  const trimmed = uri?.trim();
+  if (trimmed) return trimmed;
+  const analysed = demoAnalysedFarmUri();
+  return analysed || null;
 }
 
 /** Fresh unverified record copies for extract reveal. */
