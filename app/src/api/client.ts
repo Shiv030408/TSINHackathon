@@ -1,0 +1,131 @@
+/**
+ * Typed fetch wrapper. When EXPO_PUBLIC_USE_MOCKS=true, returns shared/mock JSON
+ * bundled via require so screens work offline before the API is up.
+ */
+
+import type {
+  AffordabilityResult,
+  AgentChatResponse,
+  AgentVoiceResponse,
+  AssetOverview,
+  FairPriceRequest,
+  FairPriceResult,
+  FarmerSummary,
+  HarvestPrediction,
+  HealthResponse,
+  InsightsResponse,
+} from '../types';
+
+const USE_MOCKS =
+  (process.env.EXPO_PUBLIC_USE_MOCKS ?? 'true').toLowerCase() === 'true';
+
+const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000'
+).replace(/\/$/, '');
+
+// Metro can require JSON from outside app/ if watched — keep copies under src/api/mocks
+// that mirror shared/mock (synced by T1). Prefer shared path via relative require.
+const mocks = {
+  health: require('../../../shared/mock/health.json') as HealthResponse,
+  summary: require('../../../shared/mock/farmers-summary.json') as FarmerSummary,
+  harvest: require('../../../shared/mock/harvest.json') as HarvestPrediction[],
+  assets: require('../../../shared/mock/assets.json') as AssetOverview,
+  fairprice: require('../../../shared/mock/fairprice.json') as FairPriceResult,
+  insights: require('../../../shared/mock/insights.json') as InsightsResponse,
+  afford: require('../../../shared/mock/afford.json') as AffordabilityResult,
+  chat: require('../../../shared/mock/agent-chat.json') as AgentChatResponse,
+  voice: require('../../../shared/mock/agent-voice.json') as AgentVoiceResponse,
+};
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!res.ok) {
+    throw new Error(`API ${res.status}: ${path}`);
+  }
+  return (await res.json()) as T;
+}
+
+export const client = {
+  useMocks: USE_MOCKS,
+  apiUrl: API_URL,
+
+  async health(): Promise<HealthResponse> {
+    if (USE_MOCKS) return mocks.health;
+    return apiFetch('/health');
+  },
+
+  async getSummary(farmerId = 'demo-somchai'): Promise<FarmerSummary> {
+    if (USE_MOCKS) return mocks.summary;
+    return apiFetch(`/farmers/${farmerId}/summary`);
+  },
+
+  async getHarvest(farmerId = 'demo-somchai'): Promise<HarvestPrediction[]> {
+    if (USE_MOCKS) return mocks.harvest;
+    return apiFetch(`/harvest/${farmerId}`);
+  },
+
+  async getAssets(farmerId = 'demo-somchai'): Promise<AssetOverview> {
+    if (USE_MOCKS) return mocks.assets;
+    return apiFetch(`/assets/${farmerId}`);
+  },
+
+  async compareFairPrice(body: FairPriceRequest): Promise<FairPriceResult> {
+    if (USE_MOCKS) return mocks.fairprice;
+    return apiFetch('/fairprice/compare', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  async getInsights(farmerId = 'demo-somchai'): Promise<InsightsResponse> {
+    if (USE_MOCKS) return mocks.insights;
+    return apiFetch(`/insights/${farmerId}`);
+  },
+
+  async checkAfford(
+    farmerId: string,
+    item: string,
+    cost_thb: number,
+  ): Promise<AffordabilityResult> {
+    if (USE_MOCKS) {
+      return { ...mocks.afford, item, cost_thb };
+    }
+    return apiFetch(`/insights/${farmerId}/afford`, {
+      method: 'POST',
+      body: JSON.stringify({ item, cost_thb }),
+    });
+  },
+
+  async agentChat(
+    farmerId: string,
+    message: string,
+  ): Promise<AgentChatResponse> {
+    if (USE_MOCKS) return mocks.chat;
+    return apiFetch('/agent/chat', {
+      method: 'POST',
+      body: JSON.stringify({ farmer_id: farmerId, message }),
+    });
+  },
+
+  async agentVoice(_audio: Blob | ArrayBuffer): Promise<AgentVoiceResponse> {
+    if (USE_MOCKS) return mocks.voice;
+    // Real multipart upload lands in T5
+    const form = new FormData();
+    form.append('audio', new Blob([_audio as BlobPart]), 'clip.m4a');
+    const res = await fetch(`${API_URL}/agent/voice`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!res.ok) throw new Error(`API ${res.status}: /agent/voice`);
+    return (await res.json()) as AgentVoiceResponse;
+  },
+};
+
+export { USE_MOCKS, API_URL };

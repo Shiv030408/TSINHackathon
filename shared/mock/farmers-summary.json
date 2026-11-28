@@ -1,0 +1,10 @@
+{
+  "id": "demo-somchai",
+  "name": "สมชาย ใจดี",
+  "name_en": "Somchai Jaidee",
+  "province": "อุบลราชธานี",
+  "household_size": 5,
+  "cash_on_hand_thb": 8200,
+  "savings_thb": 15000,
+  "debt_thb": 45000
+}

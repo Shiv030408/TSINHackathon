@@ -1,0 +1,68 @@
+{
+  "best_buyer_id": "buyer-coop-ubon",
+  "offers": [
+    {
+      "buyer_id": "buyer-coop-ubon",
+      "buyer_name": "สหกรณ์การเกษตรอุบล",
+      "offer_thb_per_kg": 14.2,
+      "gross_thb": 85200,
+      "transport_thb": 2880,
+      "commission_thb": 1704,
+      "fixed_fees_thb": 500,
+      "quality_deduction_thb": 852,
+      "net_thb": 79264,
+      "net_thb_per_kg": 13.21,
+      "days_to_payment": 3,
+      "rank": 1,
+      "reason_codes": ["HIGHEST_NET"]
+    },
+    {
+      "buyer_id": "buyer-middle-local",
+      "buyer_name": "พ่อค้าคนกลางบ้านดอน",
+      "offer_thb_per_kg": 13.5,
+      "gross_thb": 81000,
+      "transport_thb": 480,
+      "commission_thb": 2430,
+      "fixed_fees_thb": 0,
+      "quality_deduction_thb": 1620,
+      "net_thb": 76470,
+      "net_thb_per_kg": 12.75,
+      "days_to_payment": 1,
+      "rank": 2,
+      "reason_codes": []
+    },
+    {
+      "buyer_id": "buyer-mill-bangkok",
+      "buyer_name": "โรงสีกรุงเทพเจริญ",
+      "offer_thb_per_kg": 15.8,
+      "gross_thb": 94800,
+      "transport_thb": 19200,
+      "commission_thb": 2844,
+      "fixed_fees_thb": 2000,
+      "quality_deduction_thb": 2844,
+      "net_thb": 67912,
+      "net_thb_per_kg": 11.32,
+      "days_to_payment": 30,
+      "rank": 3,
+      "reason_codes": ["HIGHEST_HEADLINE_PRICE", "FAR_DISTANCE", "SLOW_PAYMENT", "HIGH_FEES"]
+    },
+    {
+      "buyer_id": "buyer-mill-korat",
+      "buyer_name": "โรงสีโคราชทอง",
+      "offer_thb_per_kg": 14.0,
+      "gross_thb": 84000,
+      "transport_thb": 8640,
+      "commission_thb": 2520,
+      "fixed_fees_thb": 1000,
+      "quality_deduction_thb": 1680,
+      "net_thb": 70160,
+      "net_thb_per_kg": 11.69,
+      "days_to_payment": 14,
+      "rank": 4,
+      "reason_codes": []
+    }
+  ],
+  "extra_vs_worst_thb": 11352,
+  "extra_vs_highest_headline_thb": 11352,
+  "summary_th": "สหกรณ์การเกษตรอุบลให้เงินสุทธิมากที่สุด แม้ราคาต่อกก. ต่ำกว่าโรงสีกรุงเทพ — ได้มากกว่าประมาณ ฿11,352 เพราะค่าขนส่งและรอเงินน้อยกว่า"
+}

@@ -1,0 +1,1952 @@
+{
+  "farmers": [
+    {
+      "id": "demo-somchai",
+      "name": "สมชาย ใจดี",
+      "name_en": "Somchai Jaidee",
+      "province": "อุบลราชธานี",
+      "household_size": 5,
+      "cash_on_hand_thb": 8200,
+      "savings_thb": 15000,
+      "debt_thb": 45000
+    }
+  ],
+  "plots": [
+    {
+      "id": "plot-rice-1",
+      "farmer_id": "demo-somchai",
+      "crop": "jasmine_rice",
+      "area_rai": 15,
+      "planted_on": "2025-09-17",
+      "condition": "good"
+    },
+    {
+      "id": "plot-cassava-1",
+      "farmer_id": "demo-somchai",
+      "crop": "cassava",
+      "area_rai": 8,
+      "planted_on": "2025-08-24",
+      "condition": "average"
+    }
+  ],
+  "assets": [
+    {
+      "id": "asset-land-1",
+      "farmer_id": "demo-somchai",
+      "type": "land",
+      "name": "ที่นาข้าวหอมมะลิ",
+      "quantity": 15,
+      "unit_value_thb": 40000,
+      "purchase_year": 2010,
+      "useful_life_years": 99
+    },
+    {
+      "id": "asset-land-2",
+      "farmer_id": "demo-somchai",
+      "type": "land",
+      "name": "ที่ปลูกมันสำปะหลัง",
+      "quantity": 8,
+      "unit_value_thb": 40000,
+      "purchase_year": 2012,
+      "useful_life_years": 99
+    },
+    {
+      "id": "asset-eq-1",
+      "farmer_id": "demo-somchai",
+      "type": "equipment",
+      "name": "รถไถเดินตาม",
+      "quantity": 1,
+      "unit_value_thb": 45000,
+      "purchase_year": 2020,
+      "useful_life_years": 10
+    },
+    {
+      "id": "asset-eq-2",
+      "farmer_id": "demo-somchai",
+      "type": "equipment",
+      "name": "เครื่องสูบน้ำ",
+      "quantity": 1,
+      "unit_value_thb": 18000,
+      "purchase_year": 2021,
+      "useful_life_years": 8
+    },
+    {
+      "id": "asset-eq-3",
+      "farmer_id": "demo-somchai",
+      "type": "equipment",
+      "name": "เครื่องเกี่ยวข้าวมือสอง",
+      "quantity": 1,
+      "unit_value_thb": 120000,
+      "purchase_year": 2019,
+      "useful_life_years": 12
+    },
+    {
+      "id": "asset-eq-4",
+      "farmer_id": "demo-somchai",
+      "type": "equipment",
+      "name": "รถอีแต๋น",
+      "quantity": 1,
+      "unit_value_thb": 65000,
+      "purchase_year": 2018,
+      "useful_life_years": 15
+    },
+    {
+      "id": "asset-eq-5",
+      "farmer_id": "demo-somchai",
+      "type": "equipment",
+      "name": "เครื่องพ่นยา",
+      "quantity": 1,
+      "unit_value_thb": 8500,
+      "purchase_year": 2023,
+      "useful_life_years": 6
+    },
+    {
+      "id": "asset-live-1",
+      "farmer_id": "demo-somchai",
+      "type": "livestock",
+      "name": "วัว",
+      "quantity": 2,
+      "unit_value_thb": 20000,
+      "purchase_year": 2022,
+      "useful_life_years": 10
+    },
+    {
+      "id": "asset-live-2",
+      "farmer_id": "demo-somchai",
+      "type": "livestock",
+      "name": "ไก่บ้าน",
+      "quantity": 20,
+      "unit_value_thb": 400,
+      "purchase_year": 2025,
+      "useful_life_years": 3
+    },
+    {
+      "id": "asset-crop-1",
+      "farmer_id": "demo-somchai",
+      "type": "crop",
+      "name": "ข้าวในนา (คาดการณ์)",
+      "quantity": 6000,
+      "unit_value_thb": 12,
+      "purchase_year": 2025,
+      "useful_life_years": 1
+    }
+  ],
+  "transactions": [
+    {
+      "id": "txn-food-0",
+      "farmer_id": "demo-somchai",
+      "date": "2025-06-05",
+      "kind": "expense",
+      "category": "household",
+      "amount_thb": 4500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-fuel-0",
+      "farmer_id": "demo-somchai",
+      "date": "2025-06-12",
+      "kind": "expense",
+      "category": "fuel",
+      "amount_thb": 1800,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-loan-0",
+      "farmer_id": "demo-somchai",
+      "date": "2025-06-20",
+      "kind": "expense",
+      "category": "loan_repayment",
+      "amount_thb": 2500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-food-1",
+      "farmer_id": "demo-somchai",
+      "date": "2025-07-05",
+      "kind": "expense",
+      "category": "household",
+      "amount_thb": 4500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-fuel-1",
+      "farmer_id": "demo-somchai",
+      "date": "2025-07-12",
+      "kind": "expense",
+      "category": "fuel",
+      "amount_thb": 1800,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-loan-1",
+      "farmer_id": "demo-somchai",
+      "date": "2025-07-20",
+      "kind": "expense",
+      "category": "loan_repayment",
+      "amount_thb": 2500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-food-2",
+      "farmer_id": "demo-somchai",
+      "date": "2025-08-05",
+      "kind": "expense",
+      "category": "household",
+      "amount_thb": 4500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-fuel-2",
+      "farmer_id": "demo-somchai",
+      "date": "2025-08-12",
+      "kind": "expense",
+      "category": "fuel",
+      "amount_thb": 1800,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-loan-2",
+      "farmer_id": "demo-somchai",
+      "date": "2025-08-20",
+      "kind": "expense",
+      "category": "loan_repayment",
+      "amount_thb": 2500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-food-3",
+      "farmer_id": "demo-somchai",
+      "date": "2025-09-05",
+      "kind": "expense",
+      "category": "household",
+      "amount_thb": 4500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-fuel-3",
+      "farmer_id": "demo-somchai",
+      "date": "2025-09-12",
+      "kind": "expense",
+      "category": "fuel",
+      "amount_thb": 1800,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-loan-3",
+      "farmer_id": "demo-somchai",
+      "date": "2025-09-20",
+      "kind": "expense",
+      "category": "loan_repayment",
+      "amount_thb": 2500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-food-4",
+      "farmer_id": "demo-somchai",
+      "date": "2025-10-05",
+      "kind": "expense",
+      "category": "household",
+      "amount_thb": 4500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-fuel-4",
+      "farmer_id": "demo-somchai",
+      "date": "2025-10-12",
+      "kind": "expense",
+      "category": "fuel",
+      "amount_thb": 1800,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-loan-4",
+      "farmer_id": "demo-somchai",
+      "date": "2025-10-20",
+      "kind": "expense",
+      "category": "loan_repayment",
+      "amount_thb": 2500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-food-5",
+      "farmer_id": "demo-somchai",
+      "date": "2025-11-05",
+      "kind": "expense",
+      "category": "household",
+      "amount_thb": 4500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-fuel-5",
+      "farmer_id": "demo-somchai",
+      "date": "2025-11-12",
+      "kind": "expense",
+      "category": "fuel",
+      "amount_thb": 1800,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-loan-5",
+      "farmer_id": "demo-somchai",
+      "date": "2025-11-20",
+      "kind": "expense",
+      "category": "loan_repayment",
+      "amount_thb": 2500,
+      "recurring": "monthly"
+    },
+    {
+      "id": "txn-fert-1",
+      "farmer_id": "demo-somchai",
+      "date": "2025-09-20",
+      "kind": "expense",
+      "category": "fertiliser",
+      "amount_thb": 12000,
+      "recurring": "none"
+    },
+    {
+      "id": "txn-seed-1",
+      "farmer_id": "demo-somchai",
+      "date": "2025-09-10",
+      "kind": "expense",
+      "category": "seeds",
+      "amount_thb": 6500,
+      "recurring": "none"
+    },
+    {
+      "id": "txn-wage-1",
+      "farmer_id": "demo-somchai",
+      "date": "2025-09-18",
+      "kind": "expense",
+      "category": "labour",
+      "amount_thb": 8000,
+      "recurring": "none"
+    },
+    {
+      "id": "txn-cassava-sale",
+      "farmer_id": "demo-somchai",
+      "date": "2025-06-25",
+      "kind": "income",
+      "category": "crop_sale",
+      "amount_thb": 72000,
+      "recurring": "none"
+    },
+    {
+      "id": "txn-side-job",
+      "farmer_id": "demo-somchai",
+      "date": "2025-08-15",
+      "kind": "income",
+      "category": "off_farm",
+      "amount_thb": 5000,
+      "recurring": "none"
+    },
+    {
+      "id": "txn-side-job-2",
+      "farmer_id": "demo-somchai",
+      "date": "2025-10-15",
+      "kind": "income",
+      "category": "off_farm",
+      "amount_thb": 5000,
+      "recurring": "none"
+    },
+    {
+      "id": "txn-repair",
+      "farmer_id": "demo-somchai",
+      "date": "2025-10-28",
+      "kind": "expense",
+      "category": "equipment_repair",
+      "amount_thb": 3500,
+      "recurring": "none"
+    },
+    {
+      "id": "txn-pesticide",
+      "farmer_id": "demo-somchai",
+      "date": "2025-11-05",
+      "kind": "expense",
+      "category": "pesticide",
+      "amount_thb": 2800,
+      "recurring": "none"
+    }
+  ],
+  "market_prices": [
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-08-31",
+      "price_thb_per_kg": 14.46
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-01",
+      "price_thb_per_kg": 14.3
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-02",
+      "price_thb_per_kg": 14.35
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-03",
+      "price_thb_per_kg": 14.19
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-04",
+      "price_thb_per_kg": 14.24
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-05",
+      "price_thb_per_kg": 14.07
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-06",
+      "price_thb_per_kg": 14.12
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-07",
+      "price_thb_per_kg": 14.16
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-08",
+      "price_thb_per_kg": 13.99
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-09",
+      "price_thb_per_kg": 14.03
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-10",
+      "price_thb_per_kg": 13.86
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-11",
+      "price_thb_per_kg": 13.9
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-12",
+      "price_thb_per_kg": 13.73
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-13",
+      "price_thb_per_kg": 13.77
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-14",
+      "price_thb_per_kg": 13.81
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-15",
+      "price_thb_per_kg": 13.64
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-16",
+      "price_thb_per_kg": 13.68
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-17",
+      "price_thb_per_kg": 13.51
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-18",
+      "price_thb_per_kg": 13.56
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-19",
+      "price_thb_per_kg": 13.39
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-20",
+      "price_thb_per_kg": 13.43
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-21",
+      "price_thb_per_kg": 13.48
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-22",
+      "price_thb_per_kg": 13.31
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-23",
+      "price_thb_per_kg": 13.36
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-24",
+      "price_thb_per_kg": 13.2
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-25",
+      "price_thb_per_kg": 13.25
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-26",
+      "price_thb_per_kg": 13.09
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-27",
+      "price_thb_per_kg": 13.15
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-28",
+      "price_thb_per_kg": 13.21
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-29",
+      "price_thb_per_kg": 13.05
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-09-30",
+      "price_thb_per_kg": 13.12
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-01",
+      "price_thb_per_kg": 12.97
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-02",
+      "price_thb_per_kg": 13.03
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-03",
+      "price_thb_per_kg": 12.89
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-04",
+      "price_thb_per_kg": 12.96
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-05",
+      "price_thb_per_kg": 13.04
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-06",
+      "price_thb_per_kg": 12.9
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-07",
+      "price_thb_per_kg": 12.98
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-08",
+      "price_thb_per_kg": 12.85
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-09",
+      "price_thb_per_kg": 12.93
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-10",
+      "price_thb_per_kg": 12.81
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-11",
+      "price_thb_per_kg": 12.9
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-12",
+      "price_thb_per_kg": 12.99
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-13",
+      "price_thb_per_kg": 12.88
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-14",
+      "price_thb_per_kg": 12.97
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-15",
+      "price_thb_per_kg": 12.87
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-16",
+      "price_thb_per_kg": 12.97
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-17",
+      "price_thb_per_kg": 12.86
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-18",
+      "price_thb_per_kg": 12.97
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-19",
+      "price_thb_per_kg": 13.08
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-20",
+      "price_thb_per_kg": 12.99
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-21",
+      "price_thb_per_kg": 13.1
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-22",
+      "price_thb_per_kg": 13.01
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-23",
+      "price_thb_per_kg": 13.13
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-24",
+      "price_thb_per_kg": 13.04
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-25",
+      "price_thb_per_kg": 13.17
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-26",
+      "price_thb_per_kg": 13.3
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-27",
+      "price_thb_per_kg": 13.21
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-28",
+      "price_thb_per_kg": 13.34
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-29",
+      "price_thb_per_kg": 13.27
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-30",
+      "price_thb_per_kg": 13.4
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-10-31",
+      "price_thb_per_kg": 13.32
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-01",
+      "price_thb_per_kg": 13.46
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-02",
+      "price_thb_per_kg": 13.6
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-03",
+      "price_thb_per_kg": 13.52
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-04",
+      "price_thb_per_kg": 13.66
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-05",
+      "price_thb_per_kg": 13.59
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-06",
+      "price_thb_per_kg": 13.73
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-07",
+      "price_thb_per_kg": 13.66
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-08",
+      "price_thb_per_kg": 13.8
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-09",
+      "price_thb_per_kg": 13.94
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-10",
+      "price_thb_per_kg": 13.87
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-11",
+      "price_thb_per_kg": 14.01
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-12",
+      "price_thb_per_kg": 13.94
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-13",
+      "price_thb_per_kg": 14.08
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-14",
+      "price_thb_per_kg": 14.0
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-15",
+      "price_thb_per_kg": 14.14
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-16",
+      "price_thb_per_kg": 14.28
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-17",
+      "price_thb_per_kg": 14.2
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-18",
+      "price_thb_per_kg": 14.33
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-19",
+      "price_thb_per_kg": 14.26
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-20",
+      "price_thb_per_kg": 14.39
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-21",
+      "price_thb_per_kg": 14.3
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-22",
+      "price_thb_per_kg": 14.43
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-23",
+      "price_thb_per_kg": 14.56
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-24",
+      "price_thb_per_kg": 14.47
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-25",
+      "price_thb_per_kg": 14.59
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-26",
+      "price_thb_per_kg": 14.5
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-27",
+      "price_thb_per_kg": 14.61
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-28",
+      "price_thb_per_kg": 14.52
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-29",
+      "price_thb_per_kg": 14.63
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-11-30",
+      "price_thb_per_kg": 14.74
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-01",
+      "price_thb_per_kg": 14.63
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-02",
+      "price_thb_per_kg": 14.73
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-03",
+      "price_thb_per_kg": 14.63
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-04",
+      "price_thb_per_kg": 14.72
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-05",
+      "price_thb_per_kg": 14.61
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-06",
+      "price_thb_per_kg": 14.7
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-07",
+      "price_thb_per_kg": 14.79
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-08",
+      "price_thb_per_kg": 14.67
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-09",
+      "price_thb_per_kg": 14.75
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-10",
+      "price_thb_per_kg": 14.62
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-11",
+      "price_thb_per_kg": 14.7
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-12",
+      "price_thb_per_kg": 14.56
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-13",
+      "price_thb_per_kg": 14.64
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-14",
+      "price_thb_per_kg": 14.71
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-15",
+      "price_thb_per_kg": 14.57
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-16",
+      "price_thb_per_kg": 14.63
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-17",
+      "price_thb_per_kg": 14.48
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-18",
+      "price_thb_per_kg": 14.55
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-19",
+      "price_thb_per_kg": 14.39
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-20",
+      "price_thb_per_kg": 14.45
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-21",
+      "price_thb_per_kg": 14.51
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-22",
+      "price_thb_per_kg": 14.35
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-23",
+      "price_thb_per_kg": 14.4
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-24",
+      "price_thb_per_kg": 14.24
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-25",
+      "price_thb_per_kg": 14.29
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-26",
+      "price_thb_per_kg": 14.12
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-27",
+      "price_thb_per_kg": 14.17
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-28",
+      "price_thb_per_kg": 14.21
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-29",
+      "price_thb_per_kg": 14.04
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-30",
+      "price_thb_per_kg": 14.09
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2025-12-31",
+      "price_thb_per_kg": 13.92
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-01",
+      "price_thb_per_kg": 14.36
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-02",
+      "price_thb_per_kg": 14.19
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-03",
+      "price_thb_per_kg": 14.23
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-04",
+      "price_thb_per_kg": 14.27
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-05",
+      "price_thb_per_kg": 14.1
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-06",
+      "price_thb_per_kg": 14.14
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-07",
+      "price_thb_per_kg": 13.97
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-08",
+      "price_thb_per_kg": 14.01
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-09",
+      "price_thb_per_kg": 13.84
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-10",
+      "price_thb_per_kg": 13.88
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-11",
+      "price_thb_per_kg": 13.93
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-12",
+      "price_thb_per_kg": 13.76
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-13",
+      "price_thb_per_kg": 13.81
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-14",
+      "price_thb_per_kg": 13.65
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-15",
+      "price_thb_per_kg": 13.7
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-16",
+      "price_thb_per_kg": 13.54
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-17",
+      "price_thb_per_kg": 13.59
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-18",
+      "price_thb_per_kg": 13.64
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-19",
+      "price_thb_per_kg": 13.49
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-20",
+      "price_thb_per_kg": 13.55
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-21",
+      "price_thb_per_kg": 13.4
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-22",
+      "price_thb_per_kg": 13.46
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-23",
+      "price_thb_per_kg": 13.32
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-24",
+      "price_thb_per_kg": 13.38
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-25",
+      "price_thb_per_kg": 13.45
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-26",
+      "price_thb_per_kg": 13.32
+    },
+    {
+      "crop": "jasmine_rice",
+      "date": "2026-01-27",
+      "price_thb_per_kg": 13.39
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-08-31",
+      "price_thb_per_kg": 2.95
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-01",
+      "price_thb_per_kg": 2.82
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-02",
+      "price_thb_per_kg": 2.9
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-03",
+      "price_thb_per_kg": 2.77
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-04",
+      "price_thb_per_kg": 2.84
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-05",
+      "price_thb_per_kg": 2.71
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-06",
+      "price_thb_per_kg": 2.79
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-07",
+      "price_thb_per_kg": 2.86
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-08",
+      "price_thb_per_kg": 2.73
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-09",
+      "price_thb_per_kg": 2.81
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-10",
+      "price_thb_per_kg": 2.67
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-11",
+      "price_thb_per_kg": 2.75
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-12",
+      "price_thb_per_kg": 2.62
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-13",
+      "price_thb_per_kg": 2.69
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-14",
+      "price_thb_per_kg": 2.77
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-15",
+      "price_thb_per_kg": 2.63
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-16",
+      "price_thb_per_kg": 2.71
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-17",
+      "price_thb_per_kg": 2.58
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-18",
+      "price_thb_per_kg": 2.65
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-19",
+      "price_thb_per_kg": 2.52
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-20",
+      "price_thb_per_kg": 2.6
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-21",
+      "price_thb_per_kg": 2.68
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-22",
+      "price_thb_per_kg": 2.54
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-23",
+      "price_thb_per_kg": 2.62
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-24",
+      "price_thb_per_kg": 2.49
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-25",
+      "price_thb_per_kg": 2.57
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-26",
+      "price_thb_per_kg": 2.44
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-27",
+      "price_thb_per_kg": 2.52
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-28",
+      "price_thb_per_kg": 2.6
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-29",
+      "price_thb_per_kg": 2.47
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-09-30",
+      "price_thb_per_kg": 2.55
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-01",
+      "price_thb_per_kg": 2.43
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-02",
+      "price_thb_per_kg": 2.51
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-03",
+      "price_thb_per_kg": 2.38
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-04",
+      "price_thb_per_kg": 2.47
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-05",
+      "price_thb_per_kg": 2.55
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-06",
+      "price_thb_per_kg": 2.43
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-07",
+      "price_thb_per_kg": 2.52
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-08",
+      "price_thb_per_kg": 2.39
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-09",
+      "price_thb_per_kg": 2.48
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-10",
+      "price_thb_per_kg": 2.36
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-11",
+      "price_thb_per_kg": 2.45
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-12",
+      "price_thb_per_kg": 2.54
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-13",
+      "price_thb_per_kg": 2.42
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-14",
+      "price_thb_per_kg": 2.51
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-15",
+      "price_thb_per_kg": 2.4
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-16",
+      "price_thb_per_kg": 2.49
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-17",
+      "price_thb_per_kg": 2.38
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-18",
+      "price_thb_per_kg": 2.47
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-19",
+      "price_thb_per_kg": 2.57
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-20",
+      "price_thb_per_kg": 2.45
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-21",
+      "price_thb_per_kg": 2.55
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-22",
+      "price_thb_per_kg": 2.44
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-23",
+      "price_thb_per_kg": 2.54
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-24",
+      "price_thb_per_kg": 2.42
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-25",
+      "price_thb_per_kg": 2.52
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-26",
+      "price_thb_per_kg": 2.62
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-27",
+      "price_thb_per_kg": 2.52
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-28",
+      "price_thb_per_kg": 2.62
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-29",
+      "price_thb_per_kg": 2.51
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-30",
+      "price_thb_per_kg": 2.61
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-10-31",
+      "price_thb_per_kg": 2.5
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-01",
+      "price_thb_per_kg": 2.61
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-02",
+      "price_thb_per_kg": 2.71
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-03",
+      "price_thb_per_kg": 2.6
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-04",
+      "price_thb_per_kg": 2.7
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-05",
+      "price_thb_per_kg": 2.6
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-06",
+      "price_thb_per_kg": 2.7
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-07",
+      "price_thb_per_kg": 2.6
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-08",
+      "price_thb_per_kg": 2.7
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-09",
+      "price_thb_per_kg": 2.8
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-10",
+      "price_thb_per_kg": 2.7
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-11",
+      "price_thb_per_kg": 2.8
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-12",
+      "price_thb_per_kg": 2.7
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-13",
+      "price_thb_per_kg": 2.8
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-14",
+      "price_thb_per_kg": 2.69
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-15",
+      "price_thb_per_kg": 2.79
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-16",
+      "price_thb_per_kg": 2.9
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-17",
+      "price_thb_per_kg": 2.79
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-18",
+      "price_thb_per_kg": 2.89
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-19",
+      "price_thb_per_kg": 2.78
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-20",
+      "price_thb_per_kg": 2.88
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-21",
+      "price_thb_per_kg": 2.78
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-22",
+      "price_thb_per_kg": 2.88
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-23",
+      "price_thb_per_kg": 2.98
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-24",
+      "price_thb_per_kg": 2.86
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-25",
+      "price_thb_per_kg": 2.96
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-26",
+      "price_thb_per_kg": 2.85
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-27",
+      "price_thb_per_kg": 2.95
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-28",
+      "price_thb_per_kg": 2.83
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-29",
+      "price_thb_per_kg": 2.93
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-11-30",
+      "price_thb_per_kg": 3.02
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-01",
+      "price_thb_per_kg": 2.91
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-02",
+      "price_thb_per_kg": 3.0
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-03",
+      "price_thb_per_kg": 2.89
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-04",
+      "price_thb_per_kg": 2.98
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-05",
+      "price_thb_per_kg": 2.86
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-06",
+      "price_thb_per_kg": 2.95
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-07",
+      "price_thb_per_kg": 3.04
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-08",
+      "price_thb_per_kg": 2.92
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-09",
+      "price_thb_per_kg": 3.01
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-10",
+      "price_thb_per_kg": 2.88
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-11",
+      "price_thb_per_kg": 2.97
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-12",
+      "price_thb_per_kg": 2.85
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-13",
+      "price_thb_per_kg": 2.93
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-14",
+      "price_thb_per_kg": 3.02
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-15",
+      "price_thb_per_kg": 2.89
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-16",
+      "price_thb_per_kg": 2.97
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-17",
+      "price_thb_per_kg": 2.85
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-18",
+      "price_thb_per_kg": 2.93
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-19",
+      "price_thb_per_kg": 2.8
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-20",
+      "price_thb_per_kg": 2.88
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-21",
+      "price_thb_per_kg": 2.96
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-22",
+      "price_thb_per_kg": 2.83
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-23",
+      "price_thb_per_kg": 2.91
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-24",
+      "price_thb_per_kg": 2.78
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-25",
+      "price_thb_per_kg": 2.86
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-26",
+      "price_thb_per_kg": 2.72
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-27",
+      "price_thb_per_kg": 2.8
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-28",
+      "price_thb_per_kg": 2.88
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-29",
+      "price_thb_per_kg": 2.75
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-30",
+      "price_thb_per_kg": 2.82
+    },
+    {
+      "crop": "cassava",
+      "date": "2025-12-31",
+      "price_thb_per_kg": 2.69
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-01",
+      "price_thb_per_kg": 2.77
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-02",
+      "price_thb_per_kg": 2.63
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-03",
+      "price_thb_per_kg": 2.71
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-04",
+      "price_thb_per_kg": 2.78
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-05",
+      "price_thb_per_kg": 2.65
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-06",
+      "price_thb_per_kg": 2.73
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-07",
+      "price_thb_per_kg": 2.59
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-08",
+      "price_thb_per_kg": 2.67
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-09",
+      "price_thb_per_kg": 2.54
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-10",
+      "price_thb_per_kg": 2.61
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-11",
+      "price_thb_per_kg": 2.69
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-12",
+      "price_thb_per_kg": 2.56
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-13",
+      "price_thb_per_kg": 2.63
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-14",
+      "price_thb_per_kg": 2.5
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-15",
+      "price_thb_per_kg": 2.58
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-16",
+      "price_thb_per_kg": 2.45
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-17",
+      "price_thb_per_kg": 2.53
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-18",
+      "price_thb_per_kg": 2.61
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-19",
+      "price_thb_per_kg": 2.48
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-20",
+      "price_thb_per_kg": 2.56
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-21",
+      "price_thb_per_kg": 2.43
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-22",
+      "price_thb_per_kg": 2.52
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-23",
+      "price_thb_per_kg": 2.39
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-24",
+      "price_thb_per_kg": 2.47
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-25",
+      "price_thb_per_kg": 2.56
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-26",
+      "price_thb_per_kg": 2.43
+    },
+    {
+      "crop": "cassava",
+      "date": "2026-01-27",
+      "price_thb_per_kg": 2.52
+    }
+  ],
+  "buyers": [
+    {
+      "id": "buyer-mill-bangkok",
+      "name": "โรงสีกรุงเทพเจริญ",
+      "type": "mill",
+      "distance_km": 80,
+      "offer_thb_per_kg": 15.8,
+      "crop": "jasmine_rice",
+      "commission_pct": 3.0,
+      "fixed_fees_thb": 2000,
+      "quality_deduction_pct": 3.0,
+      "days_to_payment": 30
+    },
+    {
+      "id": "buyer-coop-ubon",
+      "name": "สหกรณ์การเกษตรอุบล",
+      "type": "cooperative",
+      "distance_km": 12,
+      "offer_thb_per_kg": 14.2,
+      "crop": "jasmine_rice",
+      "commission_pct": 2.0,
+      "fixed_fees_thb": 500,
+      "quality_deduction_pct": 1.0,
+      "days_to_payment": 3
+    },
+    {
+      "id": "buyer-middle-local",
+      "name": "พ่อค้าคนกลางบ้านดอน",
+      "type": "middleman",
+      "distance_km": 2,
+      "offer_thb_per_kg": 13.5,
+      "crop": "jasmine_rice",
+      "commission_pct": 3.0,
+      "fixed_fees_thb": 0,
+      "quality_deduction_pct": 2.0,
+      "days_to_payment": 1
+    },
+    {
+      "id": "buyer-mill-korat",
+      "name": "โรงสีโคราชทอง",
+      "type": "mill",
+      "distance_km": 36,
+      "offer_thb_per_kg": 14.0,
+      "crop": "jasmine_rice",
+      "commission_pct": 3.0,
+      "fixed_fees_thb": 1000,
+      "quality_deduction_pct": 2.0,
+      "days_to_payment": 14
+    }
+  ],
+  "upcoming_expenses": [
+    {
+      "id": "exp-school",
+      "farmer_id": "demo-somchai",
+      "due_date": "2026-02-05",
+      "label": "ค่าเทอมลูก (ภาคเรียนที่ 2)",
+      "amount_thb": 18000
+    },
+    {
+      "id": "exp-fert",
+      "farmer_id": "demo-somchai",
+      "due_date": "2026-01-10",
+      "label": "ปุ๋ยรอบเก็บเกี่ยว",
+      "amount_thb": 4500
+    },
+    {
+      "id": "exp-loan",
+      "farmer_id": "demo-somchai",
+      "due_date": "2026-02-20",
+      "label": "คืนเงินกู้ ธ.ก.ส. (งวด)",
+      "amount_thb": 7000
+    },
+    {
+      "id": "exp-irrigation",
+      "farmer_id": "demo-somchai",
+      "due_date": "2026-03-15",
+      "label": "ซ่อมระบบน้ำ",
+      "amount_thb": 3500
+    }
+  ]
+}
