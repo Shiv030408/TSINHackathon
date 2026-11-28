@@ -1,19 +1,29 @@
-# Blueprint for deploying HarvestLens API on Render.
-# Dashboard: New → Blueprint → connect this repo, or create a Web Service manually
-# with root directory `api`.
+# Same Blueprint as repo-root render.yaml (prefer root for New → Blueprint).
+# If you create a Web Service manually, set Root Directory to `api`.
 
 services:
   - type: web
     name: harvestlens-api
     runtime: python
+    plan: free
+    pythonVersion: "3.12.8"
     rootDir: api
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
       - key: USE_SEED_JSON
         value: "true"
       - key: LLM_PROVIDER
-        value: openai
+        value: "openai"
+      - key: OPENAI_MODEL
+        value: "gpt-4o-mini"
+      - key: AGENT_LLM_TIMEOUT_S
+        value: "32"
+      - key: USE_AGENT_FALLBACK
+        value: "false"
       - key: OPENAI_API_KEY
         sync: false
       - key: GEMINI_API_KEY
@@ -22,4 +32,3 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_KEY
         sync: false
-    healthCheckPath: /health

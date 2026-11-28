@@ -1,0 +1,36 @@
+# HarvestLens API — Render Blueprint (repo root for auto-detect).
+# Dashboard: New → Blueprint → connect this GitHub repo → Apply.
+# Manual Web Service: Root Directory = api (see api/RENDER.md).
+
+services:
+  - type: web
+    name: harvestlens-api
+    runtime: python
+    plan: free
+    pythonVersion: "3.12.8"
+    rootDir: api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: USE_SEED_JSON
+        value: "true"
+      - key: LLM_PROVIDER
+        value: "openai"
+      - key: OPENAI_MODEL
+        value: "gpt-4o-mini"
+      - key: AGENT_LLM_TIMEOUT_S
+        value: "32"
+      - key: USE_AGENT_FALLBACK
+        value: "false"
+      # Set in Render dashboard (never commit secrets):
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false

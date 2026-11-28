@@ -53,14 +53,14 @@ copy .env.example .env        # EXPO_PUBLIC_USE_MOCKS=false (hits the API)
 npx expo start                # scan the QR code with Expo Go
 ```
 
-To use the local API from a phone, set these in `app/.env`:
+To hit a **deployed** API from Expo Go (no LAN IP), set in `app/.env`:
 
 ```
 EXPO_PUBLIC_USE_MOCKS=false
-EXPO_PUBLIC_API_URL=http://<your-laptop-LAN-IP>:8000
+EXPO_PUBLIC_API_URL=https://<service>.onrender.com
 ```
 
-The phone and laptop must be on the same Wi-Fi; `localhost` does not work from a phone. If the Wi-Fi blocks device-to-device traffic, use `npx expo start --tunnel`. Typecheck with `npx tsc --noEmit`.
+For a **local** API from a phone on the same Wi-Fi: `EXPO_PUBLIC_API_URL=http://<your-laptop-LAN-IP>:8000` (`localhost` does not work from a phone). Prefer Render for demos; see [`api/RENDER.md`](./api/RENDER.md). Typecheck with `npx tsc --noEmit`.
 
 - Expo reads `.env` only at startup: after changing it, restart with `npx expo start -c`.
 - Web: `app.json` uses `web.output: "server"`, so in dev the web build only renders static HTML. To try it in a browser locally, temporarily set it to `"single"` (don't commit that).
@@ -102,13 +102,15 @@ npx expo start -c
 Without a key and without `USE_AGENT_FALLBACK=true`, `/agent/chat` and `/agent/voice` return **HTTP 503**. With the key set, text chat and hold-to-talk both go through Whisper STT (voice) + tool-calling OpenAI (`source: "llm"`).
 ## Deploy (Render)
 
-1. Create a **Web Service** from this repo, or use the `api/render.yaml` Blueprint.
-2. **Root Directory:** `api`
-3. **Build command:** `pip install -r requirements.txt`
-4. **Start command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-5. **Env:** `USE_SEED_JSON=true` (optional: `LLM_PROVIDER`, `OPENAI_API_KEY` or `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`)
-6. **Health check path:** `/health`
-7. In the app, set `EXPO_PUBLIC_API_URL` to the Render URL and `EXPO_PUBLIC_USE_MOCKS=false`.
+Step-by-step (Blueprint or manual Web Service, env vars, Expo): see **[`api/RENDER.md`](./api/RENDER.md)**.
+
+Short version:
+
+1. Render dashboard → **New → Blueprint** → connect `Shiv030408/TSINHackathon` (uses root `render.yaml`), **or** **New → Web Service** with **Root Directory** `api`.
+2. Build: `pip install -r requirements.txt` · Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT` · Health: `/health` · Python 3.12.
+3. Set **`OPENAI_API_KEY`** in the dashboard (never in git). Blueprint already sets `USE_SEED_JSON=true`, `LLM_PROVIDER=openai`, `OPENAI_MODEL=gpt-4o-mini`, `AGENT_LLM_TIMEOUT_S=32`, `USE_AGENT_FALLBACK=false`.
+4. After deploy: `curl -sS https://<service>.onrender.com/health` (cold start ~30–60s).
+5. In `app/.env`: `EXPO_PUBLIC_API_URL=https://<service>.onrender.com` and `EXPO_PUBLIC_USE_MOCKS=false`, then `cd app && npx expo start -c --tunnel`.
 
 ## Supabase (optional)
 
