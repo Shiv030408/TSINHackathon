@@ -210,7 +210,7 @@ PRODUCT_LABEL_EN: dict[str, str] = {
     "cassava25": "Fresh cassava root 25% starch",
     "maize145": "Maize 14.5% moisture",
     "palm_ffb15": "Oil palm FFB",
-    "rubber_sheet3": "RSS3 rubber sheet",
+    "rubber_sheet3": "Unsmoked rubber sheet, grade 3",
 }
 
 

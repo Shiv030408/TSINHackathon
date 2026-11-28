@@ -6,7 +6,7 @@ Data
 - World Bank Pink Sheet Thai 5% rice, monthly since 1960
   (app/datasets/worldbank_thai_rice_monthly.csv). Gives the seasonal shape.
 - NABC also has maize (14.5% moisture), oil palm fresh fruit bunches (15% oil)
-  and RSS3 rubber sheet, ~1 year each.
+  and unsmoked rubber sheet grade 3 (ยางแผ่นดิบ, what smallholders sell), ~1 year each.
 - FAOSTAT monthly farm-gate prices for Thailand, 2010 to January 2025
   (app/datasets/faostat_thai_monthly_prices.csv): all paddy rice, fresh
   cassava, maize, natural rubber, oil palm fruit (2018 on), pineapple and
