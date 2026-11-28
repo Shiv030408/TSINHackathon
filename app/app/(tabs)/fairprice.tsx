@@ -546,10 +546,15 @@ function MarketTableRow({
   lang: Lang;
   last: boolean;
 }) {
+  const cropLabel =
+    quote.crop && isCrop(quote.crop)
+      ? f.crops[quote.crop]
+      : localize(lang, quote.product_name_en, quote.product_name_th);
+
   return (
     <View style={[styles.tableRow, !last && styles.tableRowBorder]}>
-      <Text style={styles.colCrop} numberOfLines={2}>
-        {localize(lang, quote.product_name_en, quote.product_name_th)}
+      <Text style={styles.colCrop} numberOfLines={1}>
+        {cropLabel}
       </Text>
       <Text style={styles.colPrice}>
         {quote.price_thb_per_kg != null
@@ -695,7 +700,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgElevated,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { ...typography.body, color: colors.text, fontFamily: fonts.sansMedium },
+  chipText: {
+    ...typography.body,
+    color: colors.text,
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+  },
   chipTextActive: { color: colors.textOnPrimary, fontFamily: fonts.sansBold },
 
   input: {
