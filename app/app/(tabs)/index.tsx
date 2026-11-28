@@ -152,7 +152,7 @@ export default function HomeScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Enter>
         {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
-        <BrandHeader title={t.home.greeting} subtitle={t.home.subtitle} />
+        <BrandHeader title={t.home.greeting} />
       </Enter>
 
       <Enter delayMs={80}>
@@ -245,7 +245,6 @@ export default function HomeScreen() {
       <StaggerIn index={8}>
       <Card elevated>
         <Text style={styles.sectionTitle}>{t.home.affordTitle}</Text>
-        <Text style={styles.cardBody}>{t.home.affordSubtitle}</Text>
         <TextInput
           accessibilityLabel={t.home.affordItemLabel}
           value={item}

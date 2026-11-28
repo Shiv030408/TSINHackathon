@@ -65,14 +65,14 @@ function itemMono(item: AssetOverview['items'][number]): { label: string; color:
 // T3-only labels (shared ones come from t.assets via useLanguage)
 const L = {
   th: {
-    formula: '= ทรัพย์สิน + เงินสด + เงินออม − หนี้สิน',
-    breakdown: 'สัดส่วนทรัพย์สิน',
-    items: 'รายการทรัพย์สิน',
+    formula: '= สินทรัพย์ − หนี้',
+    breakdown: 'สัดส่วน',
+    items: 'รายการ',
   },
   en: {
-    formula: '= assets + cash + savings − debt',
-    breakdown: 'Asset breakdown',
-    items: 'Asset list',
+    formula: '= assets − debt',
+    breakdown: 'Mix',
+    items: 'Items',
   },
 };
 
@@ -143,7 +143,7 @@ export default function AssetsScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <Enter>
-        <BrandHeader title={t.assets.title} subtitle={t.assets.subtitle} />
+        <BrandHeader title={t.assets.title} />
       </Enter>
 
       <Enter delayMs={80}>

@@ -12,7 +12,7 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
-import { cropDisplayName, harvestExplanation } from '@/src/i18n/content';
+import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
@@ -34,20 +34,20 @@ const CROP: Record<string, { mono: string; th: string; en: string; color: string
 // T3-only labels (shared ones come from t.harvest via useLanguage)
 const L = {
   th: {
-    totalIncome: 'รายได้จากการเก็บเกี่ยวที่คาดว่าจะได้',
+    totalIncome: 'รายได้คาดการณ์',
     range: 'ช่วง',
-    price: 'ราคาคาดการณ์',
+    price: 'ราคา',
     perKg: 'บาท/กก.',
-    empty: 'ยังไม่มีแปลงเพาะปลูก',
+    empty: 'ยังไม่มีแปลง',
     kg: 'กก.',
     tonnes: 'ตัน',
   },
   en: {
-    totalIncome: 'Expected income from upcoming harvests',
+    totalIncome: 'Expected income',
     range: 'Range',
-    price: 'forecast price',
+    price: 'price',
     perKg: 'THB/kg',
-    empty: 'No plots yet',
+    empty: 'No plots',
     kg: 'kg',
     tonnes: 't',
   },
@@ -162,8 +162,6 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
       <Text style={styles.caption}>
         {l.range} {formatThb(p.income_thb.low, lang)} – {formatThb(p.income_thb.high, lang)}
       </Text>
-
-      <Text style={styles.explain}>{harvestExplanation(p, lang)}</Text>
     </Card>
   );
 }
@@ -204,7 +202,7 @@ export default function HarvestScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <Enter>
-        <BrandHeader title={t.harvest.title} subtitle={t.harvest.subtitle} />
+        <BrandHeader title={t.harvest.title} />
       </Enter>
       <Enter delayMs={80}>
         <SafeGradient
@@ -259,7 +257,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   income: { fontSize: 24 },
-  explain: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 20 },
   badge: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   badgeText: { color: colors.white, fontFamily: fonts.sansBold, fontSize: 13 },
   track: { height: 12, backgroundColor: colors.surface, borderRadius: 6, overflow: 'hidden' },
