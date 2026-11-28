@@ -21,6 +21,8 @@ import type { Lang, Strings } from '@/src/i18n';
 import { containsThai, localize } from '@/src/i18n';
 import { buyerDisplayName, cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useOnboarding } from '@/src/onboarding/OnboardingContext';
+import { primaryFairPriceDefaults } from '@/src/onboarding/storage';
 import {
   colors,
   fonts,
@@ -102,9 +104,16 @@ function findHeadlineBuyer(offers: OfferBreakdown[]): OfferBreakdown | undefined
 
 export default function FairPriceScreen() {
   const { t, lang } = useLanguage();
+  const { profile } = useOnboarding();
   const f = t.fairprice;
-  const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
-  const [qtyText, setQtyText] = useState(String(DEFAULT_QTY_KG));
+  const seeded = primaryFairPriceDefaults(profile?.plots ?? []);
+  const initialCrop: Crop =
+    seeded && (seeded.crop === 'jasmine_rice' || seeded.crop === 'cassava')
+      ? seeded.crop
+      : DEFAULT_CROP;
+  const initialQty = seeded?.quantity_kg ?? DEFAULT_QTY_KG;
+  const [crop, setCrop] = useState<Crop>(initialCrop);
+  const [qtyText, setQtyText] = useState(String(initialQty));
   const [result, setResult] = useState<FairPriceResult | null>(null);
   const [error, setError] = useState<LoadError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -166,8 +175,10 @@ export default function FairPriceScreen() {
     }
   }, [lang]);
 
+  // Open with onboarding crop/qty when present; else Somchai FairPrice demo defaults.
   useEffect(() => {
-    void compare({ crop: DEFAULT_CROP, quantity_kg: DEFAULT_QTY_KG });
+    void compare({ crop: initialCrop, quantity_kg: initialQty });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once from profile at mount
   }, [compare]);
 
   useEffect(() => {

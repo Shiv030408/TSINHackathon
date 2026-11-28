@@ -114,6 +114,13 @@ export function OnboardingShell({
   );
 }
 
+export function StepHint({ label }: { label: string }) {
+  const { fonts: active } = useAppFonts();
+  return (
+    <Text style={[styles.stepHint, { fontFamily: active.sansSemi }]}>{label}</Text>
+  );
+}
+
 const styles = StyleSheet.create({
   shell: {
     flex: 1,
@@ -206,5 +213,12 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.45,
+  },
+  stepHint: {
+    ...typography.label,
+    color: colors.accentDeep,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    marginBottom: spacing.xs,
   },
 });

@@ -26,6 +26,7 @@ import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { localize } from '@/src/i18n';
 import type { Lang } from '@/src/i18n';
+import { useFarmer } from '@/src/farmer/FarmerContext';
 import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
 
 /** Placeholder while STT runs — never show emoji in the transcript bubble. */
@@ -68,6 +69,7 @@ function speakReply(text: string, lang: Lang) {
 
 export default function VoiceScreen() {
   const { t, lang } = useLanguage();
+  const { farmerId } = useFarmer();
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [draft, setDraft] = useState('');
@@ -123,7 +125,7 @@ export default function VoiceScreen() {
       pushBubble({ role: 'user', text: trimmed });
       setDraft('');
       try {
-        const res = await client.agentChat('demo-somchai', trimmed, lang);
+        const res = await client.agentChat(farmerId, trimmed, lang);
         if (res.source === 'fallback') {
           pushBubble({ role: 'error', text: t.voice.fallbackNotice });
         }
@@ -144,6 +146,7 @@ export default function VoiceScreen() {
     },
     [
       busy,
+      farmerId,
       lang,
       pushBubble,
       t.voice,
@@ -196,7 +199,7 @@ export default function VoiceScreen() {
         // Recording unavailable — text agent with the main demo question
         const message = t.voice.chips.sellOrWait;
         pushBubble({ role: 'user', text: message });
-        const chat = await client.agentChat('demo-somchai', message, lang);
+        const chat = await client.agentChat(farmerId, message, lang);
         if (chat.source === 'fallback') {
           pushBubble({ role: 'error', text: t.voice.fallbackNotice });
         }
@@ -209,7 +212,7 @@ export default function VoiceScreen() {
             name: 'clip.m4a',
             type: 'audio/mp4',
           },
-          'demo-somchai',
+          farmerId,
           lang,
         );
         if (voice.source === 'fallback') {
@@ -245,6 +248,7 @@ export default function VoiceScreen() {
       setStatus(null);
     }
   }, [
+    farmerId,
     lang,
     pushBubble,
     recorder,

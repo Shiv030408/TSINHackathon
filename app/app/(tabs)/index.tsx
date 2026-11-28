@@ -23,6 +23,7 @@ import { useFarmer } from '@/src/farmer/FarmerContext';
 import { containsThai, localize } from '@/src/i18n';
 import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import {
   colors,
   fonts,
@@ -56,6 +57,7 @@ const formatMonth = (month: string, lang: 'en' | 'th') => {
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
   const { farmerId, lastIncome, summary: sharedSummary } = useFarmer();
+  const { profile } = useOnboarding();
   const [summary, setSummary] = useState<FarmerSummary | null>(null);
   const [assets, setAssets] = useState<AssetOverview | null>(null);
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
@@ -173,7 +175,22 @@ export default function HomeScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Enter>
         {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
-        <BrandHeader title={displayName} />
+        <BrandHeader
+          title={
+            profile
+              ? lang === 'th'
+                ? profile.displayNameTh
+                : profile.displayName
+              : displayName
+          }
+          subtitle={
+            profile?.mode === 'demo'
+              ? lang === 'th'
+                ? 'ฟาร์มตัวอย่าง'
+                : 'Demo farm'
+              : profile?.province
+          }
+        />
         <Text style={styles.demoNote}>{t.home.demoSeedNote}</Text>
       </Enter>
 

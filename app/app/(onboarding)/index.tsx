@@ -4,24 +4,41 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Enter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
-import { useLanguage } from '@/src/i18n/LanguageContext';
-import { ChoiceChip, OnboardingShell, PrimaryButton } from '@/src/onboarding/ui';
 import { useAppFonts } from '@/src/fonts';
+import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useOnboarding } from '@/src/onboarding/OnboardingContext';
+import {
+  ChoiceChip,
+  GhostButton,
+  OnboardingShell,
+  PrimaryButton,
+} from '@/src/onboarding/ui';
 import { colors, spacing, typography } from '@/src/theme';
 
 export default function WelcomeScreen() {
   const { t, lang, setLang } = useLanguage();
   const { fonts: active } = useAppFonts();
+  const { startDemo, startOwn } = useOnboarding();
+
+  const exploreDemo = () => {
+    startDemo();
+    router.push('/(onboarding)/demo');
+  };
+
+  const findFarm = () => {
+    startOwn();
+    router.push('/(onboarding)/find');
+  };
 
   return (
     <ScreenBackground>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <OnboardingShell
           footer={
-            <PrimaryButton
-              label={t.onboarding.continue}
-              onPress={() => router.push('/(onboarding)/farm')}
-            />
+            <>
+              <PrimaryButton label={t.onboarding.exploreDemo} onPress={exploreDemo} />
+              <GhostButton label={t.onboarding.findFarm} onPress={findFarm} />
+            </>
           }>
           <Enter>
             <View style={styles.hero}>

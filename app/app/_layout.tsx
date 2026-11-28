@@ -30,9 +30,8 @@ function RootNavigator() {
 
   const inOnboarding = segments[0] === '(onboarding)';
 
-  // Gate once: send first-run users into onboarding, keep them there while
-  // they step Welcome → Farm → Savings, then land on existing tabs.
-  // Always mount Stack so in-group navigation (farm/savings) keeps working.
+  // Gate once: first-run → onboarding (Welcome → demo|find → crops → confirm),
+  // then existing tabs. Always mount Stack so in-group navigation keeps working.
   return (
     <>
       {!completed && !inOnboarding ? <Redirect href="/(onboarding)" /> : null}
@@ -85,7 +84,7 @@ function SplashController({ children }: { children: ReactNode }) {
 
 /**
  * LanguageProvider must wrap the entire navigator tree (Stack + tabs + modals).
- * OnboardingProvider gates first-run Welcome → Farm → Savings, then existing tabs.
+ * OnboardingProvider gates first-run setup, then existing tabs.
  * Fonts never gate the tree — system fallbacks keep iPhone text visible.
  */
 export default function RootLayout() {
