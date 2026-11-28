@@ -172,15 +172,30 @@ export const hitSlop = {
 /** Minimum touch target (iOS HIG / skill). */
 export const touchTarget = 44;
 
+/** Tab bar heights — keep in sync with `app/(tabs)/_layout.tsx`. */
+export const tabBarLayout = {
+  heightIos: 88,
+  heightAndroid: 64,
+  /** Web uses the android-sized bar in our tabs layout. */
+  heightWeb: 64,
+} as const;
+
+/** Clear air between tab bar top and FAB bottom edge. */
+const FAB_TAB_GAP = 24;
+
 /** Shared layout — web readability + FAB/tab clearance. */
 export const layout = {
   contentMaxWidth: 720,
   /** Scroll padding so last cards clear FAB + tab bar */
-  scrollBottomClearance: 156,
-  /** FAB sits above the tab bar, not flush on it */
-  fabBottomIos: 108,
-  fabBottomAndroid: 92,
-  fabBottomWeb: 100,
+  scrollBottomClearance: 168,
+  /**
+   * FAB `bottom` offset = tab bar height + gap.
+   * Must clear tab icons/labels (esp. Assets on the right). Safe-area is
+   * already baked into the iOS tab bar height; MicButton does not add insets.
+   */
+  fabBottomIos: tabBarLayout.heightIos + FAB_TAB_GAP,
+  fabBottomAndroid: tabBarLayout.heightAndroid + FAB_TAB_GAP,
+  fabBottomWeb: tabBarLayout.heightWeb + FAB_TAB_GAP,
 } as const;
 
 export const typography = {

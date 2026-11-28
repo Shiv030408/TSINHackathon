@@ -59,13 +59,12 @@ export function useLanguage(): LanguageContextValue {
   return ctx ?? englishFallback();
 }
 
-/** Compact EN ↔ TH control for headers / settings areas. */
+/** Compact EN ↔ TH control for headers — short chips so titles stay readable. */
 export function LanguageToggle() {
   const { lang, setLang, t } = useLanguage();
 
   return (
     <View style={styles.row} accessibilityRole="toolbar" accessibilityLabel={t.language.label}>
-      <Text style={styles.caption}>{t.language.label}</Text>
       <View style={styles.group}>
         <Pressable
           accessibilityRole="button"
@@ -73,7 +72,7 @@ export function LanguageToggle() {
           accessibilityLabel="Switch to English"
           onPress={() => setLang('en')}
           style={[styles.chip, lang === 'en' && styles.chipActive]}>
-          <Text style={[styles.label, lang === 'en' && styles.labelActive]}>English</Text>
+          <Text style={[styles.label, lang === 'en' && styles.labelActive]}>EN</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -81,7 +80,7 @@ export function LanguageToggle() {
           accessibilityLabel="Switch to Thai"
           onPress={() => setLang('th')}
           style={[styles.chip, lang === 'th' && styles.chipActive]}>
-          <Text style={[styles.label, lang === 'th' && styles.labelActive]}>ไทย</Text>
+          <Text style={[styles.label, lang === 'th' && styles.labelActive]}>TH</Text>
         </Pressable>
       </View>
     </View>
@@ -92,13 +91,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
     marginRight: spacing.sm,
-  },
-  caption: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
   },
   group: {
     flexDirection: 'row',
@@ -111,11 +104,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgElevated,
   },
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
     borderRadius: radius.sm,
-    minWidth: 52,
-    minHeight: 36,
+    minWidth: 36,
+    minHeight: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },

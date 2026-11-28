@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { MicButton } from '@/src/components/MicButton';
 import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, fonts, spacing, touchTarget } from '@/src/theme';
+import { colors, fonts, spacing, tabBarLayout, touchTarget } from '@/src/theme';
 
 function tabColor(color: unknown) {
   return typeof color === 'string' ? color : colors.tabInactive;
@@ -51,12 +51,19 @@ function TabNavigator() {
             fontFamily: fonts.display,
             fontSize: 18,
           },
+          headerTitleContainerStyle: {
+            // Leave room for the compact language chips on the right.
+            maxWidth: '58%',
+          },
           headerRight: () => <LanguageToggle />,
           tabBarStyle: {
             backgroundColor: colors.bgElevated,
             borderTopColor: colors.borderSoft,
             borderTopWidth: StyleSheet.hairlineWidth,
-            height: Platform.OS === 'ios' ? 88 : 64,
+            height:
+              Platform.OS === 'ios'
+                ? tabBarLayout.heightIos
+                : tabBarLayout.heightAndroid,
             paddingTop: spacing.xs,
             paddingBottom: Platform.OS === 'ios' ? spacing.lg : spacing.sm,
             ...Platform.select({
