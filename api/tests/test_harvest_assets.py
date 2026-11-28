@@ -46,8 +46,27 @@ def test_unknown_crop_raises():
 
 def test_yield_with_condition_factors():
     assert harvest.expected_yield_kg("jasmine_rice", 15, "good") == pytest.approx(6600)
-    assert harvest.expected_yield_kg("cassava", 8, "average") == pytest.approx(28000)
+    assert harvest.expected_yield_kg("cassava", 8, "average") == pytest.approx(26400)
     assert harvest.expected_yield_kg("jasmine_rice", 10, "poor") == pytest.approx(3200)
+
+
+def test_yield_baselines_match_faostat():
+    """Baselines stay in line with FAOSTAT national yields (2020-2024 mean)."""
+    import csv
+    from pathlib import Path
+
+    path = Path(harvest.__file__).resolve().parents[1] / "datasets" / "faostat_thai_yields.csv"
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    mean = {}
+    for crop in ("jasmine_rice", "cassava", "sugarcane"):
+        vals = [float(r["yield_kg_per_rai"]) for r in rows
+                if r["crop"] == crop and 2020 <= int(r["year"]) <= 2024]
+        assert len(vals) == 5
+        mean[crop] = sum(vals) / 5
+    for crop in ("cassava", "sugarcane"):
+        assert harvest.BASELINE_KG_PER_RAI[crop] == pytest.approx(mean[crop], rel=0.03)
+    # National rice includes irrigated dry-season crops; rain-fed Hom Mali is lower.
+    assert harvest.BASELINE_KG_PER_RAI["jasmine_rice"] < mean["jasmine_rice"]
 
 
 def test_nearest_price_and_fallback():
@@ -72,7 +91,7 @@ def test_predict_cassava_uses_nearest_forecast():
     cassava = harvest.predict(FID, plots=PLOTS, market_prices=PRICES, today=TODAY)[1]
     assert cassava["expected_harvest_date"] == "2027-02-25"
     assert cassava["forecast_price_thb_per_kg"] == 2.6
-    assert cassava["income_thb"]["expected"] == 72800
+    assert cassava["income_thb"]["expected"] == 68640   # 26,400 kg x 2.6
 
 
 def test_round_half_up():
@@ -115,7 +134,7 @@ def test_overview_totals_and_net_worth():
         "land": 3_450_000,
         "equipment": 30_800,
         "livestock": 75_000,
-        "crop": round(100320 * 0.8) + round(72800 * 0.8),  # 80,256 + 58,240
+        "crop": round(100320 * 0.8) + round(68640 * 0.8),  # 80,256 + 54,912
     }
     assert [b["type"] for b in ov["by_type"]] == ["land", "equipment", "livestock", "crop"]
     assert ov["total_value_thb"] == sum(by_type.values())
