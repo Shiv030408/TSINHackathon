@@ -33,7 +33,21 @@ import { useLanguage } from '@/src/i18n/LanguageContext';
 import { localize } from '@/src/i18n';
 import type { Lang } from '@/src/i18n';
 import { useFarmer } from '@/src/farmer/FarmerContext';
-import { colors, fonts, layout, radius, spacing, touchTarget, typography } from '@/src/theme';
+import {
+  colors,
+  continuous,
+  fonts,
+  layout,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '@/src/theme';
+import {
+  DEFAULT_VOICE_TTS_LANG,
+  loadVoiceTtsLang,
+  saveVoiceTtsLang,
+} from '@/src/voice/storage';
 
 /** Placeholder while STT runs — never show emoji in the transcript bubble. */
 const VOICE_PENDING = '…';
@@ -106,7 +120,7 @@ async function enablePlaybackMode() {
 }
 
 export default function VoiceScreen() {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const { farmerId } = useFarmer();
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -115,6 +129,8 @@ export default function VoiceScreen() {
   const [holding, setHolding] = useState(false);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [status, setStatus] = useState<string | null>(null);
+  /** TTS output language — independent of UI / typed input language. */
+  const [voiceLang, setVoiceLang] = useState<Lang>(DEFAULT_VOICE_TTS_LANG);
   const listRef = useRef<FlatList<Bubble>>(null);
   /** Finger is down / hold session active. */
   const holdStarted = useRef(false);
@@ -127,6 +143,8 @@ export default function VoiceScreen() {
   /** Active ElevenLabs player — stop before next record/speak. */
   const ttsPlayer = useRef<AudioPlayer | null>(null);
   const ttsGen = useRef(0);
+  const voiceLangRef = useRef<Lang>(voiceLang);
+  voiceLangRef.current = voiceLang;
 
   const chips = useMemo(
     () => [
@@ -202,6 +220,12 @@ export default function VoiceScreen() {
   useEffect(() => {
     void (async () => {
       try {
+        const stored = await loadVoiceTtsLang();
+        setVoiceLang(stored);
+      } catch {
+        // keep default
+      }
+      try {
         // Permission BEFORE setAudioMode — required by expo-audio on iOS.
         const perm = await requestRecordingPermissionsAsync();
         if (!perm.granted) return;
@@ -214,6 +238,13 @@ export default function VoiceScreen() {
       stopTts();
     };
   }, [stopTts]);
+
+  const setVoiceTtsLang = useCallback((next: Lang) => {
+    setVoiceLang(next);
+    void saveVoiceTtsLang(next).catch(() => {
+      // persistence best-effort
+    });
+  }, []);
 
   const pushBubble = useCallback((bubble: Omit<Bubble, 'id'>) => {
     const next: Bubble = { ...bubble, id: `${Date.now()}-${Math.random()}` };
@@ -228,21 +259,23 @@ export default function VoiceScreen() {
     async (message: string) => {
       const trimmed = message.trim();
       if (!trimmed || busy) return;
+      const ttsLang = voiceLangRef.current;
       setBusy(true);
       setStatus(t.voice.thinking);
       pushBubble({ role: 'user', text: trimmed });
       setDraft('');
       try {
-        const res = await client.agentChat(farmerId, trimmed, lang);
+        // prefer_lang follows TTS toggle so reply_en/th quality matches speech.
+        const res = await client.agentChat(farmerId, trimmed, ttsLang);
         if (res.source === 'fallback') {
           pushBubble({ role: 'error', text: t.voice.fallbackNotice });
         }
-        // Prefer reply matching UI language (reply_en primary when lang=en)
-        const reply = localize(lang, res.reply_en, res.reply_th);
+        // Speak + show the toggle language (independent of UI / typed input).
+        const reply = localize(ttsLang, res.reply_en, res.reply_th);
         pushBubble({ role: 'assistant', text: reply });
         // ElevenLabs via /agent/tts — do NOT flip audio session back to
         // recording here; that cuts off playback (heard as robot/expo-speech).
-        await speakReply(reply, lang);
+        await speakReply(reply, ttsLang);
       } catch (err) {
         pushBubble({
           role: 'error',
@@ -253,7 +286,7 @@ export default function VoiceScreen() {
         setStatus(null);
       }
     },
-    [busy, farmerId, lang, pushBubble, speakReply, t.voice],
+    [busy, farmerId, pushBubble, speakReply, t.voice],
   );
 
   const startHold = useCallback(async () => {
@@ -342,6 +375,7 @@ export default function VoiceScreen() {
         return;
       }
 
+      const ttsLang = voiceLangRef.current;
       pushBubble({ role: 'user', text: VOICE_PENDING });
       const voice = await client.agentVoice(
         {
@@ -350,7 +384,7 @@ export default function VoiceScreen() {
           type: 'audio/mp4',
         },
         farmerId,
-        lang,
+        ttsLang,
       );
       if (voice.source === 'fallback') {
         pushBubble({ role: 'error', text: t.voice.fallbackNotice });
@@ -369,9 +403,9 @@ export default function VoiceScreen() {
         }
         return copy;
       });
-      const reply = localize(lang, voice.reply_en, voice.reply_th);
+      const reply = localize(ttsLang, voice.reply_en, voice.reply_th);
       pushBubble({ role: 'assistant', text: reply });
-      await speakReply(reply, lang);
+      await speakReply(reply, ttsLang);
     } catch (err) {
       // Drop the "…" placeholder so a failed request does not leave it behind.
       setBubbles((prev) =>
@@ -388,7 +422,7 @@ export default function VoiceScreen() {
       // Do not enableRecordingMode here — it interrupts ElevenLabs playback.
       // startHold re-enables recording when the user presses the mic again.
     }
-  }, [farmerId, lang, pushBubble, recorder, speakReply, t.voice]);
+  }, [farmerId, pushBubble, recorder, speakReply, t.voice]);
 
   return (
     <ScreenBackground style={{ flex: 1 }}>
@@ -474,24 +508,54 @@ export default function VoiceScreen() {
         </View>
       ) : null}
 
-      <PressScale pressed={holding}>
-        <Pressable
-          onPressIn={() => void startHold()}
-          onPressOut={() => void endHold()}
-          disabled={busy && !holding}
-          accessibilityRole="button"
-          accessibilityLabel={holding ? t.voice.releaseToSend : t.voice.holdToTalk}
-          style={[
-            styles.mic,
-            holding && styles.micActive,
-            busy && !holding && styles.disabled,
-          ]}>
-          <AppIcon name="mic" size={22} color={colors.textOnPrimary} />
-          <Text style={styles.micText}>
-            {holding ? t.voice.releaseToSend : t.voice.holdToTalk}
-          </Text>
-        </Pressable>
-      </PressScale>
+      <View style={styles.micRow}>
+        <View
+          style={styles.ttsToggle}
+          accessibilityRole="toolbar"
+          accessibilityLabel={t.voice.ttsLang}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: voiceLang === 'en' }}
+            accessibilityLabel="Speak English"
+            disabled={busy}
+            onPress={() => setVoiceTtsLang('en')}
+            style={[styles.ttsChip, voiceLang === 'en' && styles.ttsChipActive]}>
+            <Text style={[styles.ttsLabel, voiceLang === 'en' && styles.ttsLabelActive]}>
+              EN
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: voiceLang === 'th' }}
+            accessibilityLabel="Speak Thai"
+            disabled={busy}
+            onPress={() => setVoiceTtsLang('th')}
+            style={[styles.ttsChip, voiceLang === 'th' && styles.ttsChipActive]}>
+            <Text style={[styles.ttsLabel, voiceLang === 'th' && styles.ttsLabelActive]}>
+              TH
+            </Text>
+          </Pressable>
+        </View>
+
+        <PressScale pressed={holding} style={styles.micScale}>
+          <Pressable
+            onPressIn={() => void startHold()}
+            onPressOut={() => void endHold()}
+            disabled={busy && !holding}
+            accessibilityRole="button"
+            accessibilityLabel={holding ? t.voice.releaseToSend : t.voice.holdToTalk}
+            style={[
+              styles.mic,
+              holding && styles.micActive,
+              busy && !holding && styles.disabled,
+            ]}>
+            <AppIcon name="mic" size={22} color={colors.textOnPrimary} />
+            <Text style={styles.micText}>
+              {holding ? t.voice.releaseToSend : t.voice.holdToTalk}
+            </Text>
+          </Pressable>
+        </PressScale>
+      </View>
 
       <Text style={styles.sub}>{t.voice.typeFallback}</Text>
       <View style={styles.inputRow}>
@@ -591,6 +655,57 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   statusText: { ...typography.caption, color: colors.textSecondary },
+  micRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  ttsToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    padding: 2,
+    borderRadius: radius.pill,
+    ...continuous,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSoft,
+    backgroundColor: colors.surfaceMuted,
+  },
+  ttsChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    ...continuous,
+    minWidth: 40,
+    minHeight: touchTarget - 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ttsChipActive: {
+    backgroundColor: colors.bgElevated,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.12,
+        shadowRadius: 3,
+        shadowOffset: { width: 0, height: 1 },
+      },
+      default: { elevation: 1 },
+    }),
+  },
+  ttsLabel: {
+    fontSize: 13,
+    fontFamily: fonts.sansSemi,
+    letterSpacing: -0.08,
+    color: colors.textSecondary,
+  },
+  ttsLabelActive: {
+    color: colors.text,
+  },
+  micScale: {
+    flex: 1,
+  },
   mic: {
     backgroundColor: colors.mic,
     minHeight: touchTarget + 12,
@@ -603,7 +718,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.glassBorder,
-    marginTop: spacing.xs,
   },
   micActive: {
     backgroundColor: colors.danger,
