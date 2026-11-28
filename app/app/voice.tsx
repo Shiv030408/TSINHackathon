@@ -265,7 +265,7 @@ export default function VoiceScreen() {
       pushBubble({ role: 'user', text: trimmed });
       setDraft('');
       try {
-        // prefer_lang follows TTS toggle so reply_en/th quality matches speech.
+        // prefer_lang = TTS toggle (reply bias); typed input language is free.
         const res = await client.agentChat(farmerId, trimmed, ttsLang);
         if (res.source === 'fallback') {
           pushBubble({ role: 'error', text: t.voice.fallbackNotice });
@@ -375,6 +375,8 @@ export default function VoiceScreen() {
         return;
       }
 
+      // Mic STT is bilingual (server auto-detects TH/EN). prefer_lang here only
+      // biases reply generation; speakReply still uses the TTS toggle.
       const ttsLang = voiceLangRef.current;
       pushBubble({ role: 'user', text: VOICE_PENDING });
       const voice = await client.agentVoice(

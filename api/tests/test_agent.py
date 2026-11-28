@@ -145,11 +145,39 @@ def test_voice_endpoint_prefer_lang_en_fallback():
     )
     assert r.status_code == 200
     body = r.json()
-    # Without an API key, English STT falls back to the EN demo question
+    # Without an API key, empty STT uses EN demo transcript when prefer_lang=en
     assert "Sell" in body["transcript_th"] or "rice" in body["transcript_th"].lower()
     assert body["reply_en"]
     assert body["reply_th"]
     assert body["source"] == "fallback"
+
+
+def test_voice_stt_is_bilingual_auto_detect():
+    """Mic STT must not force Whisper language from prefer_lang (TH or EN OK)."""
+    from app.models import AgentChatResponse
+
+    with patch("app.llm.transcribe", return_value="Sell rice now?") as mock_stt, patch(
+        "app.llm.llm_configured", return_value=True
+    ), patch("app.llm.agent_fallback_allowed", return_value=False), patch(
+        "app.services.agent.chat",
+        return_value=AgentChatResponse(
+            reply_th="ขายได้",
+            reply_en="You can sell.",
+            used_tools=[],
+            source="fallback",
+        ),
+    ):
+        r = client.post(
+            "/agent/voice",
+            files={"audio": ("clip.m4a", b"fake-audio", "audio/mp4")},
+            data={"farmer_id": "demo-somchai", "prefer_lang": "th"},
+        )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["transcript_th"] == "Sell rice now?"
+    mock_stt.assert_called_once()
+    # Bilingual: language must be omitted / None so Whisper auto-detects.
+    assert mock_stt.call_args.kwargs.get("lang") is None
 
 
 def test_agent_status_reports_llm_flag():

@@ -32,7 +32,7 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `GET /insights/{id}` | T2 | `InsightsResponse` |
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
 | `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing / empty reply, 504 on timeout) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
-| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — Whisper STT + same LLM key rules as chat; spoken playback via `/agent/tts` |
+| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — Whisper STT auto-detects Thai or English (not locked to prefer_lang); prefer_lang only biases reply generation; spoken playback via `/agent/tts` |
 | `POST /onboarding/detect-parcels` | T1 | Multipart `file` (satellite image) → `DetectParcelsResponse` via Gemini vision (`GEMINI_API_KEY`). Normalized 0–1 boxes only; farmer labels crops in-app. Template boxes when key missing / failure. |
 | `POST /onboarding/extract-records` | T1 | Multipart `files` (images) + optional `hint` → `ExtractRecordsResponse` via Gemini vision (`GEMINI_API_KEY`). Always `verified: false`. Empty template fallback when key missing. |
 | `POST /onboarding/organise-history` | T1 | `{ records: ExtractedRecordItem[] }` → rolled-up `FinancialHistorySummary` (sums only; no invented prices) |
