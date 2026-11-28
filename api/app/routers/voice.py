@@ -117,6 +117,10 @@ async def agent_voice(
     farmer_id: str = Form("demo-somchai"),
     prefer_lang: Literal["en", "th"] | None = Form(None),
 ) -> AgentVoiceResponse:
+    """Hold-to-talk: bilingual Whisper STT (TH or EN), then agent chat.
+
+    ``prefer_lang`` biases reply text only — it does not lock STT language.
+    """
     audio_bytes = await audio.read()
     try:
         result = agent_service.handle_voice(

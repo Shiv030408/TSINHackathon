@@ -4,8 +4,9 @@ Tools wrap summary / harvest / assets / fairprice / insights / affordability.
 When a real service module is not importable yet, tool outputs come from
 shared/mock JSON so the demo path never hard-fails.
 
-Replies always include both reply_th and reply_en. The primary spoken language
-follows prefer_lang (from the app LanguageContext) or detected input language.
+Replies always include both reply_th and reply_en. Mic STT auto-detects Thai
+or English. prefer_lang biases reply generation (app TTS toggle); spoken
+playback is chosen client-side via /agent/tts.
 """
 
 from __future__ import annotations
@@ -744,17 +745,21 @@ def handle_voice(
     audio_bytes: bytes,
     prefer_lang: str | None = None,
 ) -> dict[str, str]:
-    """Transcribe audio (language-aware STT) then run the chat agent."""
+    """Transcribe audio (bilingual STT) then run the chat agent.
+
+    Whisper auto-detects Thai or English speech — independent of prefer_lang.
+    prefer_lang only biases reply generation (client TTS toggle still picks
+    which reply_en / reply_th to speak via /agent/tts).
+    """
     if not llm.llm_configured() and not llm.agent_fallback_allowed():
         raise AgentLlmUnavailable(_LLM_MISSING_MSG)
 
-    # Prefer explicit UI language for STT; default Thai when unset
-    stt_lang: Lang = prefer_lang if prefer_lang in ("en", "th") else "th"  # type: ignore[assignment]
     raise_on_error = not llm.agent_fallback_allowed()
     try:
+        # lang=None → Whisper auto-detect (TH or EN mic input).
         transcript = llm.transcribe(
             audio_bytes,
-            lang=stt_lang,
+            lang=None,
             timeout=llm.AGENT_LLM_TIMEOUT_S,
             raise_on_error=raise_on_error,
         ).strip()
@@ -778,14 +783,15 @@ def handle_voice(
                 )
             raise AgentLlmUnavailable(_LLM_MISSING_MSG)
         mock_voice = load_mock("agent-voice.json")
-        if stt_lang == "en":
+        # Demo-only fallback transcript; prefer_lang picks EN vs TH sample text.
+        if prefer_lang == "en":
             transcript = _FALLBACK_TRANSCRIPT["en"]
         else:
             transcript = (
                 mock_voice.get("transcript_th") or _FALLBACK_TRANSCRIPT["th"]
             )
 
-    # Prefer UI lang; else detect from transcript so EN speech replies in English
+    # Reply bias for LLM (TTS language); STT already accepted either language.
     reply_lang = prefer_lang if prefer_lang in ("en", "th") else None
     result = chat(farmer_id, transcript, prefer_lang=reply_lang)
     return {

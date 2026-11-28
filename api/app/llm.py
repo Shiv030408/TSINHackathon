@@ -330,12 +330,16 @@ def complete(
 
 def transcribe(
     audio_bytes: bytes,
-    lang: str = "th",
+    lang: str | None = None,
     *,
     timeout: float | None = None,
     raise_on_error: bool = False,
 ) -> str:
-    """Speech-to-text. Returns "" when unavailable unless raise_on_error."""
+    """Speech-to-text. Returns "" when unavailable unless raise_on_error.
+
+    When ``lang`` is None, Whisper auto-detects (Thai or English mic input).
+    Pass ``"th"`` / ``"en"`` only to force a single language.
+    """
     if not audio_bytes:
         return ""
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -348,7 +352,10 @@ def transcribe(
 
         with httpx.Client(timeout=wait) as client:
             files = {"file": ("audio.m4a", audio_bytes, "audio/mp4")}
-            data = {"model": "whisper-1", "language": lang}
+            data: dict[str, str] = {"model": "whisper-1"}
+            # Omit language → Whisper auto-detects EN/TH (and others).
+            if lang in ("en", "th"):
+                data["language"] = lang
             resp = client.post(
                 "https://api.openai.com/v1/audio/transcriptions",
                 headers={"Authorization": f"Bearer {api_key}"},
