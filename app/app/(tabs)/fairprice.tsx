@@ -6,11 +6,12 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
-import { th } from '@/src/i18n/th';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { FairPriceResult } from '@/src/types';
 
 export default function FairPriceScreen() {
+  const { t } = useLanguage();
   const [result, setResult] = useState<FairPriceResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,11 +27,11 @@ export default function FairPriceScreen() {
         }),
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : th.common.error);
+      setError(e instanceof Error ? e.message : t.common.error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.common.error]);
 
   useEffect(() => {
     void load();
@@ -43,14 +44,14 @@ export default function FairPriceScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{th.fairprice.title}</Text>
-      <Text style={styles.sub}>{th.fairprice.subtitle}</Text>
+      <Text style={styles.title}>{t.fairprice.title}</Text>
+      <Text style={styles.sub}>{t.fairprice.subtitle}</Text>
       <Pressable onPress={load} style={styles.btn}>
         <Text style={styles.btnText}>
-          {th.fairprice.compare} · 6,000 กก. ข้าวหอมมะลิ
+          {t.fairprice.compare} · 6,000 กก. ข้าวหอมมะลิ
         </Text>
       </Pressable>
-      <Text style={styles.section}>{th.fairprice.bestDeal}</Text>
+      <Text style={styles.section}>{t.fairprice.bestDeal}</Text>
       <Text style={styles.summary}>{result.summary_th}</Text>
       {result.offers.map((o) => {
         const best = o.buyer_id === result.best_buyer_id;

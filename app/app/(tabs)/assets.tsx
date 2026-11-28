@@ -7,29 +7,38 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
-import { th } from '@/src/i18n/th';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
-const TYPE_META: Record<string, { th: string; icon: string; color: string }> = {
-  land: { th: 'ที่ดิน', icon: '🏞️', color: colors.primary },
-  equipment: { th: 'เครื่องมือ/เครื่องจักร', icon: '🚜', color: '#1565C0' },
-  livestock: { th: 'ปศุสัตว์', icon: '🐄', color: '#8B5E3C' },
-  crop: { th: 'พืชในแปลง', icon: '🌾', color: colors.accent },
+const TYPE_META: Record<string, { th: string; en: string; icon: string; color: string }> = {
+  land: { th: 'ที่ดิน', en: 'Land', icon: '🏞️', color: colors.primary },
+  equipment: { th: 'เครื่องมือ/เครื่องจักร', en: 'Equipment', icon: '🚜', color: '#1565C0' },
+  livestock: { th: 'ปศุสัตว์', en: 'Livestock', icon: '🐄', color: '#8B5E3C' },
+  crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: '🌾', color: colors.accent },
 };
 
-const T = {
-  formula: '= ทรัพย์สิน + เงินสด + เงินออม − หนี้สิน',
-  breakdown: 'สัดส่วนทรัพย์สิน',
-  items: 'รายการทรัพย์สิน',
+// T3-only labels (shared ones come from t.assets via useLanguage)
+const L = {
+  th: {
+    formula: '= ทรัพย์สิน + เงินสด + เงินออม − หนี้สิน',
+    breakdown: 'สัดส่วนทรัพย์สิน',
+    items: 'รายการทรัพย์สิน',
+  },
+  en: {
+    formula: '= assets + cash + savings − debt',
+    breakdown: 'Asset breakdown',
+    items: 'Asset list',
+  },
 };
 
 function Breakdown({ data }: { data: AssetOverview }) {
+  const { lang } = useLanguage();
   const total = data.total_value_thb || 1;
   const rows = data.by_type.filter((b) => b.value_thb > 0);
   return (
     <Card>
-      <Text style={styles.sectionTitle}>{T.breakdown}</Text>
+      <Text style={styles.sectionTitle}>{L[lang].breakdown}</Text>
       <View style={styles.stack}>
         {rows.map((b) => (
           <View
@@ -45,7 +54,7 @@ function Breakdown({ data }: { data: AssetOverview }) {
           <View key={b.type} style={styles.legendRow}>
             <View style={[styles.dot, { backgroundColor: m?.color ?? colors.border }]} />
             <Text style={[styles.body, { flex: 1 }]}>
-              {m?.icon} {m?.th ?? b.type}
+              {m?.icon} {m ? m[lang] : b.type}
             </Text>
             <Text style={styles.caption}>{pct < 1 ? '<1' : pct.toFixed(0)}%</Text>
             <Money amount={b.value_thb} style={styles.rowMoney} />
@@ -57,6 +66,7 @@ function Breakdown({ data }: { data: AssetOverview }) {
 }
 
 export default function AssetsScreen() {
+  const { lang, t } = useLanguage();
   const [data, setData] = useState<AssetOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -66,9 +76,9 @@ export default function AssetsScreen() {
     try {
       setData(await client.getAssets());
     } catch (e) {
-      setError(e instanceof Error ? e.message : th.common.error);
+      setError(e instanceof Error ? e.message : t.common.error);
     }
-  }, []);
+  }, [t.common.error]);
 
   useEffect(() => {
     void load();
@@ -88,22 +98,22 @@ export default function AssetsScreen() {
       style={styles.screen}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-      <Text style={styles.title}>{th.assets.title}</Text>
-      <Text style={styles.caption}>{th.assets.subtitle}</Text>
+      <Text style={styles.title}>{t.assets.title}</Text>
+      <Text style={styles.caption}>{t.assets.subtitle}</Text>
 
       <View style={styles.header}>
-        <Text style={styles.headerLabel}>{th.assets.netWorth}</Text>
+        <Text style={styles.headerLabel}>{t.assets.netWorth}</Text>
         <Money amount={data.net_worth_thb} style={styles.headerValue} />
         <Text style={styles.headerSub}>
-          {th.assets.total} ฿{new Intl.NumberFormat('th-TH').format(data.total_value_thb)}
+          {t.assets.total} ฿{new Intl.NumberFormat('th-TH').format(data.total_value_thb)}
         </Text>
-        <Text style={styles.headerHint}>{T.formula}</Text>
+        <Text style={styles.headerHint}>{L[lang].formula}</Text>
       </View>
 
       <Breakdown data={data} />
 
       <Card>
-        <Text style={styles.sectionTitle}>{T.items}</Text>
+        <Text style={styles.sectionTitle}>{L[lang].items}</Text>
         {data.items.map((i) => (
           <View key={i.id} style={styles.itemRow}>
             <Text style={styles.itemIcon}>{TYPE_META[i.type]?.icon ?? '•'}</Text>

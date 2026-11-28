@@ -40,9 +40,22 @@ export const th = {
   voice: {
     title: 'ผู้ช่วยเสียง',
     holdToTalk: 'กดค้างเพื่อพูด',
+    releaseToSend: 'ปล่อยเพื่อส่ง',
     typeFallback: 'หรือพิมพ์คำถาม',
     send: 'ส่ง',
     listening: 'กำลังฟัง…',
+    thinking: 'กำลังคิด…',
+    speaking: 'กำลังพูด…',
+    you: 'คุณ',
+    assistant: 'ผู้ช่วย',
+    suggestions: 'คำถามแนะนำ',
+    emptyHint: 'กดค้างไมค์ พิมพ์คำถาม หรือแตะคำถามแนะนำ',
+    chips: {
+      sellOrWait: 'ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?',
+      bestBuyer: 'ขายให้ใครดี ได้เงินสุทธิมากสุด?',
+      affordTractor: 'ซื้อรถไถเดินตาม ฿45,000 ได้ไหม?',
+      howMuchSave: 'ควรออมเดือนละเท่าไหร่?',
+    },
   },
   common: {
     loading: 'กำลังโหลด…',
