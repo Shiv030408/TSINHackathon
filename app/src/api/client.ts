@@ -19,8 +19,11 @@ import type {
 const USE_MOCKS =
   (process.env.EXPO_PUBLIC_USE_MOCKS ?? 'false').toLowerCase() === 'true';
 
+/** Public Render API — used when EXPO_PUBLIC_API_URL is unset. */
+const DEFAULT_API_URL = 'https://harvestlens-api-3rqn.onrender.com';
+
 const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000'
+  process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL
 ).replace(/\/$/, '');
 
 // Metro can require JSON from outside app/ if watched — keep copies under src/api/mocks
