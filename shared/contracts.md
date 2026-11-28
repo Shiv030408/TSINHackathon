@@ -25,8 +25,8 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `POST /fairprice/compare` | T4 | `FairPriceResult` |
 | `GET /insights/{id}` | T2 | `InsightsResponse` |
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
-| `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[] }` for `{ farmer_id, message }` |
-| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en }` (multipart audio upload) |
+| `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[] }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — reply primary language follows prefer_lang or detected input language |
+| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` (STT language hint; reply matches) |
 
 ## Response shapes
 

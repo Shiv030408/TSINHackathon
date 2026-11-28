@@ -7,7 +7,7 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
-import { localize } from '@/src/i18n';
+import { harvestExplanation } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
@@ -129,7 +129,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
         {l.range} ฿{fmt(p.income_thb.low)} – ฿{fmt(p.income_thb.high)}
       </Text>
 
-      <Text style={styles.explain}>{localize(lang, p.explanation_en, p.explanation_th)}</Text>
+      <Text style={styles.explain}>{harvestExplanation(p, lang)}</Text>
     </Card>
   );
 }

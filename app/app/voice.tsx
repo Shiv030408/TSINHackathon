@@ -33,7 +33,8 @@ type Bubble = {
 function speakReply(text: string, lang: Lang) {
   Speech.stop();
   Speech.speak(text, {
-    language: lang === 'en' ? 'en-US' : 'th-TH',
+    // Match UI language: English STT/TTS uses "en"; Thai uses th-TH
+    language: lang === 'en' ? 'en' : 'th-TH',
     rate: 0.92,
   });
 }
@@ -95,7 +96,8 @@ export default function VoiceScreen() {
       pushBubble({ role: 'user', text: trimmed });
       setDraft('');
       try {
-        const res = await client.agentChat('demo-somchai', trimmed);
+        const res = await client.agentChat('demo-somchai', trimmed, lang);
+        // Prefer reply matching UI language (reply_en primary when lang=en)
         const reply = localize(lang, res.reply_en, res.reply_th);
         pushBubble({ role: 'assistant', text: reply });
         setStatus(t.voice.speaking);
@@ -154,23 +156,27 @@ export default function VoiceScreen() {
         // Recording unavailable — text agent with the main demo question
         const message = t.voice.chips.sellOrWait;
         pushBubble({ role: 'user', text: message });
-        const chat = await client.agentChat('demo-somchai', message);
+        const chat = await client.agentChat('demo-somchai', message, lang);
         reply = localize(lang, chat.reply_en, chat.reply_th);
       } else {
         pushBubble({ role: 'user', text: '🎤 …' });
-        const voice = await client.agentVoice({
-          uri,
-          name: 'clip.m4a',
-          type: 'audio/mp4',
-        });
+        const voice = await client.agentVoice(
+          {
+            uri,
+            name: 'clip.m4a',
+            type: 'audio/mp4',
+          },
+          'demo-somchai',
+          lang,
+        );
         setBubbles((prev) => {
           const copy = [...prev];
           for (let i = copy.length - 1; i >= 0; i -= 1) {
             if (copy[i].role === 'user' && copy[i].text === '🎤 …') {
-              // Voice transcript is Thai-only from the API today.
+              // transcript_th holds STT text in the spoken/preferred language
               copy[i] = {
                 ...copy[i],
-                text: lang === 'en' ? '🎤' : voice.transcript_th,
+                text: voice.transcript_th || '🎤',
               };
               break;
             }

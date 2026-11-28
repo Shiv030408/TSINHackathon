@@ -2,6 +2,9 @@
 
 Loads buyers from data.py, runs the T4.1 engine (app.services.fairprice) and
 fills ``summary_th`` with one short Thai LLM sentence (template fallback).
+English for lang=en: ``buyer_name_en`` comes from the seed row's ``name_en``
+(else a local id→name map) and ``summary_en`` from a deterministic template
+(no second LLM call, numbers stay exact).
 Until the engine module exists, the endpoint keeps returning the mock JSON.
 """
 
@@ -28,6 +31,15 @@ SUMMARY_MAX_CHARS = 300
 # Module-level pool so a slow LLM call never blocks the response: on timeout we
 # return the template and let the worker finish (llm.py has its own 8 s timeout).
 _summary_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="fairprice-summary")
+
+# English buyer names (same as shared/mock/fairprice.json). Used only when the
+# seed buyer row has no ``name_en``; unknown ids stay None (UI falls back to Thai).
+BUYER_NAMES_EN: dict[str, str] = {
+    "buyer-coop-ubon": "Ubon Agricultural Coop",
+    "buyer-middle-local": "Ban Don middleman",
+    "buyer-mill-bangkok": "Bangkok Charoen Mill",
+    "buyer-mill-korat": "Korat Thong Mill",
+}
 
 _SUMMARY_SYSTEM = (
     "คุณเป็นผู้ช่วยที่พูดกับเกษตรกรไทย ตอบเป็นภาษาไทยแบบภาษาพูดที่เข้าใจง่าย "
@@ -58,6 +70,47 @@ def template_summary(
             "เพราะหักค่าขนส่ง ค่าธรรมเนียม และรอเงินน้อยกว่า"
         )
     return f"{best_name} ให้ราคาสูงสุดและได้เงินสุทธิมากที่สุด ฿{int(best_net):,}"
+
+
+def template_summary_en(
+    best_name_en: str,
+    best_net: int,
+    headline_name_en: str,
+    extra_vs_highest_headline: int,
+) -> str:
+    """Deterministic English summary (mirrors ``template_summary``)."""
+    if extra_vs_highest_headline > 0:
+        return (
+            f"Sell to {best_name_en} for ฿{int(best_net):,} net — "
+            f"฿{int(extra_vs_highest_headline):,} more than {headline_name_en}, "
+            "which has the highest price per kg, because transport, fees and "
+            "payment wait cost less."
+        )
+    return f"{best_name_en} offers the highest price and the best net: ฿{int(best_net):,}."
+
+
+def _name_en(offer: OfferBreakdown) -> str:
+    return offer.buyer_name_en or offer.buyer_name
+
+
+def _fill_buyer_names_en(result: FairPriceResult, buyers: list[dict[str, Any]]) -> None:
+    seed_names = {b.get("id"): b.get("name_en") for b in buyers}
+    for offer in result.offers:
+        if offer.buyer_name_en:
+            continue
+        offer.buyer_name_en = seed_names.get(offer.buyer_id) or BUYER_NAMES_EN.get(
+            offer.buyer_id
+        )
+
+
+def _build_summary_en(result: FairPriceResult) -> str:
+    best, headline = _best_and_headline(result)
+    return template_summary_en(
+        _name_en(best),
+        best.net_thb,
+        _name_en(headline),
+        result.extra_vs_highest_headline_thb,
+    )
 
 
 def _best_and_headline(result: FairPriceResult) -> tuple[OfferBreakdown, OfferBreakdown]:
@@ -147,6 +200,8 @@ def _mock_result() -> FairPriceResult:
             headline.buyer_name,
             result.extra_vs_highest_headline_thb,
         )
+    if not (result.summary_en or "").strip() and result.offers:
+        result.summary_en = _build_summary_en(result)
     return result
 
 
@@ -182,5 +237,7 @@ def compare(body: FairPriceRequest) -> FairPriceResult:
     result = FairPriceResult.model_validate(payload)
     if not result.offers:
         raise HTTPException(status_code=404, detail=NO_BUYERS)
+    _fill_buyer_names_en(result, buyers)
+    result.summary_en = _build_summary_en(result)
     result.summary_th = _build_summary(result, body.quantity_kg)
     return result
