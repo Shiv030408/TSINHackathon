@@ -1,20 +1,9 @@
-import {
-  DMSans_400Regular,
-  DMSans_500Medium,
-  DMSans_600SemiBold,
-  DMSans_700Bold,
-} from '@expo-google-fonts/dm-sans';
-import {
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
-import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { useEffect, type ReactNode } from 'react';
 
+import { AppFontsProvider, useAppFonts } from '@/src/fonts';
 import { LanguageProvider, LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, fonts } from '@/src/theme';
 
@@ -28,6 +17,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootNavigator() {
   const { t } = useLanguage();
+  const { fonts: activeFonts } = useAppFonts();
 
   return (
     <Stack
@@ -35,7 +25,7 @@ function RootNavigator() {
         headerStyle: { backgroundColor: colors.atmosphereTop },
         headerTintColor: colors.text,
         headerTitleStyle: {
-          fontFamily: fonts.sansSemi,
+          fontFamily: activeFonts.sansSemi || fonts.sansSemi,
           color: colors.text,
         },
         contentStyle: { backgroundColor: colors.bg },
@@ -53,30 +43,41 @@ function RootNavigator() {
   );
 }
 
-/**
- * LanguageProvider must wrap the entire navigator tree (Stack + tabs + modals).
- * Never block the tree on custom fonts — useFonts is fire-and-forget.
- * If fonts hang/fail on device, screens still mount (system font fallback).
- */
-export default function RootLayout() {
-  // Soft-fail: ignore loaded/error — do not gate render on fonts.
-  useFonts({
-    DMSans_400Regular,
-    DMSans_500Medium,
-    DMSans_600SemiBold,
-    DMSans_700Bold,
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
-  });
+function SplashController({ children }: { children: ReactNode }) {
+  const { settled } = useAppFonts();
 
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
+    if (settled) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [settled]);
+
+  // Failsafe: never leave splash up forever if font state stalls.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 4000);
+    return () => clearTimeout(id);
   }, []);
 
+  return <>{children}</>;
+}
+
+/**
+ * LanguageProvider must wrap the entire navigator tree (Stack + tabs + modals).
+ * Fonts never gate the tree — system fallbacks keep iPhone text visible.
+ * (#23 removed `if (!loaded) return null`; this PR also stops baking unloaded
+ * PostScript font names into StyleSheets and soft-fails LinearGradient / reanimated.)
+ */
+export default function RootLayout() {
   return (
-    <LanguageProvider>
-      <StatusBar style="dark" />
-      <RootNavigator />
-    </LanguageProvider>
+    <AppFontsProvider>
+      <LanguageProvider>
+        <SplashController>
+          <StatusBar style="dark" />
+          <RootNavigator />
+        </SplashController>
+      </LanguageProvider>
+    </AppFontsProvider>
   );
 }

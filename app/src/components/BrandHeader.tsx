@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useAppFonts } from '../fonts';
 import { useLanguage } from '../i18n/LanguageContext';
-import { colors, fonts, spacing, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 
 type Props = {
   title: string;
@@ -13,15 +14,18 @@ type Props = {
 /** One-composition screen header: brand + title + supporting line. */
 export function BrandHeader({ title, subtitle, showBrand = true }: Props) {
   const { t } = useLanguage();
+  const { fonts: active } = useAppFonts();
 
   return (
     <View style={styles.wrap}>
       {showBrand ? (
-        <Text style={styles.brand} accessibilityRole="header">
+        <Text
+          style={[styles.brand, { fontFamily: active.displayBold }]}
+          accessibilityRole="header">
           {t.appName}
         </Text>
       ) : null}
-      <Text style={styles.title}>{title}</Text>
+      <Text style={[styles.title, { fontFamily: active.display }]}>{title}</Text>
       {subtitle ? <Text style={styles.sub}>{subtitle}</Text> : null}
     </View>
   );
@@ -30,7 +34,6 @@ export function BrandHeader({ title, subtitle, showBrand = true }: Props) {
 const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
   brand: {
-    fontFamily: fonts.displayBold,
     fontSize: 13,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
