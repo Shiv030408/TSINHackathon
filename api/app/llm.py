@@ -236,18 +236,37 @@ def _complete_gemini(
     if json_schema:
         text += "\n\nRespond with JSON only."
 
-    model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={api_key}"
-    )
-    body = {"contents": [{"parts": [{"text": text}]}]}
+    url = _gemini_url()
+    body: dict[str, Any] = {"contents": [{"parts": [{"text": text}]}]}
+    if json_schema:
+        body["generationConfig"] = {"responseMimeType": "application/json"}
 
     with httpx.Client(timeout=httpx.Timeout(timeout)) as client:
-        resp = client.post(url, json=body)
+        resp = client.post(url, json=body, headers=_gemini_headers(api_key))
         resp.raise_for_status()
-        parts = resp.json()["candidates"][0]["content"]["parts"]
-        return parts[0].get("text", "") or ""
+        return _gemini_text(resp.json())
+
+
+# gemini-1.5-flash (the old default) was shut down in Sept 2025 and every call
+# to it fails. Override with GEMINI_MODEL.
+GEMINI_DEFAULT_MODEL = "gemini-3.6-flash"
+
+
+def _gemini_url() -> str:
+    model = os.getenv("GEMINI_MODEL", "").strip() or GEMINI_DEFAULT_MODEL
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _gemini_headers(api_key: str) -> dict[str, str]:
+    # Key in a header, not "?key=" in the URL: httpx errors (logged by
+    # logger.exception and copied into LlmError) include the full URL.
+    return {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+
+
+def _gemini_text(payload: dict[str, Any]) -> str:
+    """Join the answer's text parts (newer models may split them; skip thoughts)."""
+    parts = payload["candidates"][0]["content"].get("parts") or []
+    return "".join(p.get("text", "") for p in parts if not p.get("thought")) or ""
 
 
 def complete_vision(
@@ -288,13 +307,9 @@ def complete_vision(
 
         b64 = base64.b64encode(image_bytes).decode("ascii")
         mime = (mime_type or "image/jpeg").split(";")[0].strip() or "image/jpeg"
-        model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
         api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
-        )
-        body = {
+        url = _gemini_url()
+        body: dict[str, Any] = {
             "contents": [
                 {
                     "parts": [
@@ -304,11 +319,12 @@ def complete_vision(
                 }
             ]
         }
+        if json_schema:
+            body["generationConfig"] = {"responseMimeType": "application/json"}
         with httpx.Client(timeout=httpx.Timeout(wait)) as client:
-            resp = client.post(url, json=body)
+            resp = client.post(url, json=body, headers=_gemini_headers(api_key))
             resp.raise_for_status()
-            parts = resp.json()["candidates"][0]["content"]["parts"]
-            result = parts[0].get("text", "") or ""
+            result = _gemini_text(resp.json())
         if not result.strip():
             logger.warning("llm.complete_vision returned empty content")
             return empty

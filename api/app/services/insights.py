@@ -253,6 +253,18 @@ def _template_cards(facts: dict[str, Any]) -> list[InsightCard]:
         amount_thb=saving, action_th="แบ่งเงินออมทันทีเมื่อมีรายรับ",
         action_en="Set aside savings as soon as income arrives.",
     ))
+    perishable_text = {
+        "cassava": ("หัวมันสดเสียเร็ว ควรนัดผู้ซื้อไว้ก่อนขุดและขายภายในไม่กี่วัน",
+                    "Fresh roots spoil within days, so line up a buyer before digging."),
+        "oil_palm": ("ทะลายปาล์มต้องถึงลานเทหรือโรงสกัดภายใน 1–2 วันหลังตัด ควรนัดผู้รับซื้อไว้ก่อน",
+                     "Fresh bunches must reach the mill within about 24–48 hours of cutting, "
+                     "so book a buyer first."),
+        "sugarcane": ("อ้อยต้องส่งโรงงานภายในวันที่ตัดในช่วงเปิดหีบ ควรจองคิวโรงงานไว้ก่อน",
+                      "Cut cane must reach the mill within a day during the crushing season, "
+                      "so book a mill quota first."),
+        "pineapple": ("สับปะรดสุกเก็บได้เพียงไม่กี่วัน ควรนัดผู้ซื้อไว้ก่อนเก็บ",
+                      "Ripe fruit keeps only a few days, so line up a buyer before picking."),
+    }
     for sale in facts.get("harvest_sales", []):
         price = sale["price_thb_per_kg"]
         month = sale["harvest_date"][:7]
@@ -266,10 +278,13 @@ def _template_cards(facts: dict[str, Any]) -> list[InsightCard]:
                        "so compare buyer offers at harvest.")
             action_th, action_en = "เปิด FairPrice เทียบผู้ซื้อตอนเก็บเกี่ยว", "Compare buyers in FairPrice at harvest."
         else:
+            tip_th, tip_en = perishable_text.get(sale["crop"], (
+                "ผลผลิตสดเก็บไว้ได้ไม่นาน ควรนัดผู้ซื้อไว้ก่อนเก็บเกี่ยว",
+                "The fresh crop keeps only days, so line up a buyer before harvest."))
             body_th = (f"คาดว่าเก็บเกี่ยวเดือน {month} ราคาประมาณ ฿{price:.2f}/กก. รายได้ราว ฿{lo:,}–฿{hi:,} "
-                       "หัวมันสดเสียเร็ว ควรนัดผู้ซื้อไว้ก่อนขุดและขายภายในไม่กี่วัน")
+                       + tip_th)
             body_en = (f"Harvest expected in {month} at about ฿{price:.2f}/kg, income ฿{lo:,}–฿{hi:,}. "
-                       "Fresh roots spoil within days, so line up a buyer before digging.")
+                       + tip_en)
             action_th, action_en = "นัดผู้ซื้อก่อนเก็บเกี่ยว", "Book a buyer before harvest."
         cards.append(InsightCard(
             id=f"sell-{sale['crop']}", type="sell_timing", priority=2,
@@ -385,8 +400,11 @@ def check_affordability(farmer_id: str, item: str, cost_thb: int) -> dict[str, A
     balances = [liquid]
     for month in cashflow:
         balances.append(balances[-1] + month.income_thb - month.expenses_thb)
-    possible_months = [cashflow[i].month for i, balance in enumerate(balances[1:]) if balance - cost_thb >= buffer]
-    if liquid - cost_thb >= buffer:
+    # Buying in month i lowers every later balance too, so the purchase must keep
+    # the buffer in that month AND every month after it, not just the month itself.
+    possible_months = [cashflow[i].month for i in range(len(cashflow))
+                       if min(balances[i + 1:]) - cost_thb >= buffer]
+    if min(balances) - cost_thb >= buffer:
         return AffordabilityResult(
             item=item, cost_thb=cost_thb, verdict="yes", best_month_to_buy=cashflow[0].month,
             reasoning_th=f"ซื้อได้โดยยังเหลือเงินสำรองประมาณ ฿{buffer:,}",

@@ -299,6 +299,10 @@ export default function VoiceScreen() {
       setStatus(t.voice.speaking);
       speakReply(reply, lang);
     } catch (err) {
+      // Drop the "…" placeholder so a failed request does not leave it behind.
+      setBubbles((prev) =>
+        prev.filter((b) => !(b.role === 'user' && b.text === VOICE_PENDING)),
+      );
       // API / STT failures are NOT mic failures — permission was already granted.
       pushBubble({
         role: 'error',

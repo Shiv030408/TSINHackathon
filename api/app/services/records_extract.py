@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import uuid
 from typing import Any
@@ -160,7 +161,9 @@ def organise_history(records: list[ExtractedRecordItem]) -> FinancialHistorySumm
                 r.quantity_kg is not None
                 and r.price_thb_per_kg is not None
             ):
-                sales += int(round(r.quantity_kg * r.price_thb_per_kg))
+                value = r.quantity_kg * r.price_thb_per_kg
+                if math.isfinite(value):  # 1e308 kg x price overflows to inf
+                    sales += int(round(value))
         elif r.kind == "expense":
             expense_n += 1
             if r.amount_thb is not None:
@@ -232,21 +235,19 @@ def _coerce_kind(value: Any) -> str | None:
 
 
 def _as_int(value: Any) -> int | None:
-    if value is None or value == "":
-        return None
-    try:
-        return int(round(float(value)))
-    except (TypeError, ValueError):
-        return None
+    f = _as_float(value)
+    return None if f is None else int(round(f))
 
 
 def _as_float(value: Any) -> float | None:
+    """A finite float, or None (NaN / inf from a photo read would crash sums)."""
     if value is None or value == "":
         return None
     try:
-        return float(value)
+        f = float(value)
     except (TypeError, ValueError):
         return None
+    return f if math.isfinite(f) else None
 
 
 def _normalize_records(

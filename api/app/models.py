@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+# Request limits: generous for any farm, but they keep products of quantities
+# and prices finite (1e308 kg x a price overflowed to inf and crashed int()).
+MAX_KG = 1e8            # 100,000 tonnes
+MAX_THB_PER_KG = 1e4
+MAX_THB = 1e10
+MAX_KM = 5000.0
+_FINITE = ConfigDict(allow_inf_nan=False)
 
 
 class HealthResponse(BaseModel):
@@ -57,11 +65,12 @@ class HarvestPrediction(BaseModel):
 
 
 class HarvestIncomeRequest(BaseModel):
+    model_config = _FINITE
     """Farmer-entered yield × price — never invents yield."""
 
     crop: str
-    quantity_kg: float = Field(gt=0)
-    price_thb_per_kg: float | None = Field(default=None, gt=0)
+    quantity_kg: float = Field(gt=0, le=MAX_KG)
+    price_thb_per_kg: float | None = Field(default=None, gt=0, le=MAX_THB_PER_KG)
     # If price omitted, use latest NABC median when available.
 
 
@@ -134,10 +143,12 @@ class CashShortfallResponse(BaseModel):
 
 
 class FairPriceRequest(BaseModel):
+    model_config = _FINITE
     crop: str
-    quantity_kg: float = Field(gt=0)
-    transport_cost_per_km_thb: float = 12
-    truck_capacity_kg: float = 5000
+    quantity_kg: float = Field(gt=0, le=MAX_KG)
+    # Same limits as the engine's CompareInput, so bad input is a 422, not a 500.
+    transport_cost_per_km_thb: float = Field(default=12, ge=0, le=MAX_THB_PER_KG)
+    truck_capacity_kg: float = Field(default=5000, gt=0, le=MAX_KG)
     buyer_ids: list[str] | None = None
 
 
@@ -204,18 +215,20 @@ class MarketPricesResponse(BaseModel):
 
 
 class AnalyseOfferRequest(BaseModel):
+    model_config = _FINITE
     crop: str
-    quantity_kg: float = Field(gt=0)
-    offer_thb_per_kg: float = Field(gt=0)
-    transport_thb: float | None = Field(default=None, ge=0)
-    distance_km: float = Field(default=0, ge=0)
-    transport_cost_per_km_thb: float = 12
-    truck_capacity_kg: float = 5000
+    quantity_kg: float = Field(gt=0, le=MAX_KG)
+    offer_thb_per_kg: float = Field(gt=0, le=MAX_THB_PER_KG)
+    transport_thb: float | None = Field(default=None, ge=0, le=MAX_THB)
+    distance_km: float = Field(default=0, ge=0, le=MAX_KM)
+    # Same limits as the engine's AnalyseOfferInput, so bad input is a 422, not a 500.
+    transport_cost_per_km_thb: float = Field(default=12, ge=0, le=MAX_THB_PER_KG)
+    truck_capacity_kg: float = Field(default=5000, gt=0, le=MAX_KG)
     round_trip: bool = True
     commission_pct: float = Field(default=0, ge=0, le=100)
-    fixed_fees_thb: float = Field(default=0, ge=0)
+    fixed_fees_thb: float = Field(default=0, ge=0, le=MAX_THB)
     quality_deduction_pct: float = Field(default=0, ge=0, le=100)
-    days_to_payment: int = Field(default=0, ge=0)
+    days_to_payment: int = Field(default=0, ge=0, le=3650)
     grade_label: str | None = None
     payment_terms: str | None = None
 
@@ -284,7 +297,7 @@ class InsightsResponse(BaseModel):
 
 class AffordRequest(BaseModel):
     item: str
-    cost_thb: int
+    cost_thb: int = Field(le=int(MAX_THB))
 
 
 class AffordabilityResult(BaseModel):
@@ -333,6 +346,7 @@ class ExtractedRecordItem(BaseModel):
     Never treat unverified amounts as factual balances.
     """
 
+    model_config = _FINITE
     id: str
     kind: RecordKind
     date: str | None = None  # YYYY-MM-DD
