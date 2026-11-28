@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -11,6 +12,8 @@ from app.models import (
     AgentChatRequest,
     AgentChatResponse,
     AgentStatusResponse,
+    AgentTtsRequest,
+    AgentTtsResponse,
     AgentVoiceResponse,
 )
 from app.services import agent as agent_service
@@ -26,6 +29,23 @@ def agent_status() -> AgentStatusResponse:
         llm_configured=llm.llm_configured(),
         provider=llm.provider_name(),
         agent_llm_timeout_s=llm.AGENT_LLM_TIMEOUT_S,
+        tts_configured=llm.elevenlabs_configured(),
+    )
+
+
+@router.post("/agent/tts", response_model=AgentTtsResponse)
+def agent_tts(body: AgentTtsRequest) -> AgentTtsResponse:
+    """ElevenLabs TTS for spoken replies. Empty audio when key missing (client falls back)."""
+    text = (body.text or "").strip()
+    if not text:
+        return AgentTtsResponse(audio_base64="", content_type="audio/mpeg", source="none")
+    audio = llm.synthesize(text, lang=body.lang)
+    if not audio:
+        return AgentTtsResponse(audio_base64="", content_type="audio/mpeg", source="none")
+    return AgentTtsResponse(
+        audio_base64=base64.b64encode(audio).decode("ascii"),
+        content_type="audio/mpeg",
+        source="elevenlabs",
     )
 
 

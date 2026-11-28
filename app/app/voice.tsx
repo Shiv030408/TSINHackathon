@@ -11,12 +11,15 @@ import {
   View,
 } from 'react-native';
 import {
+  createAudioPlayer,
   RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioRecorder,
+  type AudioPlayer,
 } from 'expo-audio';
 import Constants from 'expo-constants';
+import { cacheDirectory, EncodingType, writeAsStringAsync } from 'expo-file-system/legacy';
 import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -85,19 +88,28 @@ function micFailureText(err: unknown, t: VoiceStrings): string {
   return t.micUnavailable;
 }
 
-function speakReply(text: string, lang: Lang) {
-  Speech.stop();
-  Speech.speak(text, {
-    // Match UI language: English STT/TTS uses "en"; Thai uses th-TH
-    language: lang === 'en' ? 'en' : 'th-TH',
-    rate: 0.92,
-  });
-}
+/** Quick tap / aborted hold — no error bubble (avoids race false alarms). */
+const HOLD_ABORT_MS = 280;
 
 async function enableRecordingMode() {
   await setAudioModeAsync({
     allowsRecording: true,
     playsInSilentMode: true,
+  });
+}
+
+async function enablePlaybackMode() {
+  await setAudioModeAsync({
+    allowsRecording: false,
+    playsInSilentMode: true,
+  });
+}
+
+function speakOnDevice(text: string, lang: Lang) {
+  Speech.stop();
+  Speech.speak(text, {
+    language: lang === 'en' ? 'en' : 'th-TH',
+    rate: 0.92,
   });
 }
 
@@ -118,6 +130,11 @@ export default function VoiceScreen() {
   const recordingActive = useRef(false);
   /** Bumps on each press/release so in-flight startHold can abort. */
   const holdEpoch = useRef(0);
+  /** When the current press began (ms). */
+  const holdStartedAt = useRef(0);
+  /** Active ElevenLabs player — stop before next record/speak. */
+  const ttsPlayer = useRef<AudioPlayer | null>(null);
+  const ttsGen = useRef(0);
 
   const chips = useMemo(
     () => [
@@ -127,6 +144,62 @@ export default function VoiceScreen() {
       t.voice.chips.howMuchSave,
     ],
     [t],
+  );
+
+  const stopTts = useCallback(() => {
+    ttsGen.current += 1;
+    try {
+      Speech.stop();
+    } catch {
+      // ignore
+    }
+    const player = ttsPlayer.current;
+    ttsPlayer.current = null;
+    if (player) {
+      try {
+        player.pause();
+        player.remove();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  const speakReply = useCallback(
+    async (text: string, replyLang: Lang) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      stopTts();
+      const gen = ttsGen.current;
+      setStatus(t.voice.speaking);
+      try {
+        const tts = await client.agentTts(trimmed, replyLang);
+        if (gen !== ttsGen.current) return;
+        if (tts.source === 'elevenlabs' && tts.audio_base64) {
+          const dir = cacheDirectory;
+          if (!dir) {
+            speakOnDevice(trimmed, replyLang);
+            return;
+          }
+          await enablePlaybackMode();
+          if (gen !== ttsGen.current) return;
+          const path = `${dir}tts-${Date.now()}.mp3`;
+          await writeAsStringAsync(path, tts.audio_base64, {
+            encoding: EncodingType.Base64,
+          });
+          if (gen !== ttsGen.current) return;
+          const player = createAudioPlayer({ uri: path });
+          ttsPlayer.current = player;
+          player.play();
+          return;
+        }
+      } catch {
+        // Fall through to on-device speech
+      }
+      if (gen !== ttsGen.current) return;
+      speakOnDevice(trimmed, replyLang);
+    },
+    [stopTts, t.voice.speaking],
   );
 
   useEffect(() => {
@@ -141,9 +214,9 @@ export default function VoiceScreen() {
       }
     })();
     return () => {
-      void Speech.stop();
+      stopTts();
     };
-  }, []);
+  }, [stopTts]);
 
   const pushBubble = useCallback((bubble: Omit<Bubble, 'id'>) => {
     const next: Bubble = { ...bubble, id: `${Date.now()}-${Math.random()}` };
@@ -170,8 +243,7 @@ export default function VoiceScreen() {
         // Prefer reply matching UI language (reply_en primary when lang=en)
         const reply = localize(lang, res.reply_en, res.reply_th);
         pushBubble({ role: 'assistant', text: reply });
-        setStatus(t.voice.speaking);
-        speakReply(reply, lang);
+        await speakReply(reply, lang);
       } catch (err) {
         pushBubble({
           role: 'error',
@@ -180,9 +252,10 @@ export default function VoiceScreen() {
       } finally {
         setBusy(false);
         setStatus(null);
+        void enableRecordingMode().catch(() => undefined);
       }
     },
-    [busy, farmerId, lang, pushBubble, t.voice],
+    [busy, farmerId, lang, pushBubble, speakReply, t.voice],
   );
 
   const startHold = useCallback(async () => {
@@ -190,12 +263,13 @@ export default function VoiceScreen() {
     const epoch = ++holdEpoch.current;
     holdStarted.current = true;
     recordingActive.current = false;
+    holdStartedAt.current = Date.now();
     setHolding(true);
     setStatus(t.voice.listening);
 
     try {
       // Free the audio session from any in-progress TTS before recording.
-      Speech.stop();
+      stopTts();
 
       const perm = await requestRecordingPermissionsAsync();
       if (epoch !== holdEpoch.current) return;
@@ -230,7 +304,7 @@ export default function VoiceScreen() {
       setStatus(null);
       pushBubble({ role: 'error', text: micFailureText(err, t.voice) });
     }
-  }, [busy, pushBubble, recorder, t.voice]);
+  }, [busy, pushBubble, recorder, stopTts, t.voice]);
 
   const endHold = useCallback(async () => {
     // Cancel any in-flight startHold (permission / prepare still pending).
@@ -242,15 +316,18 @@ export default function VoiceScreen() {
 
     const wasRecording = recordingActive.current;
     recordingActive.current = false;
+    const heldMs = Date.now() - holdStartedAt.current;
 
     if (!wasRecording) {
-      // Released before prepare/record finished — do NOT call stop() (throws /
-      // mislabels as "Mic unavailable" when permission was actually granted).
+      // Released before prepare/record finished — do NOT call stop().
+      // Quick tap: silent cancel (common Expo Go race). Longer hold: hint.
       setStatus(null);
-      pushBubble({
-        role: 'error',
-        text: isEmulator() ? t.voice.micSimulatorHint : t.voice.micNotReady,
-      });
+      if (heldMs >= HOLD_ABORT_MS) {
+        pushBubble({
+          role: 'error',
+          text: isEmulator() ? t.voice.micSimulatorHint : t.voice.micNotReady,
+        });
+      }
       return;
     }
 
@@ -296,9 +373,12 @@ export default function VoiceScreen() {
       });
       const reply = localize(lang, voice.reply_en, voice.reply_th);
       pushBubble({ role: 'assistant', text: reply });
-      setStatus(t.voice.speaking);
-      speakReply(reply, lang);
+      await speakReply(reply, lang);
     } catch (err) {
+      // Drop the "…" placeholder so a failed request does not leave it behind.
+      setBubbles((prev) =>
+        prev.filter((b) => !(b.role === 'user' && b.text === VOICE_PENDING)),
+      );
       // API / STT failures are NOT mic failures — permission was already granted.
       pushBubble({
         role: 'error',
@@ -310,7 +390,7 @@ export default function VoiceScreen() {
       // Keep session ready for the next hold (TTS may have flipped category).
       void enableRecordingMode().catch(() => undefined);
     }
-  }, [farmerId, lang, pushBubble, recorder, t.voice]);
+  }, [farmerId, lang, pushBubble, recorder, speakReply, t.voice]);
 
   return (
     <ScreenBackground style={{ flex: 1 }}>

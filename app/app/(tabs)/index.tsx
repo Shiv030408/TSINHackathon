@@ -152,6 +152,48 @@ export default function HomeScreen() {
     return t.home.statusReady;
   }, [insights?.cards, lang, shortfall, t.home.statusReady]);
 
+  /** Cash gap vs next expense — useful demo alert even when liquid covers. */
+  const alert = useMemo(() => {
+    if (!shortfall?.next_expense) return null;
+    const expense = shortfall.next_expense;
+    const cash = summary?.cash_on_hand_thb ?? shortfall.cash_on_hand_thb;
+    const gap = Math.max(
+      0,
+      shortfall.shortfall_vs_next_expense_thb ||
+        shortfall.projected_shortfall_thb ||
+        expense.amount_thb - cash,
+    );
+    const label = localize(lang, expense.label_en, expense.label_th);
+    const line = t.home.nextExpense
+      .replace('{label}', label)
+      .replace('{date}', expense.due_date);
+    const tone: 'warn' | 'ok' = gap > 0 ? 'warn' : 'ok';
+    const badge =
+      gap > 0
+        ? t.home.shortBy.replace(
+            '{amount}',
+            new Intl.NumberFormat(lang === 'en' ? 'en-US' : 'th-TH').format(gap),
+          )
+        : t.home.covered;
+    return {
+      line,
+      amount: expense.amount_thb,
+      tone,
+      badge,
+    };
+  }, [lang, shortfall, summary?.cash_on_hand_thb, t.home]);
+
+  const tipRows = useMemo(() => {
+    const cards = insights?.cards?.slice().sort((a, b) => a.priority - b.priority) ?? [];
+    return cards.slice(0, 2).map((card) => ({
+      id: card.id,
+      title: normalizeThbInText(localize(lang, card.title_en, card.title_th)),
+      action: normalizeThbInText(
+        localize(lang, card.action_en ?? '', card.action_th ?? ''),
+      ),
+    }));
+  }, [insights?.cards, lang]);
+
   if (coreError && !summary && !assets && !loadingCore) {
     return <ErrorState message={coreError} onRetry={retryLoad} />;
   }
@@ -240,6 +282,54 @@ export default function HomeScreen() {
             </Text>
           </View>
         </Enter>
+
+        {alert ? (
+          <Enter delayMs={90}>
+            <View
+              style={[
+                styles.alert,
+                alert.tone === 'warn' ? styles.alertWarn : styles.alertOk,
+              ]}
+              accessibilityRole="summary">
+              <View style={styles.alertTop}>
+                <Text style={styles.alertEyebrow}>{t.home.alertTitle}</Text>
+                <Text
+                  style={[
+                    styles.alertBadge,
+                    alert.tone === 'warn' ? styles.alertBadgeWarn : styles.alertBadgeOk,
+                  ]}>
+                  {alert.badge}
+                </Text>
+              </View>
+              <Text style={styles.alertLine} numberOfLines={2}>
+                {alert.line}
+              </Text>
+              <Money amount={alert.amount} fit style={styles.alertMoney} />
+            </View>
+          </Enter>
+        ) : null}
+
+        {tipRows.length > 0 ? (
+          <Enter delayMs={120}>
+            <View style={styles.tips}>
+              <Text style={styles.tipsTitle}>{t.home.tipsTitle}</Text>
+              {tipRows.map((row, i) => (
+                <View
+                  key={row.id}
+                  style={[styles.tipRow, i > 0 && styles.tipRowBorder]}>
+                  <Text style={styles.tipTitle} numberOfLines={2}>
+                    {row.title}
+                  </Text>
+                  {row.action ? (
+                    <Text style={styles.tipAction} numberOfLines={1}>
+                      {row.action}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </Enter>
+        ) : null}
       </ScreenScroll>
     </ScreenBackground>
   );
@@ -329,6 +419,96 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 14,
     lineHeight: 18,
+  },
+  alert: {
+    borderRadius: radius.xl,
+    ...continuous,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.xs,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  alertWarn: {
+    backgroundColor: colors.warningSoft,
+    borderColor: 'rgba(255, 149, 0, 0.28)',
+  },
+  alertOk: {
+    backgroundColor: colors.successSoft,
+    borderColor: 'rgba(27, 67, 50, 0.18)',
+  },
+  alertTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  alertEyebrow: {
+    ...typography.label,
+    color: colors.textSecondary,
+  },
+  alertBadge: {
+    fontFamily: fonts.sansSemi,
+    fontSize: 12,
+    lineHeight: 16,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+  },
+  alertBadgeWarn: {
+    backgroundColor: 'rgba(255, 149, 0, 0.18)',
+    color: colors.accentDeep,
+  },
+  alertBadgeOk: {
+    backgroundColor: 'rgba(27, 67, 50, 0.12)',
+    color: colors.primary,
+  },
+  alertLine: {
+    ...typography.body,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.text,
+  },
+  alertMoney: {
+    fontFamily: fonts.money,
+    fontSize: 20,
+    lineHeight: 26,
+    color: colors.text,
+  },
+  tips: {
+    backgroundColor: colors.bgElevated,
+    borderRadius: radius.xl,
+    ...continuous,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSoft,
+    ...shadows.soft,
+  },
+  tipsTitle: {
+    ...typography.label,
+    color: colors.textSecondary,
+  },
+  tipRow: {
+    gap: 2,
+    paddingVertical: spacing.xs,
+  },
+  tipRowBorder: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSoft,
+    paddingTop: spacing.sm,
+  },
+  tipTitle: {
+    ...typography.subtitle,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.text,
+  },
+  tipAction: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontSize: 13,
   },
   pressed: { opacity: 0.82 },
 });

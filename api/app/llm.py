@@ -72,6 +72,79 @@ def agent_fallback_allowed() -> bool:
     }
 
 
+def elevenlabs_configured() -> bool:
+    """True when ELEVENLABS_API_KEY is set (never returns the secret)."""
+    return bool(os.getenv("ELEVENLABS_API_KEY", "").strip())
+
+
+# Public ElevenLabs voice IDs (overridable). Multilingual model speaks TH+EN.
+# Rachel (EN), Lily (multilingual / Thai-friendly).
+_DEFAULT_VOICE_EN = "21m00Tcm4TlvDq8ikWAM"
+_DEFAULT_VOICE_TH = "pFZP5JQG7iL355Av5gJT"
+_DEFAULT_TTS_MODEL = "eleven_multilingual_v2"
+
+
+def synthesize(
+    text: str,
+    lang: str = "th",
+    *,
+    timeout: float | None = None,
+    raise_on_error: bool = False,
+) -> bytes:
+    """ElevenLabs TTS. Returns mp3 bytes, or empty bytes when unavailable.
+
+    Separate voices for EN vs TH via ELEVENLABS_VOICE_ID_EN / _TH.
+    """
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return b""
+    api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    if not api_key:
+        logger.info("llm.synthesize skipped: ELEVENLABS_API_KEY not set")
+        return b""
+
+    voice_en = os.getenv("ELEVENLABS_VOICE_ID_EN", "").strip() or _DEFAULT_VOICE_EN
+    voice_th = os.getenv("ELEVENLABS_VOICE_ID_TH", "").strip() or _DEFAULT_VOICE_TH
+    voice_id = voice_en if lang == "en" else voice_th
+    model = os.getenv("ELEVENLABS_MODEL_ID", "").strip() or _DEFAULT_TTS_MODEL
+    wait = LLM_TIMEOUT_S if timeout is None else timeout
+
+    try:
+        import httpx
+
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+        body = {
+            "text": cleaned,
+            "model_id": model,
+            "voice_settings": {
+                "stability": 0.45,
+                "similarity_boost": 0.75,
+            },
+        }
+        with httpx.Client(timeout=httpx.Timeout(wait)) as client:
+            resp = client.post(
+                url,
+                headers={
+                    "xi-api-key": api_key,
+                    "Content-Type": "application/json",
+                    "Accept": "audio/mpeg",
+                },
+                content=json.dumps(body),
+            )
+            resp.raise_for_status()
+            audio = resp.content or b""
+            if not audio:
+                logger.warning("llm.synthesize returned empty audio")
+            return audio
+    except Exception as exc:
+        logger.exception("llm.synthesize failed (lang=%s, timeout=%ss)", lang, wait)
+        if raise_on_error:
+            if _is_timeout(exc):
+                raise LlmTimeoutError(f"TTS timed out after {wait}s") from exc
+            raise LlmError(f"TTS failed: {exc}") from exc
+        return b""
+
+
 def _is_timeout(exc: BaseException) -> bool:
     name = type(exc).__name__
     if "Timeout" in name or "timeout" in str(exc).lower():
@@ -236,18 +309,37 @@ def _complete_gemini(
     if json_schema:
         text += "\n\nRespond with JSON only."
 
-    model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={api_key}"
-    )
-    body = {"contents": [{"parts": [{"text": text}]}]}
+    url = _gemini_url()
+    body: dict[str, Any] = {"contents": [{"parts": [{"text": text}]}]}
+    if json_schema:
+        body["generationConfig"] = {"responseMimeType": "application/json"}
 
     with httpx.Client(timeout=httpx.Timeout(timeout)) as client:
-        resp = client.post(url, json=body)
+        resp = client.post(url, json=body, headers=_gemini_headers(api_key))
         resp.raise_for_status()
-        parts = resp.json()["candidates"][0]["content"]["parts"]
-        return parts[0].get("text", "") or ""
+        return _gemini_text(resp.json())
+
+
+# gemini-1.5-flash (the old default) was shut down in Sept 2025 and every call
+# to it fails. Override with GEMINI_MODEL.
+GEMINI_DEFAULT_MODEL = "gemini-3.6-flash"
+
+
+def _gemini_url() -> str:
+    model = os.getenv("GEMINI_MODEL", "").strip() or GEMINI_DEFAULT_MODEL
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _gemini_headers(api_key: str) -> dict[str, str]:
+    # Key in a header, not "?key=" in the URL: httpx errors (logged by
+    # logger.exception and copied into LlmError) include the full URL.
+    return {"x-goog-api-key": api_key, "Content-Type": "application/json"}
+
+
+def _gemini_text(payload: dict[str, Any]) -> str:
+    """Join the answer's text parts (newer models may split them; skip thoughts)."""
+    parts = payload["candidates"][0]["content"].get("parts") or []
+    return "".join(p.get("text", "") for p in parts if not p.get("thought")) or ""
 
 
 def complete_vision(
@@ -288,13 +380,9 @@ def complete_vision(
 
         b64 = base64.b64encode(image_bytes).decode("ascii")
         mime = (mime_type or "image/jpeg").split(";")[0].strip() or "image/jpeg"
-        model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
         api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
-        )
-        body = {
+        url = _gemini_url()
+        body: dict[str, Any] = {
             "contents": [
                 {
                     "parts": [
@@ -304,11 +392,12 @@ def complete_vision(
                 }
             ]
         }
+        if json_schema:
+            body["generationConfig"] = {"responseMimeType": "application/json"}
         with httpx.Client(timeout=httpx.Timeout(wait)) as client:
-            resp = client.post(url, json=body)
+            resp = client.post(url, json=body, headers=_gemini_headers(api_key))
             resp.raise_for_status()
-            parts = resp.json()["candidates"][0]["content"]["parts"]
-            result = parts[0].get("text", "") or ""
+            result = _gemini_text(resp.json())
         if not result.strip():
             logger.warning("llm.complete_vision returned empty content")
             return empty

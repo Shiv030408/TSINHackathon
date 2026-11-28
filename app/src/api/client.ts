@@ -10,6 +10,7 @@ import {
 import type {
   AffordabilityResult,
   AgentChatResponse,
+  AgentTtsResponse,
   AgentVoiceResponse,
   AnalyseOfferRequest,
   AnalyseOfferResponse,
@@ -105,6 +106,36 @@ export const seedData = {
 
 /** Home / dashboard fetches abort after this so a cold Render never hangs the UI. */
 export const HOME_FETCH_TIMEOUT_MS = 6_000;
+
+/** Agent chat: the API gives the LLM reply up to AGENT_LLM_TIMEOUT_S (32 s), so
+ * the old 6 s default aborted slow but valid replies as "Request timed out". */
+export const AGENT_CHAT_TIMEOUT_MS = 45_000;
+/** Voice: speech-to-text plus one chat reply, each up to 32 s on the API. */
+export const AGENT_VOICE_TIMEOUT_MS = 75_000;
+/** Other user-triggered POSTs and uploads (calculators, photo reads). */
+export const ACTION_TIMEOUT_MS = 30_000;
+
+const fid = (farmerId: string) => encodeURIComponent(farmerId);
+
+/** fetch() with an abort timer; aborts surface as ApiError 504 like apiFetch. */
+async function fetchWithTimeout(
+  path: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(`${API_URL}${path}`, { ...init, signal: ctrl.signal });
+  } catch (e) {
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new ApiError(504, path, 'Request timed out');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export class ApiError extends Error {
   status: number;
@@ -210,29 +241,30 @@ export const client = {
 
   async getSummary(farmerId = 'demo-somchai'): Promise<FarmerSummary> {
     if (USE_MOCKS) return mocks.summary;
-    return apiFetch(`/farmers/${farmerId}/summary`);
+    return apiFetch(`/farmers/${fid(farmerId)}/summary`);
   },
 
   async getHarvest(farmerId = 'demo-somchai'): Promise<HarvestPrediction[]> {
     if (USE_MOCKS) return mocks.harvest;
-    return apiFetch(`/harvest/${farmerId}`);
+    return apiFetch(`/harvest/${fid(farmerId)}`);
   },
 
   async calcHarvestIncome(body: HarvestIncomeRequest): Promise<HarvestIncomeResponse> {
     return apiFetch('/harvest/income-calc', {
       method: 'POST',
       body: JSON.stringify(body),
+      timeoutMs: ACTION_TIMEOUT_MS,
     });
   },
 
   async getAssets(farmerId = 'demo-somchai'): Promise<AssetOverview> {
     if (USE_MOCKS) return mocks.assets;
-    return apiFetch(`/assets/${farmerId}`);
+    return apiFetch(`/assets/${fid(farmerId)}`);
   },
 
   async getShortfall(farmerId = 'demo-somchai'): Promise<CashShortfallResponse> {
     if (USE_MOCKS) return seedData.shortfall;
-    return apiFetch(`/assets/${farmerId}/shortfall`);
+    return apiFetch(`/assets/${fid(farmerId)}/shortfall`);
   },
 
   async compareFairPrice(body: FairPriceRequest): Promise<FairPriceResult> {
@@ -268,12 +300,13 @@ export const client = {
     return apiFetch('/fairprice/analyse-offer', {
       method: 'POST',
       body: JSON.stringify(body),
+      timeoutMs: ACTION_TIMEOUT_MS,
     });
   },
 
   async getInsights(farmerId = 'demo-somchai'): Promise<InsightsResponse> {
     if (USE_MOCKS) return mocks.insights;
-    return apiFetch(`/insights/${farmerId}`);
+    return apiFetch(`/insights/${fid(farmerId)}`);
   },
 
   async checkAfford(
@@ -284,9 +317,10 @@ export const client = {
     if (USE_MOCKS) {
       return { ...mocks.afford, item, cost_thb };
     }
-    return apiFetch(`/insights/${farmerId}/afford`, {
+    return apiFetch(`/insights/${fid(farmerId)}/afford`, {
       method: 'POST',
       body: JSON.stringify({ item, cost_thb }),
+      timeoutMs: ACTION_TIMEOUT_MS,
     });
   },
 
@@ -303,6 +337,7 @@ export const client = {
         message,
         ...(preferLang ? { prefer_lang: preferLang } : {}),
       }),
+      timeoutMs: AGENT_CHAT_TIMEOUT_MS,
     });
   },
 
@@ -327,14 +362,26 @@ export const client = {
     } else {
       form.append('audio', new Blob([audio as BlobPart]), 'clip.m4a');
     }
-    const res = await fetch(`${API_URL}/agent/voice`, {
-      method: 'POST',
-      body: form,
-    });
+    const res = await fetchWithTimeout(
+      '/agent/voice',
+      { method: 'POST', body: form },
+      AGENT_VOICE_TIMEOUT_MS,
+    );
     if (!res.ok) {
       throw new ApiError(res.status, '/agent/voice', await readErrorDetail(res));
     }
     return (await res.json()) as AgentVoiceResponse;
+  },
+
+  /** ElevenLabs TTS — empty audio_base64 when key missing (use on-device speech). */
+  async agentTts(text: string, lang: 'en' | 'th' = 'th'): Promise<AgentTtsResponse> {
+    if (USE_MOCKS) {
+      return { audio_base64: '', content_type: 'audio/mpeg', source: 'none' };
+    }
+    return apiFetch('/agent/tts', {
+      method: 'POST',
+      body: JSON.stringify({ text, lang }),
+    });
   },
 
   /** Satellite field boxes — demo fixture by default (Somchai); optional live Gemini. */
@@ -353,10 +400,11 @@ export const client = {
         name: file.name ?? 'satellite.jpg',
         type: file.type ?? 'image/jpeg',
       } as unknown as Blob);
-      const res = await fetch(`${API_URL}/onboarding/detect-parcels`, {
-        method: 'POST',
-        body: form,
-      });
+      const res = await fetchWithTimeout(
+        '/onboarding/detect-parcels',
+        { method: 'POST', body: form },
+        ACTION_TIMEOUT_MS,
+      );
       if (!res.ok) {
         // Never hard-fail the demo path — canned Somchai parcels.
         return demoDetectParcelsResponse();
@@ -385,10 +433,11 @@ export const client = {
           type: f.type ?? 'image/jpeg',
         } as unknown as Blob);
       }
-      const res = await fetch(`${API_URL}/onboarding/extract-records`, {
-        method: 'POST',
-        body: form,
-      });
+      const res = await fetchWithTimeout(
+        '/onboarding/extract-records',
+        { method: 'POST', body: form },
+        ACTION_TIMEOUT_MS,
+      );
       if (!res.ok) {
         // Never hard-fail the demo path — Somchai sales/expenses/loans fixture.
         return demoExtractRecordsResponse();
@@ -405,6 +454,7 @@ export const client = {
     return apiFetch('/onboarding/organise-history', {
       method: 'POST',
       body: JSON.stringify({ records }),
+      timeoutMs: ACTION_TIMEOUT_MS,
     });
   },
 

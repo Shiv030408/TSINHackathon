@@ -53,7 +53,10 @@ export const colors = {
   successSoft: '#E8F0EC',
 
   mic: '#1B4332',
-  tabInactive: 'rgba(60, 60, 67, 0.48)',
+  /** Tab dock — high-contrast black (active solid, idle muted). */
+  tabActive: '#000000',
+  tabInactive: 'rgba(0, 0, 0, 0.42)',
+  tabActiveSoft: 'rgba(0, 0, 0, 0.06)',
   white: '#FFFFFF',
   black: '#000000',
 
@@ -66,12 +69,12 @@ export const colors = {
 
   /**
    * Liquid-glass / frosted dock (functional layer only).
-   * Regular-ish fill (~72% white) + highlight rim; Android uses elevated opaque.
+   * Slightly denser fill + clearer rim so the floating pill reads on light bg.
    */
-  glassFill: 'rgba(255, 255, 255, 0.72)',
-  glassFillAndroid: 'rgba(255, 255, 255, 0.94)',
-  glassBorder: 'rgba(255, 255, 255, 0.65)',
-  glassHighlight: 'rgba(255, 255, 255, 0.9)',
+  glassFill: 'rgba(255, 255, 255, 0.78)',
+  glassFillAndroid: 'rgba(255, 255, 255, 0.96)',
+  glassBorder: 'rgba(0, 0, 0, 0.08)',
+  glassHighlight: 'rgba(255, 255, 255, 0.92)',
 } as const;
 
 /** 8-point grid (also allows 4pt half-steps). */
@@ -182,11 +185,11 @@ export const shadows = {
   },
   /** Floating glass tab dock — soft lift + edge definition. */
   dock: {
-    shadowColor: '#0F2B20',
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
+    shadowColor: '#000000',
+    shadowOpacity: 0.16,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 14,
   },
 } as const;
 
@@ -215,13 +218,13 @@ export const tabBarLayout = {
   /** Floor when safe-area reports 0 (web / some Android). */
   minBottomInset: 8,
   /** Gap between dock bottom edge and the safe-area / home indicator. */
-  floatMargin: 12,
+  floatMargin: 4,
   /** Horizontal inset from screen edges — clear side margins so the pill floats. */
   floatInset: 20,
   /** Fallback totals (content + inset + float margin) when insets are unavailable. */
-  heightIos: 56 + 34 + 12,
-  heightAndroid: 56 + 12 + 12,
-  heightWeb: 56 + 8 + 12,
+  heightIos: 56 + 34 + 4,
+  heightAndroid: 56 + 12 + 4,
+  heightWeb: 56 + 8 + 4,
 } as const;
 
 /** Clear air between dock top and FAB bottom edge (Assets must stay tappable). */

@@ -19,7 +19,8 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | Method & path | Owner | Returns |
 |---|---|---|
 | `GET /health` | T1 | `{ ok: true, llm_configured: boolean }` (no secret) |
-| `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number }` |
+| `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number, tts_configured: boolean }` |
+| `POST /agent/tts` | T5 | `{ audio_base64, content_type, source: "elevenlabs"\|"none" }` for `{ text, lang: "en"\|"th" }` — ElevenLabs TTS (`ELEVENLABS_API_KEY`); empty audio when key missing (client falls back to on-device speech) |
 | `GET /farmers/{id}/summary` | T1 | farmer profile + cash, savings, debt |
 | `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
 | `POST /harvest/income-calc` | T3 | `HarvestIncomeResponse` — farmer-entered qty × price (optional NABC price) |
@@ -31,10 +32,40 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `GET /insights/{id}` | T2 | `InsightsResponse` |
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
 | `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing / empty reply, 504 on timeout) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
-| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — same LLM key rules as chat |
+| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — Whisper STT + same LLM key rules as chat; spoken playback via `/agent/tts` |
 | `POST /onboarding/detect-parcels` | T1 | Multipart `file` (satellite image) → `DetectParcelsResponse` via Gemini vision (`GEMINI_API_KEY`). Normalized 0–1 boxes only; farmer labels crops in-app. Template boxes when key missing / failure. |
 | `POST /onboarding/extract-records` | T1 | Multipart `files` (images) + optional `hint` → `ExtractRecordsResponse` via Gemini vision (`GEMINI_API_KEY`). Always `verified: false`. Empty template fallback when key missing. |
 | `POST /onboarding/organise-history` | T1 | `{ records: ExtractedRecordItem[] }` → rolled-up `FinancialHistorySummary` (sums only; no invented prices) |
+
+## User data (write) endpoints
+
+The farmer can enter/edit their own data. Saved on the server (overlay in `api/app/data.py`, persisted to
+`api/app/cache/userdata.json`), so insights, harvest, assets, FairPrice and the voice agent all use it.
+Every row returned includes `source: "seed" | "user"` (origin; an edited seed row stays `"seed"`). New ids are
+server-generated: `user-<prefix>-<8 hex>` (`user-plot-…`, `user-asset-…`, `user-txn-…`, `user-exp-…`, `user-offer-…`).
+
+| Method & path | Body → Returns |
+|---|---|
+| `PATCH /farmers/{id}/summary` | any subset of `{ name, name_en, province, household_size (≥1), cash_on_hand_thb, savings_thb, debt_thb (≥0) }` → updated `FarmerSummary` |
+| `GET /farmers/{id}/{segment}` | → `Row[]` (seed rows with edits applied, deleted hidden, user rows appended) |
+| `POST /farmers/{id}/{segment}` | all fields below → `201` + `Row` |
+| `PUT /farmers/{id}/{segment}/{row_id}` | full replace of the fields below (seed rows too, stored as an override) → `Row` |
+| `DELETE /farmers/{id}/{segment}/{row_id}` | → `{ ok: true }` (seed rows hidden via tombstone) |
+| `GET /farmers/{id}/offers?crop=` | → user-entered offers only |
+| `POST /farmers/{id}/offers` | `{ name, type? ("middleman"), crop, offer_thb_per_kg (>0), distance_km (≥0), commission_pct? (0–100, 0), fixed_fees_thb? (≥0, 0), quality_deduction_pct? (0–100, 0), days_to_payment? (≥0, 0) }` → `201` + offer |
+| `DELETE /farmers/{id}/offers/{offer_id}` | → `{ ok: true }` |
+| `POST /farmers/{id}/reset` | → `{ ok: true }` (clears every user edit) |
+
+| segment | table | fields |
+|---|---|---|
+| `plots` | `plots` | `crop` (`jasmine_rice` \| `cassava` \| `sugarcane`), `area_rai` (>0), `planted_on`, `condition` (`good` \| `average` \| `poor`) |
+| `assets` | `assets` | `type` (`land` \| `equipment` \| `livestock` \| `crop`), `name`, `name_en?`, `quantity` (>0), `unit_value_thb` (≥0), `purchase_year` (1950–2030), `useful_life_years` (≥1; optional for land/livestock, default 30) |
+| `transactions` | `transactions` | `date`, `kind` (`income` \| `expense`), `category`, `amount_thb` (>0), `recurring` (`none` \| `monthly` \| `yearly`) |
+| `expenses` | `upcoming_expenses` | `due_date`, `label`, `label_en?`, `amount_thb` (>0) |
+
+User offers flow into `POST /fairprice/compare` (`data.get_buyers` includes them) with `buyer_name_en` = their
+`name`; the app spots them by `buyer_id.startswith("user-offer-")`. Any write clears the insights cache.
+Errors: validation → 422; unknown farmer → 404; unknown row → 404 `{ "detail": "NOT_FOUND" }`.
 
 ## Response shapes
 
@@ -228,5 +259,12 @@ type DetectParcelsResponse = {
   source: "gemini" | "fallback";
   disclaimer_th: string;
   disclaimer_en: string;
+};
+
+type AgentTtsRequest = { text: string; lang: "en" | "th" };
+type AgentTtsResponse = {
+  audio_base64: string;       // empty when ELEVENLABS_API_KEY missing / TTS failed
+  content_type: string;       // "audio/mpeg"
+  source: "elevenlabs" | "none";
 };
 ```

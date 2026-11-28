@@ -38,7 +38,8 @@ CORS is open (`allow_origins=["*"]`) for the hackathon so Expo Go / any origin w
 
 | Key | Value | Notes |
 |---|---|---|
-| `OPENAI_API_KEY` | *(secret)* | Required for live LLM / voice |
+| `OPENAI_API_KEY` | *(secret)* | Required for live LLM / Whisper STT |
+| `ELEVENLABS_API_KEY` | *(secret)* | Spoken EN+TH replies via ElevenLabs TTS — set in Render dashboard (`sync: false` in `render.yaml`); never commit |
 | `LLM_PROVIDER` | `openai` | Or `gemini` + `GEMINI_API_KEY` |
 | `OPENAI_MODEL` | `gpt-4o-mini` | |
 | `AGENT_LLM_TIMEOUT_S` | `32` | Agent chat + Whisper |

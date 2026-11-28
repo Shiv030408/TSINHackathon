@@ -246,6 +246,12 @@ export type AgentVoiceResponse = {
   source?: 'llm' | 'fallback';
 };
 
+export type AgentTtsResponse = {
+  audio_base64: string;
+  content_type: string;
+  source: 'elevenlabs' | 'none';
+};
+
 export type HealthResponse = { ok: boolean; llm_configured?: boolean };
 
 export type ExtractedRecordItem = {

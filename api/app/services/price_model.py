@@ -57,7 +57,6 @@ import statistics as st
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import lru_cache
-from pathlib import Path
 from typing import Callable
 
 from app.services.nabc import DATASET_PATH as NABC_PATH, load_daily
