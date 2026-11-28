@@ -297,7 +297,9 @@ function OfferCard({
       <View style={styles.tags}>
         <View style={[styles.tag, slow ? styles.tagWarning : styles.tagNeutral]}>
           <Text style={[styles.tagText, slow && styles.tagTextWarning]}>
-            {fill(f.paymentDays, { days: o.days_to_payment })}
+            {o.days_to_payment === 1
+              ? f.paymentDaysOne
+              : fill(f.paymentDays, { days: o.days_to_payment })}
           </Text>
         </View>
         {isHeadline ? (

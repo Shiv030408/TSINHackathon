@@ -68,6 +68,7 @@ export const th = {
     perKg: '/กก.',
     netTotal: 'เงินสุทธิที่ได้',
     paymentDays: 'รับเงินใน {days} วัน',
+    paymentDaysOne: 'รับเงินใน 1 วัน',
     breakdown: {
       net: 'สุทธิ',
       transport: 'ค่าขนส่ง',
