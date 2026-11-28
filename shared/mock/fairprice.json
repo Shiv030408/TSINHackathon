@@ -16,28 +16,8 @@
       "net_thb_per_kg": 13.58,
       "days_to_payment": 3,
       "rank": 1,
-      "reason_codes": ["HIGHEST_NET"]
-    },
-    {
-      "buyer_id": "buyer-mill-bangkok",
-      "buyer_name": "โรงสีกรุงเทพเจริญ",
-      "buyer_name_en": "Bangkok Charoen Mill",
-      "offer_thb_per_kg": 15.5,
-      "gross_thb": 93000,
-      "transport_thb": 3840,
-      "commission_thb": 2706,
-      "fixed_fees_thb": 2000,
-      "quality_deduction_thb": 2790,
-      "payment_delay_cost_thb": 1313,
-      "net_thb": 80351,
-      "net_thb_per_kg": 13.39,
-      "days_to_payment": 30,
-      "rank": 2,
       "reason_codes": [
-        "HIGHEST_HEADLINE_PRICE",
-        "FAR_DISTANCE",
-        "SLOW_PAYMENT",
-        "HIGH_FEES"
+        "HIGHEST_NET"
       ]
     },
     {
@@ -54,7 +34,7 @@
       "net_thb": 76864,
       "net_thb_per_kg": 12.81,
       "days_to_payment": 1,
-      "rank": 3,
+      "rank": 2,
       "reason_codes": []
     },
     {
@@ -71,12 +51,36 @@
       "net_thb": 76563,
       "net_thb_per_kg": 12.76,
       "days_to_payment": 14,
+      "rank": 3,
+      "reason_codes": [
+        "HIGH_FEES"
+      ]
+    },
+    {
+      "buyer_id": "buyer-mill-bangkok",
+      "buyer_name": "โรงสีกรุงเทพเจริญ",
+      "buyer_name_en": "Bangkok Charoen Mill",
+      "offer_thb_per_kg": 15.8,
+      "gross_thb": 94800,
+      "transport_thb": 19200,
+      "commission_thb": 2759,
+      "fixed_fees_thb": 2000,
+      "quality_deduction_thb": 2844,
+      "payment_delay_cost_thb": 1338,
+      "net_thb": 66659,
+      "net_thb_per_kg": 11.11,
+      "days_to_payment": 30,
       "rank": 4,
-      "reason_codes": ["HIGH_FEES"]
+      "reason_codes": [
+        "HIGHEST_HEADLINE_PRICE",
+        "FAR_DISTANCE",
+        "SLOW_PAYMENT",
+        "HIGH_FEES"
+      ]
     }
   ],
-  "extra_vs_worst_thb": 4898,
-  "extra_vs_highest_headline_thb": 1110,
-  "summary_th": "เลือกสหกรณ์การเกษตรอุบล ได้เงินสุทธิ ฿81,461 มากกว่าขายให้โรงสีกรุงเทพเจริญที่ให้ราคาต่อกิโลสูงสุด ฿1,110 เพราะหักค่าขนส่ง ค่าธรรมเนียม และรอเงินน้อยกว่า",
-  "summary_en": "Sell to Ubon Agricultural Coop for ฿81,461 net — ฿1,110 more than Bangkok Charoen Mill, which has the highest price per kg, because transport, fees and payment wait cost less."
+  "extra_vs_worst_thb": 14802,
+  "extra_vs_highest_headline_thb": 14802,
+  "summary_th": "เลือกสหกรณ์การเกษตรอุบล ได้เงินสุทธิ ฿81,461 มากกว่าขายให้โรงสีกรุงเทพเจริญที่ให้ราคาต่อกิโลสูงสุด ฿14,802 เพราะหักค่าขนส่ง ค่าธรรมเนียม และรอเงินน้อยกว่า",
+  "summary_en": "Sell to Ubon Agricultural Coop for ฿81,461 net — ฿14,802 more than Bangkok Charoen Mill, which has the highest price per kg, because transport, fees and payment wait cost less."
 }
