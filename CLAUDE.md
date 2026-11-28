@@ -5,7 +5,7 @@
   stop and tell your human instead of editing it.
 - API shapes in shared/contracts.md are the source of truth. Never rename fields.
 - All LLM calls go through api/app/llm.py. Never hardcode API keys.
-- Every LLM-powered endpoint must have a fallback (cached or template) and an 8s timeout.
+- Every LLM-powered endpoint must have a fallback (cached or template). Default LLM timeout is 8s; the T5 agent uses 20s per call (`AGENT_LLM_TIMEOUT_S`) for tool-select + reply + STT.
 - Money: integer THB. Area: rai. Weight: kg. Dates: YYYY-MM-DD.
 - User-facing text is Thai first (i18n/th.ts); English is secondary.
 - Keep it simple: this is a 5-hour hackathon. No auth, no new infra, no extra libraries

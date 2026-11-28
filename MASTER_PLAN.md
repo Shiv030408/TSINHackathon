@@ -103,6 +103,8 @@ LLM_PROVIDER=openai            # or gemini
 OPENAI_API_KEY=
 GEMINI_API_KEY=
 USE_AGENT_FALLBACK=false       # true = canned /agent replies without a key (demo only)
+LLM_TIMEOUT_S=8                # insights / FairPrice summary
+AGENT_LLM_TIMEOUT_S=20         # agent tool-select + reply + Whisper (per call)
 SUPABASE_URL=
 SUPABASE_SERVICE_KEY=
 USE_SEED_JSON=false            # true = skip Supabase and read app/seed.json (offline fallback)
@@ -111,7 +113,8 @@ USE_SEED_JSON=false            # true = skip Supabase and read app/seed.json (of
 
 `api/app/llm.py` loads `api/.env` then repo-root `.env` via absolute paths (cwd-independent).
 Without `OPENAI_API_KEY`, `/agent/chat` and `/agent/voice` return **HTTP 503** unless `USE_AGENT_FALLBACK=true`.
-`GET /health` includes `llm_configured: boolean` (never the secret).
+Agent LLM/STT uses **20s** per call so tool-calling is not killed by the default 8s single-shot timeout.
+`GET /health` and `GET /agent/status` include `llm_configured: boolean` (never the secret).
 
 ---
 
@@ -420,7 +423,7 @@ Open a PR from branch t4.1-codex-fairprice.
   stop and tell your human instead of editing it.
 - API shapes in shared/contracts.md are the source of truth. Never rename fields.
 - All LLM calls go through api/app/llm.py. Never hardcode API keys.
-- Every LLM-powered endpoint must have a fallback (cached or template) and an 8s timeout.
+- Every LLM-powered endpoint must have a fallback (cached or template). Default LLM timeout is 8s; the T5 agent uses 20s per call (`AGENT_LLM_TIMEOUT_S`).
 - Money: integer THB. Area: rai. Weight: kg. Dates: YYYY-MM-DD.
 - User-facing text is Thai first (i18n/th.ts); English is secondary.
 - Keep it simple: this is a 5-hour hackathon. No auth, no new infra, no extra libraries
@@ -447,7 +450,7 @@ Open a PR from branch t4.1-codex-fairprice.
 
 | Risk | Mitigation |
 |---|---|
-| LLM slow or down during the demo | 8s timeout + cached/template fallback everywhere; warm the cache right before presenting |
+| LLM slow or down during the demo | 8s timeout (20s for agent) + cached/template fallback; warm the cache right before presenting |
 | Thai STT struggles in a noisy room | Suggestion chips + text input; practise with the phone close to your mouth |
 | Phone can't reach the API | Deployed Render URL (hit `/health` 2 min before to wake it); keep `USE_MOCKS=true` as a last resort |
 | Merge conflicts | Folder ownership, small PRs, shared-file changes announced in chat |

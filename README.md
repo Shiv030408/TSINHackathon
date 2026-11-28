@@ -23,7 +23,7 @@ Thai smallholders often sell at the wrong time to the wrong buyer and have no cl
 - **Voice/chat agent** (T5): hold-to-talk Thai assistant that answers from Somchai's own data.
 - **EN/TH toggle**: the whole UI and the AI summaries switch between English and Thai.
 
-Every AI call has an 8 s timeout and falls back to cached or template text, so the full demo works without any API keys.
+Single-shot AI calls use an 8 s timeout; the voice/chat agent uses **20 s** per LLM/STT call (tool-select + reply). Every feature falls back to cached or template text when the key is missing or the call fails.
 
 ## Tech stack
 
@@ -42,18 +42,18 @@ copy ..\.env.example .env     # USE_SEED_JSON=true by default; add OPENAI_API_KE
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Check <http://localhost:8000/health> (returns `{"ok":true}`). Run the tests with `python -m pytest -q`.
+Check <http://localhost:8000/health> (returns `{"ok":true,"llm_configured":...}`). Run the tests with `python -m pytest -q`.
 
 ### App (Expo)
 
 ```powershell
 cd app
 npm install
-copy .env.example .env        # EXPO_PUBLIC_USE_MOCKS=true: mock mode, no API needed
+copy .env.example .env        # EXPO_PUBLIC_USE_MOCKS=false (hits the API)
 npx expo start                # scan the QR code with Expo Go
 ```
 
-To use the local API instead of mocks, set these in `app/.env`:
+To use the local API from a phone, set these in `app/.env`:
 
 ```
 EXPO_PUBLIC_USE_MOCKS=false
@@ -65,6 +65,41 @@ The phone and laptop must be on the same Wi-Fi; `localhost` does not work from a
 - Expo reads `.env` only at startup: after changing it, restart with `npx expo start -c`.
 - Web: `app.json` uses `web.output: "server"`, so in dev the web build only renders static HTML. To try it in a browser locally, temporarily set it to `"single"` (don't commit that).
 
+### Live voice/chat (real OpenAI) — Ayush checklist
+
+Put the key in **`api/.env`** (not only the empty root `.env.example`). Env is loaded by absolute path, so cwd does not matter, but **restart uvicorn after editing**.
+
+```bash
+# api/.env
+cat > api/.env <<'EOF'
+LLM_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o-mini
+USE_AGENT_FALLBACK=false
+USE_SEED_JSON=true
+AGENT_LLM_TIMEOUT_S=20
+EOF
+
+cd api && uvicorn app.main:app --reload --port 8000
+
+# Expect llm_configured: true
+curl -s http://127.0.0.1:8000/health
+curl -s http://127.0.0.1:8000/agent/status
+
+# Expect "source":"llm" (not fallback)
+curl -s http://127.0.0.1:8000/agent/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"farmer_id":"demo-somchai","message":"ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?","prefer_lang":"th"}'
+
+# App — must hit the API, not bundled mocks
+cd ../app
+cp .env.example .env
+# EXPO_PUBLIC_USE_MOCKS=false
+# EXPO_PUBLIC_API_URL=http://127.0.0.1:8000   # or laptop LAN IP on a phone
+npx expo start -c
+```
+
+Without a key and without `USE_AGENT_FALLBACK=true`, `/agent/chat` and `/agent/voice` return **HTTP 503**. With the key set, text chat and hold-to-talk both go through Whisper STT (voice) + tool-calling OpenAI (`source: "llm"`).
 ## Deploy (Render)
 
 1. Create a **Web Service** from this repo, or use the `api/render.yaml` Blueprint.

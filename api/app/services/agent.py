@@ -364,7 +364,10 @@ def _select_tools(message: str, lang: Lang) -> list[dict[str, Any]]:
         "- check_affordability: args item, cost_thb\n"
     )
     raw = llm.complete(
-        prompt, json_schema=TOOL_SELECT_SCHEMA, system=_system_prompt(lang)
+        prompt,
+        json_schema=TOOL_SELECT_SCHEMA,
+        system=_system_prompt(lang),
+        timeout=llm.AGENT_LLM_TIMEOUT_S,
     )
     try:
         data = json.loads(raw) if raw else {}
@@ -515,7 +518,10 @@ def _llm_reply(
         "always include both languages."
     )
     raw = llm.complete(
-        prompt, json_schema=REPLY_SCHEMA, system=_system_prompt(lang)
+        prompt,
+        json_schema=REPLY_SCHEMA,
+        system=_system_prompt(lang),
+        timeout=llm.AGENT_LLM_TIMEOUT_S,
     )
     if not (raw or "").strip() or raw.strip() in ("{}", ""):
         logger.warning(
@@ -608,7 +614,9 @@ def handle_voice(
 
     # Prefer explicit UI language for STT; default Thai when unset
     stt_lang: Lang = prefer_lang if prefer_lang in ("en", "th") else "th"  # type: ignore[assignment]
-    transcript = llm.transcribe(audio_bytes, lang=stt_lang).strip()
+    transcript = llm.transcribe(
+        audio_bytes, lang=stt_lang, timeout=llm.AGENT_LLM_TIMEOUT_S
+    ).strip()
     if not transcript:
         if not llm.agent_fallback_allowed():
             # Key may be set but Whisper failed — still fail loudly unless opted in
