@@ -178,6 +178,9 @@ def test_engine_result_and_llm_summary(engine_calls, llm_reply):
         o["buyer_id"] for o in expected["offers"]
     ]
     assert body["offers"][0]["net_thb"] == expected["offers"][0]["net_thb"]
+    assert [o["payment_delay_cost_thb"] for o in body["offers"]] == [
+        o["payment_delay_cost_thb"] for o in expected["offers"]
+    ]
     assert body["summary_th"] == "ขายให้สหกรณ์ดีที่สุดครับ"
 
     inp = engine_calls[0]

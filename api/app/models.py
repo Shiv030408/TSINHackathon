@@ -95,6 +95,7 @@ class OfferBreakdown(BaseModel):
     commission_thb: int
     fixed_fees_thb: int
     quality_deduction_thb: int
+    payment_delay_cost_thb: int
     net_thb: int
     net_thb_per_kg: float
     days_to_payment: int
