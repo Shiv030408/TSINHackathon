@@ -31,7 +31,8 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.label,
-    color: colors.textSecondary,
+    color: colors.text,
+    opacity: 0.72,
   },
   amount: {
     fontFamily: fonts.money,

@@ -23,8 +23,10 @@ import { useLanguage } from '@/src/i18n/LanguageContext';
 import {
   colors,
   fonts,
+  formatThbCompactK,
   humanizeKey,
   layout,
+  normalizeThbInText,
   radius,
   spacing,
   touchTarget,
@@ -200,7 +202,9 @@ export default function HomeScreen() {
                 />
               </View>
               <Text style={styles.monthLabel}>{formatMonth(month.month, lang)}</Text>
-              <Text style={styles.balanceLabel}>฿{Math.round(month.balance_thb / 1000)}k</Text>
+              <Text style={styles.balanceLabel}>
+                {formatThbCompactK(month.balance_thb)}
+              </Text>
             </View>
           ))}
         </View>
@@ -215,9 +219,9 @@ export default function HomeScreen() {
         .slice()
         .sort((a, b) => a.priority - b.priority)
         .map((card, index) => {
-          const title = localize(lang, card.title_en, card.title_th);
-          const body = localize(lang, card.body_en, card.body_th);
-          const action = localize(lang, card.action_en, card.action_th);
+          const title = normalizeThbInText(localize(lang, card.title_en, card.title_th));
+          const body = normalizeThbInText(localize(lang, card.body_en, card.body_th));
+          const action = normalizeThbInText(localize(lang, card.action_en, card.action_th));
           const showAction = Boolean(action) && !(lang === 'en' && containsThai(action));
           return (
             <StaggerIn key={card.id} index={index + 3}>

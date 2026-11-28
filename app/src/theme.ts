@@ -13,8 +13,8 @@ export const colors = {
   /** Deep rice / ink — 30% */
   text: '#13281A',
   textSecondary: 'rgba(19, 40, 26, 0.78)',
-  /** ~4.5:1 on bgElevated for captions / uppercase labels */
-  textMuted: 'rgba(19, 40, 26, 0.72)',
+  /** Stronger muted ink for WCAG-ish captions on light surfaces */
+  textMuted: 'rgba(19, 40, 26, 0.78)',
   textOnPrimary: '#F7FBF5',
   textOnPrimaryMuted: 'rgba(247, 251, 245, 0.88)',
   textOnAccent: '#1A1408',
@@ -176,11 +176,11 @@ export const touchTarget = 44;
 export const layout = {
   contentMaxWidth: 720,
   /** Scroll padding so last cards clear FAB + tab bar */
-  scrollBottomClearance: 128,
+  scrollBottomClearance: 156,
   /** FAB sits above the tab bar, not flush on it */
-  fabBottomIos: 100,
-  fabBottomAndroid: 84,
-  fabBottomWeb: 88,
+  fabBottomIos: 108,
+  fabBottomAndroid: 92,
+  fabBottomWeb: 100,
 } as const;
 
 export const typography = {
@@ -244,6 +244,18 @@ export function formatThb(amount: number, lang: 'en' | 'th' = 'th'): string {
   const abs = Math.abs(Math.round(amount));
   const body = new Intl.NumberFormat(locale).format(abs);
   return amount < 0 ? `−฿${body}` : `฿${body}`;
+}
+
+/** Rewrite embedded ฿-600 / ฿-1,200 style strings inside API copy. */
+export function normalizeThbInText(text: string): string {
+  return text.replace(/฿-(\d[\d,]*)/g, '−฿$1');
+}
+
+/** Compact cashflow axis label, e.g. −฿1k. */
+export function formatThbCompactK(amount: number): string {
+  const k = Math.round(amount / 1000);
+  const abs = Math.abs(k);
+  return k < 0 ? `−฿${abs}k` : `฿${abs}k`;
 }
 
 /** Humanize API snake_case keys for UI (jasmine_rice → Jasmine rice). */
