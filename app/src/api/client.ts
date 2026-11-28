@@ -10,6 +10,7 @@ import {
 import type {
   AffordabilityResult,
   AgentChatResponse,
+  AgentTtsResponse,
   AgentVoiceResponse,
   AnalyseOfferRequest,
   AnalyseOfferResponse,
@@ -299,6 +300,17 @@ export const client = {
       throw new ApiError(res.status, '/agent/voice', await readErrorDetail(res));
     }
     return (await res.json()) as AgentVoiceResponse;
+  },
+
+  /** ElevenLabs TTS — empty audio_base64 when key missing (use on-device speech). */
+  async agentTts(text: string, lang: 'en' | 'th' = 'th'): Promise<AgentTtsResponse> {
+    if (USE_MOCKS) {
+      return { audio_base64: '', content_type: 'audio/mpeg', source: 'none' };
+    }
+    return apiFetch('/agent/tts', {
+      method: 'POST',
+      body: JSON.stringify({ text, lang }),
+    });
   },
 
   /** Satellite field boxes — demo fixture by default (Somchai); optional live Gemini. */

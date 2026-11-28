@@ -72,6 +72,79 @@ def agent_fallback_allowed() -> bool:
     }
 
 
+def elevenlabs_configured() -> bool:
+    """True when ELEVENLABS_API_KEY is set (never returns the secret)."""
+    return bool(os.getenv("ELEVENLABS_API_KEY", "").strip())
+
+
+# Public ElevenLabs voice IDs (overridable). Multilingual model speaks TH+EN.
+# Rachel (EN), Lily (multilingual / Thai-friendly).
+_DEFAULT_VOICE_EN = "21m00Tcm4TlvDq8ikWAM"
+_DEFAULT_VOICE_TH = "pFZP5JQG7iL355Av5gJT"
+_DEFAULT_TTS_MODEL = "eleven_multilingual_v2"
+
+
+def synthesize(
+    text: str,
+    lang: str = "th",
+    *,
+    timeout: float | None = None,
+    raise_on_error: bool = False,
+) -> bytes:
+    """ElevenLabs TTS. Returns mp3 bytes, or empty bytes when unavailable.
+
+    Separate voices for EN vs TH via ELEVENLABS_VOICE_ID_EN / _TH.
+    """
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return b""
+    api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    if not api_key:
+        logger.info("llm.synthesize skipped: ELEVENLABS_API_KEY not set")
+        return b""
+
+    voice_en = os.getenv("ELEVENLABS_VOICE_ID_EN", "").strip() or _DEFAULT_VOICE_EN
+    voice_th = os.getenv("ELEVENLABS_VOICE_ID_TH", "").strip() or _DEFAULT_VOICE_TH
+    voice_id = voice_en if lang == "en" else voice_th
+    model = os.getenv("ELEVENLABS_MODEL_ID", "").strip() or _DEFAULT_TTS_MODEL
+    wait = LLM_TIMEOUT_S if timeout is None else timeout
+
+    try:
+        import httpx
+
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
+        body = {
+            "text": cleaned,
+            "model_id": model,
+            "voice_settings": {
+                "stability": 0.45,
+                "similarity_boost": 0.75,
+            },
+        }
+        with httpx.Client(timeout=httpx.Timeout(wait)) as client:
+            resp = client.post(
+                url,
+                headers={
+                    "xi-api-key": api_key,
+                    "Content-Type": "application/json",
+                    "Accept": "audio/mpeg",
+                },
+                content=json.dumps(body),
+            )
+            resp.raise_for_status()
+            audio = resp.content or b""
+            if not audio:
+                logger.warning("llm.synthesize returned empty audio")
+            return audio
+    except Exception as exc:
+        logger.exception("llm.synthesize failed (lang=%s, timeout=%ss)", lang, wait)
+        if raise_on_error:
+            if _is_timeout(exc):
+                raise LlmTimeoutError(f"TTS timed out after {wait}s") from exc
+            raise LlmError(f"TTS failed: {exc}") from exc
+        return b""
+
+
 def _is_timeout(exc: BaseException) -> bool:
     name = type(exc).__name__
     if "Timeout" in name or "timeout" in str(exc).lower():

@@ -19,6 +19,21 @@ class AgentStatusResponse(BaseModel):
     provider: str = "openai"
     # Seconds used for agent chat/reply + Whisper (from AGENT_LLM_TIMEOUT_S).
     agent_llm_timeout_s: float = 32.0
+    # True when ELEVENLABS_API_KEY is set (never the secret).
+    tts_configured: bool = False
+
+
+class AgentTtsRequest(BaseModel):
+    text: str
+    lang: Literal["en", "th"] = "th"
+
+
+class AgentTtsResponse(BaseModel):
+    """Base64 mp3 from ElevenLabs; empty audio_base64 when key missing / TTS failed."""
+
+    audio_base64: str = ""
+    content_type: str = "audio/mpeg"
+    source: Literal["elevenlabs", "none"] = "none"
 
 
 class FarmerSummary(BaseModel):

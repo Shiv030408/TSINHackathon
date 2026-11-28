@@ -56,13 +56,13 @@ class AgentLlmTimeout(AgentLlmUnavailable):
 _THAI_CHARS = re.compile(r"[\u0E00-\u0E7F]")
 
 SYSTEM_PROMPT_TH = """คุณคือผู้ช่วยการเงินของเกษตรกรไทยชื่อสมชาย
-ตอบสั้น ๆ แบบพูดได้ ไม่เกิน 3 ประโยค ใช้ตัวเลขจริงจากเครื่องมือเท่านั้น ห้ามแต่งราคา
-Answer primarily in simple spoken Thai (reply_th). Also provide reply_en.
+ตอบสั้นมาก แบบพูดได้ ไม่เกิน 2 ประโยค ใช้ตัวเลขจริงจากเครื่องมือเท่านั้น ห้ามแต่งราคา
+Primary spoken answer is short Thai (reply_th); also provide short reply_en.
 Always ground numbers in the tool results. Never invent prices. Always use tools."""
 
 SYSTEM_PROMPT_EN = """You are Somchai's Thai farm finance assistant.
-Answer in short spoken English, under 3 sentences. Use real numbers from tools only — never invent prices.
-Primary answer is reply_en; also provide reply_th as a Thai translation.
+Answer in short spoken English — max 2 sentences. Use real numbers from tools only — never invent prices.
+Primary answer is short reply_en; also provide short reply_th.
 Always ground numbers in the tool results. Always use tools."""
 
 REPLY_SCHEMA: dict[str, Any] = {
@@ -568,7 +568,7 @@ def _llm_reply(
             f"Preferred spoken language: {lang}\n"
             f"Farm context JSON:\n{json.dumps(results, ensure_ascii=False)[:4000]}\n"
             'Return JSON {"reply_th": "...", "reply_en": "..."}. '
-            f"Make {primary} the primary short spoken answer (≤3 sentences); "
+            f"Make {primary} the primary short spoken answer (≤2 sentences); "
             "always include both languages."
         )
     else:
@@ -578,7 +578,7 @@ def _llm_reply(
             f"Preferred spoken language: {lang}\n"
             f"Tool results JSON:\n{json.dumps(results, ensure_ascii=False)[:6000]}\n"
             'Return JSON {"reply_th": "...", "reply_en": "..."}. '
-            f"Make {primary} the primary short spoken answer (≤3 sentences) with real numbers; "
+            f"Make {primary} the primary short spoken answer (≤2 sentences) with real numbers; "
             "always include both languages."
         )
     try:
