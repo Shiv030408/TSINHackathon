@@ -90,6 +90,8 @@ function TabNavigator() {
           name="index"
           options={{
             title: t.tabs.home,
+            // BrandHeader + lang chips live in the screen — drop nav header to kill top gap.
+            headerShown: false,
             tabBarLabel: ({ color }) => <TabLabel label={t.tabs.home} color={color} />,
             tabBarIcon: ({ color }) => <TabIcon name="home" color={color} />,
           }}

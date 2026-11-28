@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { client, seedData } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -22,7 +23,7 @@ import { StatTile } from '@/src/components/StatTile';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { containsThai, localize } from '@/src/i18n';
 import { cropDisplayName } from '@/src/i18n/content';
-import { useLanguage } from '@/src/i18n/LanguageContext';
+import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { parcelTotals } from '@/src/onboarding/storage';
 import {
@@ -61,6 +62,7 @@ function SkeletonBlock({ style }: { style?: object }) {
 
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
+  const insets = useSafeAreaInsets();
   const { farmerId, lastIncome, summary: sharedSummary } = useFarmer();
   const { profile, reopenOnboarding } = useOnboarding();
   const farmTotals = useMemo(
@@ -203,12 +205,24 @@ export default function HomeScreen() {
     <ScreenBackground>
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={styles.content}
-        // Nav header already clears the notch; automatic inset double-pads top on iOS.
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: Math.max(insets.top, spacing.sm) },
+        ]}
+        // No nav header on Home — only safe-area top; never double-pad.
         contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
         keyboardShouldPersistTaps="handled">
         <StaticEnter>
-          {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
+          <View style={styles.topBar}>
+            {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : <View />}
+            <View style={styles.topBarRight}>
+              {refreshing || loadingInsights ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : null}
+              <LanguageToggle />
+            </View>
+          </View>
           <BrandHeader
             title={
               profile
@@ -229,13 +243,6 @@ export default function HomeScreen() {
               style={({ pressed }) => pressed && styles.buttonPressed}>
               <Text style={styles.setupLink}>{t.home.farmSetup}</Text>
             </Pressable>
-            {refreshing || loadingInsights ? (
-              <ActivityIndicator
-                size="small"
-                color={colors.primary}
-                style={styles.refreshSpinner}
-              />
-            ) : null}
           </View>
           {profile?.recordsConfirmed ? (
             <Text style={styles.demoNote}>{t.home.unverifiedBanner}</Text>
@@ -562,12 +569,20 @@ const styles = StyleSheet.create({
   content: {
     // Symmetric padding — do NOT add FAB gutter on the right (causes empty strip).
     paddingHorizontal: layout.screenPadding,
-    // Tight under nav header — avoid stacking with iOS safe-area inset.
-    paddingTop: 0,
     gap: spacing.md,
     paddingBottom: layout.scrollBottomClearance,
   },
-  refreshSpinner: { marginLeft: spacing.sm },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 36,
+  },
+  topBarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   badge: {
     alignSelf: 'flex-start',
     backgroundColor: colors.accentSoft,
@@ -578,7 +593,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     fontSize: 12,
     fontFamily: fonts.sansSemi,
-    marginBottom: spacing.xs,
   },
   demoNote: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
   headerActions: {
@@ -586,7 +600,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: spacing.sm,
-    marginTop: spacing.xs,
+    marginTop: 0,
   },
   setupLink: {
     ...typography.caption,
