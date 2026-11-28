@@ -63,16 +63,16 @@ function TabNavigator() {
               Platform.OS === 'ios'
                 ? tabBarLayout.heightIos
                 : tabBarLayout.heightAndroid,
-            paddingTop: spacing.xs,
+            paddingTop: spacing.sm,
             paddingBottom: Platform.OS === 'ios' ? spacing.lg : spacing.sm,
             ...Platform.select({
               ios: {
                 shadowColor: colors.primary,
-                shadowOpacity: 0.08,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: -2 },
+                shadowOpacity: 0.06,
+                shadowRadius: 12,
+                shadowOffset: { width: 0, height: -3 },
               },
-              android: { elevation: 10 },
+              android: { elevation: 12 },
               default: {},
             }),
           },

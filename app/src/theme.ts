@@ -2,56 +2,55 @@
 import { Platform } from 'react-native';
 
 export const colors = {
-  /** Clean parchment / ink paper — 60% surface (less muddy mint) */
-  bg: '#F1F4EF',
-  bgElevated: '#FBFCF9',
-  surface: '#E3E9DF',
-  surfaceMuted: '#D2DACB',
-  border: '#C2CDC0',
-  borderSoft: 'rgba(12, 28, 18, 0.10)',
+  /** Warm parchment paper — 60% surface (calm fintech-farm) */
+  bg: '#F3F5F0',
+  bgElevated: '#FFFFFF',
+  surface: '#E8EEE4',
+  surfaceMuted: '#D8E0D4',
+  border: '#C5D0C2',
+  borderSoft: 'rgba(12, 28, 18, 0.08)',
 
   /** Deep ink — 30% */
-  text: '#0C1C12',
-  textSecondary: 'rgba(12, 28, 18, 0.72)',
-  /** Stronger muted ink for WCAG-ish captions on light surfaces */
-  textMuted: 'rgba(12, 28, 18, 0.68)',
+  text: '#0B1911',
+  textSecondary: 'rgba(11, 25, 17, 0.70)',
+  textMuted: 'rgba(11, 25, 17, 0.58)',
   textOnPrimary: '#F7FAF5',
-  textOnPrimaryMuted: 'rgba(247, 250, 245, 0.86)',
+  textOnPrimaryMuted: 'rgba(247, 250, 245, 0.82)',
   textOnAccent: '#1A1408',
 
   /** Asset-type accents (land stays brand green) */
   assetLand: '#143D28',
-  assetEquipment: '#355F7A',
+  assetEquipment: '#3A5F78',
   assetLivestock: '#7A5234',
   assetCrop: '#A8842E',
 
   /** Refined rice green — 10% accent moments */
   primary: '#143D28',
   primaryMid: '#1F5A3A',
-  primarySoft: '#DCE8DD',
-  primaryGhost: 'rgba(20, 61, 40, 0.06)',
+  primarySoft: '#E2EDE3',
+  primaryGhost: 'rgba(20, 61, 40, 0.05)',
 
   /** Restrained warm straw / harvest gold */
   accent: '#B8902E',
-  accentSoft: '#F0E6C8',
-  accentDeep: '#7A5F18',
+  accentSoft: '#F3EBD2',
+  accentDeep: '#6F5616',
 
   danger: '#9B3428',
   dangerSoft: '#F6E3DF',
   warning: '#8F6E14',
   warningSoft: '#F3E9CC',
   success: '#143D28',
-  successSoft: '#DCE8DD',
+  successSoft: '#E2EDE3',
 
   mic: '#0F2F1F',
-  tabInactive: '#5E6E5C',
+  tabInactive: '#6A7868',
   white: '#FFFFFF',
   black: '#070E0A',
 
-  /** Atmospheric gradient stops — calm, elevated */
-  atmosphereTop: '#E4EBE2',
-  atmosphereMid: '#F1F4EF',
-  atmosphereBottom: '#F7F8F4',
+  /** Atmospheric gradient stops — soft field light */
+  atmosphereTop: '#E8EEE4',
+  atmosphereMid: '#F3F5F0',
+  atmosphereBottom: '#F8F9F6',
   heroGreen: '#143D28',
   heroGreenDeep: '#0A2418',
 } as const;
@@ -75,6 +74,9 @@ export const radius = {
   xl: 24,
   pill: 999,
 } as const;
+
+/** iOS continuous corners — use on cards, chips, FABs (expo-native-ui). */
+export const continuous = { borderCurve: 'continuous' as const };
 
 /**
  * Always-available platform fonts. Custom Google fonts are applied at render time
@@ -136,24 +138,24 @@ export const fonts: FontPack = { ...systemFonts };
 
 export const shadows = {
   card: {
-    shadowColor: '#0C1C12',
-    shadowOpacity: 0.10,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 5 },
+    shadowColor: '#0B1911',
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
   fab: {
     shadowColor: '#0A2418',
-    shadowOpacity: 0.32,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 7,
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
   soft: {
     shadowColor: '#143D28',
-    shadowOpacity: 0.07,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
 } as const;
@@ -185,7 +187,9 @@ const FAB_TAB_GAP = 24;
 
 /** Shared layout — web readability + FAB/tab clearance. */
 export const layout = {
-  contentMaxWidth: 720,
+  contentMaxWidth: 680,
+  /** Screen body padding (8pt grid) */
+  screenPadding: spacing.md + spacing.xs, // 20
   /** Scroll padding so last cards clear FAB + tab bar */
   scrollBottomClearance: 168,
   /**

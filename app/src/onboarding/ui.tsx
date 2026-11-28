@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 
 import { useAppFonts } from '../fonts';
-import { colors, radius, spacing, touchTarget, typography } from '../theme';
+import { colors, continuous, radius, shadows, spacing, touchTarget, typography } from '../theme';
 
 type PrimaryButtonProps = {
   label: string;
@@ -133,10 +133,12 @@ const styles = StyleSheet.create({
   primary: {
     minHeight: Math.max(touchTarget + 12, 56),
     borderRadius: radius.lg,
+    ...continuous,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    ...shadows.soft,
   },
   primaryLabel: {
     fontSize: 18,
@@ -157,7 +159,8 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: Math.max(touchTarget + 8, 52),
     borderRadius: radius.lg,
-    borderWidth: 1.5,
+    ...continuous,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.bgElevated,
     paddingHorizontal: spacing.md,
@@ -165,6 +168,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    ...shadows.soft,
   },
   chipSelected: {
     borderColor: colors.primary,

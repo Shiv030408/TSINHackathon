@@ -14,7 +14,16 @@ import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
+import {
+  colors,
+  continuous,
+  fonts,
+  formatThb,
+  layout,
+  radius,
+  spacing,
+  typography,
+} from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
 
 // Seed data is anchored to this date (end of the 90-day price history), matching
@@ -231,13 +240,14 @@ export default function HarvestScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
   content: {
-    padding: spacing.md,
-    gap: spacing.md,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+    gap: spacing.lg,
     paddingBottom: layout.scrollBottomClearance,
     paddingRight: spacing.md + 56,
   },
   caption: { ...typography.caption, color: colors.textSecondary },
-  header: { borderRadius: radius.xl, padding: spacing.lg },
+  header: { borderRadius: radius.xl, ...continuous, padding: spacing.lg },
   headerLabel: {
     color: colors.accentSoft,
     fontSize: 13,

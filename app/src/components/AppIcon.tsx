@@ -1,7 +1,7 @@
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, fonts, radius } from '../theme';
+import { colors, continuous, fonts, radius } from '../theme';
 
 export type AppIconName =
   | 'home'
@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
   mono: {
     alignItems: 'center',
     justifyContent: 'center',
+    ...continuous,
   },
   monoText: {
     fontFamily: fonts.sansBold,
