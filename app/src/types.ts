@@ -289,3 +289,24 @@ export type OrganiseHistoryResponse = {
   disclaimer_th: string;
   disclaimer_en: string;
 };
+
+/** Normalized 0–1 box on the satellite image (top-left origin). */
+export type ParcelBoxNorm = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type DetectedParcel = {
+  id: string;
+  box: ParcelBoxNorm;
+  confidence?: number | null;
+};
+
+export type DetectParcelsResponse = {
+  parcels: DetectedParcel[];
+  source: 'gemini' | 'fallback';
+  disclaimer_th: string;
+  disclaimer_en: string;
+};

@@ -1,4 +1,4 @@
-"""Onboarding — Gemini vision extract for farm record photos."""
+"""Onboarding — Gemini vision for satellite parcels + farm record photos."""
 
 from __future__ import annotations
 
@@ -7,11 +7,12 @@ import logging
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.models import (
+    DetectParcelsResponse,
     ExtractRecordsResponse,
     OrganiseHistoryRequest,
     OrganiseHistoryResponse,
 )
-from app.services import records_extract
+from app.services import parcel_detect, records_extract
 
 router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 logger = logging.getLogger(__name__)
@@ -45,6 +46,28 @@ def _guess_mime(upload: UploadFile, data: bytes) -> str:
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return "image/png"
     return "image/jpeg"
+
+
+@router.post("/detect-parcels", response_model=DetectParcelsResponse)
+async def detect_parcels(
+    file: UploadFile = File(...),
+) -> DetectParcelsResponse:
+    """Detect field bounding boxes on a satellite farm screenshot.
+
+    Uses ``GEMINI_API_KEY`` via Gemini vision. Without a key (or on failure),
+    returns template boxes so the farmer can still adjust/label crops.
+    Crop labels are always chosen in the app — this endpoint only proposes boxes.
+    """
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="No readable image bytes")
+    if len(data) > _MAX_BYTES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Image too large (max {_MAX_BYTES // (1024 * 1024)}MB)",
+        )
+    mime = _guess_mime(file, data)
+    return parcel_detect.detect_from_image(data, mime_type=mime)
 
 
 @router.post("/extract-records", response_model=ExtractRecordsResponse)
