@@ -21,7 +21,7 @@ import { colors, continuous, radius, shadows, spacing, typography } from '@/src/
 export default function SatellitePhotoScreen() {
   const { t } = useLanguage();
   const { fonts: active } = useAppFonts();
-  const { draft, setSatelliteUri } = useOnboarding();
+  const { draft, setSatelliteUri, setParcels } = useOnboarding();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +41,13 @@ export default function SatellitePhotoScreen() {
         allowsEditing: false,
       });
       if (!result.canceled && result.assets[0]?.uri) {
+        // Fresh photo → clear old boxes so parcels screen re-runs detect + analysing.
         setSatelliteUri(result.assets[0].uri);
+        setParcels([]);
+        // Let draft flush, then open analysing / detect step.
+        setTimeout(() => {
+          router.push('/(onboarding)/parcels');
+        }, 0);
       }
     } catch {
       setError(t.onboarding.photoError);

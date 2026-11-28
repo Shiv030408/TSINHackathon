@@ -195,6 +195,7 @@ export const th = {
     detectParcels: 'ตรวจหา',
     detectAgain: 'ตรวจใหม่',
     detecting: 'กำลังตรวจ…',
+    analysing: 'กำลังวิเคราะห์',
     detectError: 'ตรวจไม่สำเร็จ',
     detectNeedPhoto: 'ใส่รูปก่อน',
     adjustParcel: 'ปรับ',

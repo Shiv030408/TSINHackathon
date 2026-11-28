@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   LayoutChangeEvent,
   PanResponder,
@@ -14,12 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { client } from '@/src/api/client';
-import type { DetectedParcel } from '@/src/types';
+import { AnalysingOverlay } from '@/src/components/AnalysingOverlay';
 import { Enter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
+import { ParcelOutline } from '@/src/onboarding/ParcelOutline';
 import type { OnboardingParcel, PlotCrop } from '@/src/onboarding/storage';
 import { newParcel } from '@/src/onboarding/storage';
 import {
@@ -30,9 +30,19 @@ import {
   PrimaryButton,
   StepHint,
 } from '@/src/onboarding/ui';
+import type { DetectedParcel } from '@/src/types';
 import { colors, continuous, radius, shadows, spacing, typography } from '@/src/theme';
 
 const CROPS: PlotCrop[] = ['jasmine_rice', 'cassava', 'sugarcane', 'beans', 'other'];
+
+/** Hold analysing UI at least this long even if detect finishes early. */
+const ANALYSING_MIN_MS = 3000;
+
+function waitAtLeast(startedAt: number, minMs: number): Promise<void> {
+  const left = minMs - (Date.now() - startedAt);
+  if (left <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, left));
+}
 
 type DrawState = {
   startX: number;
@@ -54,7 +64,8 @@ export default function ParcelsScreen() {
   const [disclaimer, setDisclaimer] = useState<string | null>(null);
   const [adjustMode, setAdjustMode] = useState(false);
   const drawing = useRef(false);
-  const autoRan = useRef(false);
+  /** Satellite URI we already auto-detected for (re-pick clears parcels + new URI). */
+  const autoRanForUri = useRef<string | null>(null);
 
   const selected = useMemo(
     () => draft.parcels.find((p) => p.id === selectedId) ?? null,
@@ -70,12 +81,15 @@ export default function ParcelsScreen() {
     setStatus('loading');
     setDisclaimer(null);
     setSelectedId(null);
+    setAdjustMode(false);
+    const startedAt = Date.now();
     try {
       const res = await client.detectParcels({
         uri: draft.satelliteUri,
         name: 'satellite.jpg',
         type: 'image/jpeg',
       });
+      await waitAtLeast(startedAt, ANALYSING_MIN_MS);
       const next: OnboardingParcel[] = res.parcels.map((p: DetectedParcel) =>
         newParcel({
           id: p.id,
@@ -93,21 +107,22 @@ export default function ParcelsScreen() {
       setDisclaimer(lang === 'th' ? res.disclaimer_th : res.disclaimer_en);
       setStatus('done');
     } catch {
+      await waitAtLeast(startedAt, ANALYSING_MIN_MS);
       setStatus('error');
       setDisclaimer(t.onboarding.detectError);
     }
   }, [draft.satelliteUri, lang, setParcels, t.onboarding.detectError, t.onboarding.detectNeedPhoto]);
 
   useEffect(() => {
-    if (autoRan.current) return;
     if (!draft.satelliteUri) return;
     // Skip re-detect if farmer already has boxes (e.g. back navigation).
     if (draft.parcels.length > 0) {
-      autoRan.current = true;
-      setStatus('done');
+      autoRanForUri.current = draft.satelliteUri;
+      setStatus((s) => (s === 'loading' ? s : 'done'));
       return;
     }
-    autoRan.current = true;
+    if (autoRanForUri.current === draft.satelliteUri) return;
+    autoRanForUri.current = draft.satelliteUri;
     void runDetect();
   }, [draft.parcels.length, draft.satelliteUri, runDetect]);
 
@@ -173,17 +188,6 @@ export default function ParcelsScreen() {
     [adjustMode, draft.parcels, imgSize.h, imgSize.w, selectedId, setParcels, updateParcel],
   );
 
-  const boxStyle = (p: OnboardingParcel, active: boolean) => ({
-    position: 'absolute' as const,
-    left: `${p.box.x * 100}%` as unknown as number,
-    top: `${p.box.y * 100}%` as unknown as number,
-    width: `${p.box.width * 100}%` as unknown as number,
-    height: `${p.box.height * 100}%` as unknown as number,
-    borderWidth: 2,
-    borderColor: active ? colors.primary : colors.accent,
-    backgroundColor: active ? 'rgba(45,106,79,0.25)' : 'rgba(45,106,79,0.12)',
-  });
-
   const draftBox =
     draw &&
     (() => {
@@ -208,7 +212,7 @@ export default function ParcelsScreen() {
               <PrimaryButton
                 label={
                   detecting
-                    ? t.onboarding.detecting
+                    ? t.onboarding.analysing
                     : draft.parcels.length === 0
                       ? t.onboarding.detectParcels
                       : t.onboarding.continue
@@ -266,27 +270,27 @@ export default function ParcelsScreen() {
                     </Text>
                   </View>
                 )}
-                {draft.parcels.map((p) => (
-                  <Pressable
-                    key={p.id}
-                    onPress={() => {
-                      setSelectedId(p.id);
-                      setAdjustMode(false);
-                    }}
-                    style={boxStyle(p, p.id === selectedId)}
-                  />
-                ))}
+                {!detecting
+                  ? draft.parcels.map((p) => (
+                      <ParcelOutline
+                        key={p.id}
+                        label={t.onboarding.plotCrops[p.crop]}
+                        active={p.id === selectedId}
+                        box={p.box}
+                        onPress={() => {
+                          setSelectedId(p.id);
+                          setAdjustMode(false);
+                        }}
+                      />
+                    ))
+                  : null}
                 {draftBox ? (
                   <View pointerEvents="none" style={[styles.draftBox, draftBox]} />
                 ) : null}
-                {detecting ? (
-                  <View style={styles.loadingOverlay} pointerEvents="none">
-                    <ActivityIndicator color={colors.primary} size="large" />
-                    <Text style={[styles.loadingText, { fontFamily: active.sansSemi }]}>
-                      {t.onboarding.detecting}
-                    </Text>
-                  </View>
-                ) : null}
+                <AnalysingOverlay
+                  visible={detecting}
+                  label={t.onboarding.analysing}
+                />
               </View>
             </Enter>
 
@@ -336,7 +340,7 @@ export default function ParcelsScreen() {
             ) : (
               <Text style={[styles.hint, { fontFamily: active.sans }]}>
                 {detecting
-                  ? t.onboarding.detecting
+                  ? t.onboarding.analysing
                   : draft.parcels.length > 0
                     ? t.onboarding.parcelsHint
                     : t.onboarding.detectNeedPhoto}
@@ -408,18 +412,12 @@ const styles = StyleSheet.create({
   mapEmptyText: { color: colors.textMuted, textAlign: 'center' },
   draftBox: {
     position: 'absolute',
-    borderWidth: 2,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
     borderColor: colors.primary,
-    backgroundColor: 'rgba(45,106,79,0.2)',
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(159, 212, 184, 0.28)',
   },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    gap: spacing.sm,
-  },
-  loadingText: { color: colors.text, fontSize: 15 },
   disclaimer: {
     color: colors.textMuted,
     fontSize: 13,
