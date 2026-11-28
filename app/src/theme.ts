@@ -175,6 +175,14 @@ export const shadows = {
     shadowOffset: { width: 0, height: 3 },
     elevation: 1,
   },
+  /** Floating tab dock — soft lift above the home indicator. */
+  dock: {
+    shadowColor: '#0F2B20',
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+  },
 } as const;
 
 export const motion = {
@@ -192,22 +200,26 @@ export const hitSlop = {
 export const touchTarget = 44;
 
 /**
- * Tab bar geometry — keep in sync with `app/(tabs)/_layout.tsx`.
- * Total height = contentHeight + max(safe-area bottom, minBottomInset).
- * Fallbacks below assume a typical home-indicator (~34) / gesture inset.
+ * Floating tab dock geometry — keep in sync with `app/(tabs)/_layout.tsx`.
+ * Occupied height = contentHeight + floatMargin + max(safe-area bottom, minBottomInset).
+ * Fallbacks assume a typical home-indicator (~34) / gesture inset.
  */
 export const tabBarLayout = {
-  /** Icon + label row (UITabBar content, not including home indicator). */
-  contentHeight: 49,
+  /** Icon + label row inside the floating pill (not including float margin / safe area). */
+  contentHeight: 56,
   /** Floor when safe-area reports 0 (web / some Android). */
   minBottomInset: 8,
-  /** Fallback totals when insets are unavailable. */
-  heightIos: 49 + 34,
-  heightAndroid: 49 + 12,
-  heightWeb: 49 + 8,
+  /** Gap between dock bottom edge and the safe-area / home indicator. */
+  floatMargin: 12,
+  /** Horizontal inset from screen edges. */
+  floatInset: 16,
+  /** Fallback totals (content + inset + float margin) when insets are unavailable. */
+  heightIos: 56 + 34 + 12,
+  heightAndroid: 56 + 12 + 12,
+  heightWeb: 56 + 8 + 12,
 } as const;
 
-/** Clear air between tab bar top and FAB bottom edge (Assets must stay tappable). */
+/** Clear air between dock top and FAB bottom edge (Assets must stay tappable). */
 export const FAB_TAB_GAP = 28;
 
 /** Mic FAB diameter — used for scroll clearance math. */
@@ -219,24 +231,29 @@ export const layout = {
   /** Screen body padding (HIG content margins ~16–20). Symmetric L/R — never add FAB gutter. */
   screenPadding: spacing.md,
   /**
-   * Scroll padding so last cards clear FAB + tab bar.
+   * Scroll padding so last cards clear FAB + floating dock.
    * = fabBottom fallback + FAB_SIZE + small cushion.
    */
   scrollBottomClearance: tabBarLayout.heightIos + FAB_TAB_GAP + FAB_SIZE + 8,
   /**
-   * FAB `bottom` fallbacks = tab bar height + gap.
+   * FAB `bottom` fallbacks = dock occupied height + gap.
    * Prefer `fabBottomForInset(safeAreaBottom)` in MicButton so clearance
-   * tracks the live tab bar height on every device.
+   * tracks the live dock on every device.
    */
   fabBottomIos: tabBarLayout.heightIos + FAB_TAB_GAP,
   fabBottomAndroid: tabBarLayout.heightAndroid + FAB_TAB_GAP,
   fabBottomWeb: tabBarLayout.heightWeb + FAB_TAB_GAP,
 } as const;
 
-/** Live FAB offset: tab content + safe-area bottom + gap above the bar. */
-export function fabBottomForInset(safeAreaBottom: number): number {
+/** Screen-bottom → dock top (content + float margin + safe-area). */
+export function tabBarOccupiedHeight(safeAreaBottom: number): number {
   const bottomInset = Math.max(safeAreaBottom, tabBarLayout.minBottomInset);
-  return tabBarLayout.contentHeight + bottomInset + FAB_TAB_GAP;
+  return tabBarLayout.contentHeight + tabBarLayout.floatMargin + bottomInset;
+}
+
+/** Live FAB offset: floating dock top + gap above the bar. */
+export function fabBottomForInset(safeAreaBottom: number): number {
+  return tabBarOccupiedHeight(safeAreaBottom) + FAB_TAB_GAP;
 }
 
 /**
