@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   LayoutChangeEvent,
   PanResponder,
@@ -12,12 +13,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { client } from '@/src/api/client';
+import type { DetectedParcel } from '@/src/types';
 import { Enter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import type { OnboardingParcel, PlotCrop } from '@/src/onboarding/storage';
+import { newParcel } from '@/src/onboarding/storage';
 import {
   BackLink,
   ChoiceChip,
@@ -37,19 +41,75 @@ type DrawState = {
   curY: number;
 } | null;
 
+type DetectStatus = 'idle' | 'loading' | 'done' | 'error';
+
 export default function ParcelsScreen() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { fonts: active } = useAppFonts();
-  const { draft, addParcel, updateParcel, removeParcel, setParcels } = useOnboarding();
+  const { draft, updateParcel, removeParcel, setParcels } = useOnboarding();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draw, setDraw] = useState<DrawState>(null);
   const [imgSize, setImgSize] = useState({ w: 1, h: 1 });
+  const [status, setStatus] = useState<DetectStatus>('idle');
+  const [disclaimer, setDisclaimer] = useState<string | null>(null);
+  const [adjustMode, setAdjustMode] = useState(false);
   const drawing = useRef(false);
+  const autoRan = useRef(false);
 
   const selected = useMemo(
     () => draft.parcels.find((p) => p.id === selectedId) ?? null,
     [draft.parcels, selectedId],
   );
+
+  const runDetect = useCallback(async () => {
+    if (!draft.satelliteUri) {
+      setStatus('error');
+      setDisclaimer(t.onboarding.detectNeedPhoto);
+      return;
+    }
+    setStatus('loading');
+    setDisclaimer(null);
+    setSelectedId(null);
+    try {
+      const res = await client.detectParcels({
+        uri: draft.satelliteUri,
+        name: 'satellite.jpg',
+        type: 'image/jpeg',
+      });
+      const next: OnboardingParcel[] = res.parcels.map((p: DetectedParcel) =>
+        newParcel({
+          id: p.id,
+          crop: 'jasmine_rice',
+          box: {
+            x: p.box.x,
+            y: p.box.y,
+            width: p.box.width,
+            height: p.box.height,
+          },
+        }),
+      );
+      setParcels(next);
+      if (next[0]) setSelectedId(next[0].id);
+      setDisclaimer(lang === 'th' ? res.disclaimer_th : res.disclaimer_en);
+      setStatus('done');
+    } catch {
+      setStatus('error');
+      setDisclaimer(t.onboarding.detectError);
+    }
+  }, [draft.satelliteUri, lang, setParcels, t.onboarding.detectError, t.onboarding.detectNeedPhoto]);
+
+  useEffect(() => {
+    if (autoRan.current) return;
+    if (!draft.satelliteUri) return;
+    // Skip re-detect if farmer already has boxes (e.g. back navigation).
+    if (draft.parcels.length > 0) {
+      autoRan.current = true;
+      setStatus('done');
+      return;
+    }
+    autoRan.current = true;
+    void runDetect();
+  }, [draft.parcels.length, draft.satelliteUri, runDetect]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -59,9 +119,10 @@ export default function ParcelsScreen() {
   const pan = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponder: () => adjustMode,
+        onMoveShouldSetPanResponder: () => adjustMode,
         onPanResponderGrant: (evt) => {
+          if (!adjustMode) return;
           drawing.current = true;
           const { locationX, locationY } = evt.nativeEvent;
           setDraw({
@@ -70,15 +131,12 @@ export default function ParcelsScreen() {
             curX: locationX,
             curY: locationY,
           });
-          setSelectedId(null);
         },
         onPanResponderMove: (evt) => {
           if (!drawing.current) return;
           const { locationX, locationY } = evt.nativeEvent;
           setDraw((prev) =>
-            prev
-              ? { ...prev, curX: locationX, curY: locationY }
-              : null,
+            prev ? { ...prev, curX: locationX, curY: locationY } : null,
           );
         },
         onPanResponderRelease: (evt) => {
@@ -92,7 +150,6 @@ export default function ParcelsScreen() {
             const y2 = Math.max(prev.startY, locationY);
             const w = x2 - x1;
             const h = y2 - y1;
-            // Ignore tiny taps — use Add parcel button for default box.
             if (w > 24 && h > 24) {
               const box = {
                 x: x1 / imgSize.w,
@@ -100,18 +157,20 @@ export default function ParcelsScreen() {
                 width: w / imgSize.w,
                 height: h / imgSize.h,
               };
-              const parcel = {
-                crop: 'jasmine_rice' as PlotCrop,
-                box,
-                area_rai: null,
-              };
-              addParcel(parcel);
+              if (selectedId) {
+                updateParcel(selectedId, { box });
+              } else {
+                // newParcel id is generated here so we can select it immediately.
+                const parcel = newParcel({ crop: 'jasmine_rice', box });
+                setParcels([...draft.parcels, parcel]);
+                setSelectedId(parcel.id);
+              }
             }
             return null;
           });
         },
       }),
-    [addParcel, imgSize.h, imgSize.w],
+    [adjustMode, draft.parcels, imgSize.h, imgSize.w, selectedId, setParcels, updateParcel],
   );
 
   const boxStyle = (p: OnboardingParcel, active: boolean) => ({
@@ -132,13 +191,10 @@ export default function ParcelsScreen() {
       const y1 = Math.min(draw.startY, draw.curY);
       const w = Math.abs(draw.curX - draw.startX);
       const h = Math.abs(draw.curY - draw.startY);
-      return {
-        left: x1,
-        top: y1,
-        width: w,
-        height: h,
-      };
+      return { left: x1, top: y1, width: w, height: h };
     })();
+
+  const detecting = status === 'loading';
 
   return (
     <ScreenBackground>
@@ -150,17 +206,29 @@ export default function ParcelsScreen() {
           footer={
             <>
               <PrimaryButton
-                label={t.onboarding.addParcel}
+                label={
+                  detecting
+                    ? t.onboarding.detecting
+                    : draft.parcels.length === 0
+                      ? t.onboarding.detectParcels
+                      : t.onboarding.continue
+                }
+                disabled={detecting || (draft.parcels.length === 0 && status !== 'error')}
                 onPress={() => {
-                  addParcel();
+                  if (draft.parcels.length === 0) {
+                    void runDetect();
+                    return;
+                  }
+                  router.push('/(onboarding)/records');
                 }}
               />
-              <PrimaryButton
-                label={t.onboarding.continue}
-                disabled={draft.parcels.length === 0}
-                onPress={() => router.push('/(onboarding)/records')}
-              />
-              {draft.parcels.length === 0 ? (
+              {draft.parcels.length > 0 ? (
+                <GhostButton
+                  label={t.onboarding.detectAgain}
+                  onPress={() => void runDetect()}
+                />
+              ) : null}
+              {draft.parcels.length === 0 && !detecting ? (
                 <GhostButton
                   label={t.onboarding.skip}
                   onPress={() => router.push('/(onboarding)/records')}
@@ -201,18 +269,32 @@ export default function ParcelsScreen() {
                 {draft.parcels.map((p) => (
                   <Pressable
                     key={p.id}
-                    onPress={() => setSelectedId(p.id)}
+                    onPress={() => {
+                      setSelectedId(p.id);
+                      setAdjustMode(false);
+                    }}
                     style={boxStyle(p, p.id === selectedId)}
                   />
                 ))}
                 {draftBox ? (
-                  <View
-                    pointerEvents="none"
-                    style={[styles.draftBox, draftBox]}
-                  />
+                  <View pointerEvents="none" style={[styles.draftBox, draftBox]} />
+                ) : null}
+                {detecting ? (
+                  <View style={styles.loadingOverlay} pointerEvents="none">
+                    <ActivityIndicator color={colors.primary} size="large" />
+                    <Text style={[styles.loadingText, { fontFamily: active.sansSemi }]}>
+                      {t.onboarding.detecting}
+                    </Text>
+                  </View>
                 ) : null}
               </View>
             </Enter>
+
+            {disclaimer ? (
+              <Text style={[styles.disclaimer, { fontFamily: active.sans }]}>
+                {disclaimer}
+              </Text>
+            ) : null}
 
             {selected ? (
               <Enter delayMs={20}>
@@ -229,17 +311,35 @@ export default function ParcelsScreen() {
                     />
                   ))}
                   <GhostButton
+                    label={
+                      adjustMode
+                        ? t.onboarding.adjustDone
+                        : t.onboarding.adjustParcel
+                    }
+                    onPress={() => setAdjustMode((v) => !v)}
+                  />
+                  {adjustMode ? (
+                    <Text style={[styles.hint, { fontFamily: active.sans }]}>
+                      {t.onboarding.adjustHint}
+                    </Text>
+                  ) : null}
+                  <GhostButton
                     label={t.onboarding.removeParcel}
                     onPress={() => {
                       removeParcel(selected.id);
                       setSelectedId(null);
+                      setAdjustMode(false);
                     }}
                   />
                 </View>
               </Enter>
             ) : (
               <Text style={[styles.hint, { fontFamily: active.sans }]}>
-                {t.onboarding.parcelsHint}
+                {detecting
+                  ? t.onboarding.detecting
+                  : draft.parcels.length > 0
+                    ? t.onboarding.parcelsHint
+                    : t.onboarding.detectNeedPhoto}
               </Text>
             )}
 
@@ -248,7 +348,10 @@ export default function ParcelsScreen() {
                 {draft.parcels.map((p, i) => (
                   <Pressable
                     key={p.id}
-                    onPress={() => setSelectedId(p.id)}
+                    onPress={() => {
+                      setSelectedId(p.id);
+                      setAdjustMode(false);
+                    }}
                     style={[
                       styles.listRow,
                       p.id === selectedId && styles.listRowActive,
@@ -263,6 +366,7 @@ export default function ParcelsScreen() {
                   onPress={() => {
                     setParcels([]);
                     setSelectedId(null);
+                    setAdjustMode(false);
                   }}
                 />
               </View>
@@ -307,6 +411,19 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.primary,
     backgroundColor: 'rgba(45,106,79,0.2)',
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.55)',
+    gap: spacing.sm,
+  },
+  loadingText: { color: colors.text, fontSize: 15 },
+  disclaimer: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 18,
   },
   labelBlock: { gap: spacing.sm },
   labelTitle: { ...typography.label, marginBottom: spacing.xs },
