@@ -3,6 +3,8 @@
 Deterministic, no LLM. For each plot:
 
     expected_harvest_date = planted_on + CROP_CYCLE_DAYS[crop]
+                            (jasmine rice: flowering in October + 30 days, see
+                            PHOTOPERIOD_FLOWERING)
     yield_expected_kg     = area_rai * BASELINE_KG_PER_RAI[crop] * CONDITION_FACTOR[condition]
     yield low / high      = expected -/+ 15%
     forecast price        = market_prices row for that crop nearest the harvest date
@@ -31,10 +33,24 @@ from datetime import date, timedelta
 from typing import Any, Iterable
 
 CROP_CYCLE_DAYS: dict[str, int] = {
-    "jasmine_rice": 120,
+    "jasmine_rice": 120,   # only used for crops not in PHOTOPERIOD_FLOWERING
     "cassava": 300,
     "sugarcane": 365,
 }
+
+# Hom Mali (KDML105) is photoperiod-sensitive: it flowers when days shorten in
+# October, whatever the planting date, so "planted + 120 days" is wrong for it.
+# Evidence: rice literature puts its flowering around October (critical day
+# length met at the end of September); NABC farm-gate prices show the new crop
+# arriving at the start of November (Hom Mali paddy fell from 17.90 to 14.20
+# THB/kg on 2026-11-02).
+#   flowering = max(flowering date of the planting year, planted_on + MIN_VEGETATIVE_DAYS)
+#   harvest   = flowering + GRAIN_FILL_DAYS
+# The 20 Oct date and 45-day minimum are assumptions consistent with that evidence;
+# 30 days of grain filling is standard rice physiology.
+PHOTOPERIOD_FLOWERING: dict[str, tuple[int, int]] = {"jasmine_rice": (10, 20)}
+MIN_VEGETATIVE_DAYS = 45
+GRAIN_FILL_DAYS = 30
 
 # Checked against FAOSTAT national yields (app/datasets/faostat_thai_yields.csv,
 # 2020-2024 mean) in tests/test_harvest_assets.py:
@@ -118,7 +134,13 @@ def demo_today(market_prices: Iterable[dict] | None = None) -> date:
 def harvest_date(crop: str, planted_on: Any) -> date:
     if crop not in CROP_CYCLE_DAYS:
         raise ValueError(f"UNKNOWN_CROP: {crop}")
-    return _to_date(planted_on) + timedelta(days=CROP_CYCLE_DAYS[crop])
+    planted = _to_date(planted_on)
+    if crop in PHOTOPERIOD_FLOWERING:
+        month, day = PHOTOPERIOD_FLOWERING[crop]
+        flowering = max(date(planted.year, month, day),
+                        planted + timedelta(days=MIN_VEGETATIVE_DAYS))
+        return flowering + timedelta(days=GRAIN_FILL_DAYS)
+    return planted + timedelta(days=CROP_CYCLE_DAYS[crop])
 
 
 def expected_yield_kg(crop: str, area_rai: float, condition: str) -> float:

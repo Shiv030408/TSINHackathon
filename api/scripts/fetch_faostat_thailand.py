@@ -10,6 +10,9 @@ no token needed):
   faostat_thai_yields.csv          year, crop, yield_kg_per_ha, yield_kg_per_rai
       National yields (1 rai = 0.16 ha) for jasmine_rice (all rice), cassava,
       sugarcane.
+  faostat_thai_livestock_prices.csv  year, species, price_thb_per_kg_live
+      Annual farm-gate live-weight ("biological") producer prices for cattle,
+      buffalo, pig, chicken, duck. Used by assets.py for cattle, buffalo, pigs.
 
 price_model.py uses the monthly prices for long-horizon model choice and price
 ranges; harvest.py's yield baselines are checked against the yields in tests.
@@ -34,6 +37,14 @@ YIELDS_ZIP = "Production_Crops_Livestock_E_Asia.zip"
 DATASETS = Path(__file__).resolve().parents[1] / "app" / "datasets"
 PRICES_OUT = DATASETS / "faostat_thai_monthly_prices.csv"
 YIELDS_OUT = DATASETS / "faostat_thai_yields.csv"
+LIVESTOCK_OUT = DATASETS / "faostat_thai_livestock_prices.csv"
+LIVESTOCK_ITEMS = {
+    "Meat of cattle with the bone, fresh or chilled (biological)": "cattle",
+    "Meat of buffalo, fresh or chilled (biological)": "buffalo",
+    "Meat of pig with the bone, fresh or chilled (biological)": "pig",
+    "Meat of chickens, fresh or chilled (biological)": "chicken",
+    "Meat of ducks, fresh or chilled (biological)": "duck",
+}
 
 PRICE_ITEMS = {"Rice": "faostat_paddy", "Cassava, fresh": "faostat_cassava",
                "Maize (corn)": "faostat_maize"}
@@ -77,6 +88,16 @@ def monthly_prices(z: zipfile.ZipFile) -> list[tuple[str, str, float]]:
     return sorted(out, key=lambda t: (t[1], t[0]))
 
 
+def livestock_prices(z: zipfile.ZipFile) -> list[tuple[int, str, float]]:
+    out = []
+    for r in _rows(z):
+        species = LIVESTOCK_ITEMS.get(r["Item"])
+        if (species and r["Element"] == "Producer Price (LCU/tonne)"
+                and r["Months"] == "Annual value"):
+            out += [(y, species, round(v / 1000, 3)) for y, v in _years(r) if v > 0]
+    return sorted(out, key=lambda t: (t[1], t[0]))
+
+
 def yields(z: zipfile.ZipFile) -> list[tuple[int, str, float, float]]:
     out = []
     for r in _rows(z):
@@ -91,10 +112,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--zip-dir", type=Path, help="use already-downloaded bulk zips")
     args = ap.parse_args(argv)
 
-    prices = monthly_prices(_zip(PRICES_ZIP, args.zip_dir))
+    prices_zip = _zip(PRICES_ZIP, args.zip_dir)
+    prices = monthly_prices(prices_zip)
+    livestock = livestock_prices(prices_zip)
     ylds = yields(_zip(YIELDS_ZIP, args.zip_dir))
-    if not prices or not ylds:
+    if not prices or not ylds or not livestock:
         raise SystemExit("no Thailand rows found: FAOSTAT file layout may have changed")
+
+    with LIVESTOCK_OUT.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["year", "species", "price_thb_per_kg_live"])
+        w.writerows(livestock)
 
     with PRICES_OUT.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -105,7 +133,8 @@ def main(argv: list[str] | None = None) -> int:
         w.writerow(["year", "crop", "yield_kg_per_ha", "yield_kg_per_rai"])
         w.writerows(ylds)
     print(f"wrote {len(prices)} monthly prices -> {PRICES_OUT.name}, "
-          f"{len(ylds)} yields -> {YIELDS_OUT.name}")
+          f"{len(ylds)} yields -> {YIELDS_OUT.name}, "
+          f"{len(livestock)} livestock prices -> {LIVESTOCK_OUT.name}")
     return 0
 
 
