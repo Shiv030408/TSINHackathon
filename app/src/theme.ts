@@ -1,4 +1,5 @@
 /** HarvestLens visual tokens — premium Thai farm finance (rice-green + straw gold). */
+import { Platform } from 'react-native';
 
 export const colors = {
   /** Soft field mist — 60% surface */
@@ -67,7 +68,47 @@ export const radius = {
   pill: 999,
 } as const;
 
-export const fonts = {
+/**
+ * Always-available platform fonts. Custom Google fonts are applied at render time
+ * via `useAppFonts()` when load succeeds — never bake unloaded PostScript names
+ * into StyleSheets (iOS renders those as invisible text → blank white UI).
+ */
+const systemSans = Platform.select({
+  ios: 'System',
+  android: 'sans-serif',
+  default: 'system-ui',
+}) as string;
+
+const systemSansMedium = Platform.select({
+  ios: 'System',
+  android: 'sans-serif-medium',
+  default: 'system-ui',
+}) as string;
+
+const systemSansBold = Platform.select({
+  ios: 'System',
+  android: 'sans-serif-bold',
+  default: 'system-ui',
+}) as string;
+
+const systemSerif = Platform.select({
+  ios: 'Georgia',
+  android: 'serif',
+  default: 'Georgia',
+}) as string;
+
+export const systemFonts = {
+  sans: systemSans,
+  sansMedium: systemSansMedium,
+  sansSemi: systemSansBold,
+  sansBold: systemSansBold,
+  display: systemSerif,
+  displayBold: systemSerif,
+  money: systemSansBold,
+} as const;
+
+/** PostScript names registered by @expo-google-fonts/* after a successful load. */
+export const customFonts = {
   sans: 'DMSans_400Regular',
   sansMedium: 'DMSans_500Medium',
   sansSemi: 'DMSans_600SemiBold',
@@ -76,6 +117,14 @@ export const fonts = {
   displayBold: 'Fraunces_700Bold',
   money: 'DMSans_700Bold',
 } as const;
+
+export type FontPack = typeof systemFonts;
+
+/**
+ * StyleSheet-safe default: system fonts so first paint is never blank.
+ * Prefer `useAppFonts().fonts` in components that can take runtime styles.
+ */
+export const fonts: FontPack = { ...systemFonts };
 
 export const shadows = {
   card: {

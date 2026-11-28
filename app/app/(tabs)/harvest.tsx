@@ -1,7 +1,6 @@
 // T3 — Harvest Prediction tab.
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { client } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -10,6 +9,7 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
+import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { harvestExplanation } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
@@ -177,14 +177,14 @@ export default function HarvestScreen() {
         <BrandHeader title={t.harvest.title} subtitle={t.harvest.subtitle} />
       </Enter>
       <Enter delayMs={80}>
-        <LinearGradient
+        <SafeGradient
           colors={[colors.heroGreen, colors.heroGreenDeep]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.header}>
           <Text style={styles.headerLabel}>{L[lang].totalIncome}</Text>
           <Money amount={total} style={styles.headerValue} />
-        </LinearGradient>
+        </SafeGradient>
       </Enter>
       {rows.length === 0 ? (
         <Text style={styles.caption}>{L[lang].empty}</Text>

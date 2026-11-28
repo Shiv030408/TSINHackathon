@@ -1,7 +1,6 @@
 // T3 — Asset Overview tab.
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { client } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -10,6 +9,7 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
+import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
@@ -126,7 +126,7 @@ export default function AssetsScreen() {
       </Enter>
 
       <Enter delayMs={80}>
-        <LinearGradient
+        <SafeGradient
           colors={[colors.heroGreen, colors.heroGreenDeep]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
@@ -137,7 +137,7 @@ export default function AssetsScreen() {
             {t.assets.total} ฿{new Intl.NumberFormat('th-TH').format(data.total_value_thb)}
           </Text>
           <Text style={styles.headerHint}>{L[lang].formula}</Text>
-        </LinearGradient>
+        </SafeGradient>
       </Enter>
 
       <StaggerIn index={2}>
