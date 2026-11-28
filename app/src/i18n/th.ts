@@ -268,6 +268,8 @@ export const th = {
     micPermissionDenied: 'ไมค์ถูกปฏิเสธ — พิมพ์',
     micNotReady: 'ไมค์ไม่พร้อม',
     micSimulatorHint: 'ไม่มีไมค์ — พิมพ์',
+    micHoldLonger: 'กดค้างนานขึ้นแล้วพูด',
+    micNoSpeech: 'ไม่ได้ยินเสียง — กดค้างแล้วพูด',
     /** ภาษาพูดออก (ไม่ผูกกับภาษาพิมพ์ใน UI) */
     ttsLang: 'พูด',
     chips: {

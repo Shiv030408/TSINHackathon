@@ -156,6 +156,8 @@ def test_voice_stt_is_bilingual_auto_detect():
     """Mic STT must not force Whisper language from prefer_lang (TH or EN OK)."""
     from app.models import AgentChatResponse
 
+    # >800 bytes so we don't hit the tiny-clip short-circuit.
+    audio = b"fake-audio-bytes-for-whisper-stt-test" * 40
     with patch("app.llm.transcribe", return_value="Sell rice now?") as mock_stt, patch(
         "app.llm.llm_configured", return_value=True
     ), patch("app.llm.agent_fallback_allowed", return_value=False), patch(
@@ -169,7 +171,7 @@ def test_voice_stt_is_bilingual_auto_detect():
     ):
         r = client.post(
             "/agent/voice",
-            files={"audio": ("clip.m4a", b"fake-audio", "audio/mp4")},
+            files={"audio": ("clip.m4a", audio, "audio/mp4")},
             data={"farmer_id": "demo-somchai", "prefer_lang": "th"},
         )
     assert r.status_code == 200
@@ -178,6 +180,52 @@ def test_voice_stt_is_bilingual_auto_detect():
     mock_stt.assert_called_once()
     # Bilingual: language must be omitted / None so Whisper auto-detects.
     assert mock_stt.call_args.kwargs.get("lang") is None
+
+
+def test_voice_tiny_clip_returns_no_speech_when_fallback_off():
+    with patch("app.llm.llm_configured", return_value=True), patch(
+        "app.llm.agent_fallback_allowed", return_value=False
+    ):
+        r = client.post(
+            "/agent/voice",
+            files={"audio": ("clip.m4a", b"tiny", "audio/mp4")},
+            data={"farmer_id": "demo-somchai"},
+        )
+    assert r.status_code == 503
+    assert "NO_SPEECH" in r.json()["detail"]
+
+
+def test_voice_empty_stt_retries_with_prefer_lang():
+    from app.models import AgentChatResponse
+
+    audio = b"x" * 1200
+    calls: list[object] = []
+
+    def fake_transcribe(audio_bytes, lang=None, **kwargs):
+        calls.append(lang)
+        if lang is None:
+            return ""
+        return "ขายข้าวตอนนี้ดีไหม"
+
+    with patch("app.llm.transcribe", side_effect=fake_transcribe), patch(
+        "app.llm.llm_configured", return_value=True
+    ), patch("app.llm.agent_fallback_allowed", return_value=False), patch(
+        "app.services.agent.chat",
+        return_value=AgentChatResponse(
+            reply_th="รอเกี่ยว",
+            reply_en="Wait for harvest.",
+            used_tools=["get_harvest"],
+            source="llm",
+        ),
+    ):
+        r = client.post(
+            "/agent/voice",
+            files={"audio": ("clip.m4a", audio, "audio/mp4")},
+            data={"farmer_id": "demo-somchai", "prefer_lang": "th"},
+        )
+    assert r.status_code == 200
+    assert r.json()["transcript_th"] == "ขายข้าวตอนนี้ดีไหม"
+    assert calls == [None, "th"]
 
 
 def test_agent_status_reports_llm_flag():
