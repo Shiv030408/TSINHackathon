@@ -61,6 +61,10 @@ type OnboardingContextValue = {
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
 
+/** Temporary testing: skip completed check and always show onboarding on launch. */
+const FORCE_ONBOARDING =
+  (process.env.EXPO_PUBLIC_FORCE_ONBOARDING ?? 'false').toLowerCase() === 'true';
+
 export function OnboardingProvider({ children }: { children: ReactNode }) {
   const { lang, setLang } = useLanguage();
   const [ready, setReady] = useState(false);
@@ -77,8 +81,24 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         loadOnboardingProfile(),
       ]);
       if (cancelled) return;
-      // Legacy v1/v2 completion without a v3 profile → re-run onboarding once.
-      if (done && !saved) {
+      // Testing flag: always treat as incomplete so onboarding shows every launch.
+      if (FORCE_ONBOARDING) {
+        setCompleted(false);
+        setProfile(saved);
+        if (saved) {
+          setDraft({
+            displayName: saved.displayName,
+            province: saved.province,
+            satelliteUri: saved.satelliteUri,
+            parcels: saved.parcels.map((p) => ({ ...p, box: { ...p.box } })),
+            recordImageUris: [...saved.recordImageUris],
+            records: saved.records.map((r) => ({ ...r })),
+            history: { ...saved.history },
+            recordsConfirmed: saved.recordsConfirmed,
+          });
+        }
+      } else if (done && !saved) {
+        // Legacy v1/v2 completion without a v3 profile → re-run onboarding once.
         setCompleted(false);
         setProfile(null);
       } else {

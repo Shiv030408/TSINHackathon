@@ -3,6 +3,7 @@
  * API farmer id stays demo-somchai until a multi-farmer backend exists.
  *
  * Clear COMPLETED_KEY (or PROFILE_KEY) to re-test the flow.
+ * Or set EXPO_PUBLIC_FORCE_ONBOARDING=true to always show onboarding on launch.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
