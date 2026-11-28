@@ -26,11 +26,11 @@ export const ASSET_NAME_EN: Record<string, string> = {
 };
 
 export const ASSET_NOTE_EN: Record<string, string> = {
-  'asset-land-1': '15 rai × ฿40,000',
-  'asset-land-2': '8 rai × ฿40,000',
-  'asset-eq-1': 'Bought 2020, 10-year useful life',
-  'asset-crop-1': 'Forecast income × 0.8',
-  'asset-crop-2': 'Forecast income × 0.8 (risk discount)',
+  'asset-land-1': '15 rai × ฿40k',
+  'asset-land-2': '8 rai × ฿40k',
+  'asset-eq-1': '2020 · 10y',
+  'asset-crop-1': 'Forecast × 0.8',
+  'asset-crop-2': 'Forecast × 0.8',
 };
 
 export function buyerDisplayName(o: OfferBreakdown, lang: Lang): string {
@@ -61,7 +61,7 @@ export function harvestExplanation(p: HarvestPrediction, lang: Lang): string {
   const text = localize(lang, p.explanation_en, p.explanation_th);
   if (lang === 'en' && (!text || containsThai(text))) {
     const crop = cropDisplayName(p.crop, 'en');
-    return `${p.area_rai} rai of ${crop}; harvest ${p.expected_harvest_date}; expected ~${p.yield_kg.expected} kg.`;
+    return `${p.area_rai} rai · ${crop} · ~${p.yield_kg.expected} kg`;
   }
   return text;
 }
