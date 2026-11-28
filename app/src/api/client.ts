@@ -114,11 +114,23 @@ export const client = {
     });
   },
 
-  async agentVoice(_audio: Blob | ArrayBuffer): Promise<AgentVoiceResponse> {
+  async agentVoice(
+    audio: Blob | ArrayBuffer | { uri: string; name?: string; type?: string },
+    farmerId = 'demo-somchai',
+  ): Promise<AgentVoiceResponse> {
     if (USE_MOCKS) return mocks.voice;
-    // Real multipart upload lands in T5
     const form = new FormData();
-    form.append('audio', new Blob([_audio as BlobPart]), 'clip.m4a');
+    form.append('farmer_id', farmerId);
+    if (audio && typeof audio === 'object' && 'uri' in audio) {
+      // React Native / Expo file upload shape
+      form.append('audio', {
+        uri: audio.uri,
+        name: audio.name ?? 'clip.m4a',
+        type: audio.type ?? 'audio/mp4',
+      } as unknown as Blob);
+    } else {
+      form.append('audio', new Blob([audio as BlobPart]), 'clip.m4a');
+    }
     const res = await fetch(`${API_URL}/agent/voice`, {
       method: 'POST',
       body: form,
