@@ -25,6 +25,7 @@ Each dict matches `HarvestPrediction` in shared/contracts.md. If `plots` /
 
 from __future__ import annotations
 
+import logging
 import os
 from datetime import date, timedelta
 from typing import Any, Iterable
@@ -53,6 +54,8 @@ FALLBACK_PRICE_THB_PER_KG: dict[str, float] = {
     "cassava": 2.5,
     "sugarcane": 1.1,
 }
+
+log = logging.getLogger(__name__)
 
 YIELD_SPREAD = 0.15
 PRICE_HISTORY_DAYS = 90
@@ -212,6 +215,13 @@ def predict(
 
     today = today or demo_today(market_prices)
     plots = [p for p in plots if p.get("farmer_id", farmer_id) == farmer_id]
-    preds = [predict_plot(p, market_prices, today) for p in plots]
+    preds = []
+    for p in plots:
+        try:
+            preds.append(predict_plot(p, market_prices, today))
+        except (KeyError, ValueError, TypeError) as exc:
+            # One bad row (missing planted_on, unknown crop, null area...) must not
+            # take down /harvest, /assets, insights and the voice agent with it.
+            log.warning("Skipping plot %s: %s", p.get("id"), exc)
     preds.sort(key=lambda p: (p["expected_harvest_date"], p["plot_id"]))
     return preds
