@@ -9,6 +9,7 @@ export type HarvestPrediction = {
   forecast_price_thb_per_kg: number;
   income_thb: { low: number; expected: number; high: number };
   explanation_th: string;
+  explanation_en?: string;
 };
 
 export type AssetOverview = {
@@ -20,10 +21,12 @@ export type AssetOverview = {
   items: {
     id: string;
     name: string;
+    name_en?: string;
     type: string;
     quantity: number;
     value_thb: number;
     note_th?: string;
+    note_en?: string;
   }[];
   net_worth_thb: number;
 };
@@ -39,6 +42,7 @@ export type FairPriceRequest = {
 export type OfferBreakdown = {
   buyer_id: string;
   buyer_name: string;
+  buyer_name_en?: string;
   offer_thb_per_kg: number;
   gross_thb: number;
   transport_thb: number;
@@ -59,6 +63,7 @@ export type FairPriceResult = {
   extra_vs_worst_thb: number;
   extra_vs_highest_headline_thb: number;
   summary_th: string;
+  summary_en?: string;
 };
 
 export type InsightCard = {
@@ -76,6 +81,7 @@ export type InsightCard = {
   body_en: string;
   amount_thb?: number;
   action_th?: string;
+  action_en?: string;
 };
 
 export type InsightsResponse = {

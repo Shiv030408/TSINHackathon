@@ -1,4 +1,4 @@
-/** English UI strings (secondary). */
+/** English UI strings (default). */
 
 export const en = {
   appName: 'HarvestLens',
@@ -22,6 +22,9 @@ export const en = {
     yield: 'Yield',
     income: 'Expected income',
     harvestDate: 'Harvest date',
+    rai: 'rai',
+    kg: 'kg',
+    expected: 'expected',
   },
   fairprice: {
     title: 'FairPrice Lens',
@@ -30,12 +33,51 @@ export const en = {
     quantity: 'Quantity (kg)',
     crop: 'Crop',
     bestDeal: 'Best deal',
+    crops: {
+      jasmine_rice: 'Jasmine rice',
+      cassava: 'Cassava',
+    },
+    tonnes: '= {t} t',
+    invalidQuantity: 'Enter a quantity greater than 0 kg.',
+    noBuyers: 'No buyers for {crop} yet. Try another crop.',
+    calloutExtra: 'Choose {buyer} and earn {amount} more',
+    calloutVsHeadline: 'compared with {buyer}, the highest sticker price',
+    calloutSimple: '{buyer} pays the highest net',
+    calloutNet: 'Net {amount}',
+    ranking: 'Buyers ranked by net income',
+    bestBadge: 'Best',
+    headlineTag: 'Highest sticker price',
+    sticker: 'Sticker',
+    netPerKg: 'Net',
+    perKg: '/kg',
+    netTotal: 'Net you receive',
+    paymentDays: 'Paid in {days} days',
+    breakdown: {
+      net: 'Net',
+      transport: 'Transport',
+      commission: 'Commission',
+      fees: 'Fees',
+      quality: 'Quality deduction',
+      delay: 'Payment delay',
+      gross: 'Gross',
+    },
+    reasons: {
+      HIGHEST_NET: 'Highest net',
+      HIGHEST_HEADLINE_PRICE: 'Highest sticker price',
+      FAR_DISTANCE: 'Far away',
+      SLOW_PAYMENT: 'Slow payment',
+      HIGH_FEES: 'High fees',
+      NET_NEGATIVE: 'Loss-making',
+    },
   },
   assets: {
     title: 'Asset overview',
     subtitle: 'Land, equipment, livestock, and crops',
     total: 'Total value',
     netWorth: 'Net worth',
+  },
+  language: {
+    label: 'Language',
   },
   voice: {
     title: 'Voice assistant',
@@ -49,6 +91,10 @@ export const en = {
     you: 'You',
     assistant: 'Assistant',
     suggestions: 'Suggested questions',
+    emptyHint: 'Hold the mic, type a question, or tap a suggestion',
+    openMic: 'Open voice assistant',
+    errorReply: 'Sorry, I could not answer just now. Please try again.',
+    micUnavailable: 'Mic unavailable — type a question or tap a suggestion chip.',
     chips: {
       sellOrWait: 'Sell rice now, or wait a month?',
       bestBuyer: 'Which buyer pays the best net?',
@@ -61,5 +107,8 @@ export const en = {
     error: 'Something went wrong',
     retry: 'Retry',
     mockBadge: 'Mock mode',
+    notFoundTitle: 'Page not found',
+    notFoundBody: 'This screen does not exist.',
+    goHome: 'Go to home',
   },
 } as const;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -19,32 +19,27 @@ import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { client } from '@/src/api/client';
-import { th } from '@/src/i18n/th';
+import { useLanguage } from '@/src/i18n/LanguageContext';
+import { localize } from '@/src/i18n';
+import type { Lang } from '@/src/i18n';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 type Bubble = {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  en?: string;
 };
 
-const CHIPS = [
-  th.voice.chips.sellOrWait,
-  th.voice.chips.bestBuyer,
-  th.voice.chips.affordTractor,
-  th.voice.chips.howMuchSave,
-] as const;
-
-function speakThai(text: string) {
+function speakReply(text: string, lang: Lang) {
   Speech.stop();
   Speech.speak(text, {
-    language: 'th-TH',
+    language: lang === 'en' ? 'en-US' : 'th-TH',
     rate: 0.92,
   });
 }
 
 export default function VoiceScreen() {
+  const { t, lang } = useLanguage();
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [draft, setDraft] = useState('');
@@ -54,6 +49,16 @@ export default function VoiceScreen() {
   const [status, setStatus] = useState<string | null>(null);
   const listRef = useRef<FlatList<Bubble>>(null);
   const holdStarted = useRef(false);
+
+  const chips = useMemo(
+    () => [
+      t.voice.chips.sellOrWait,
+      t.voice.chips.bestBuyer,
+      t.voice.chips.affordTractor,
+      t.voice.chips.howMuchSave,
+    ],
+    [t],
+  );
 
   useEffect(() => {
     void (async () => {
@@ -86,37 +91,33 @@ export default function VoiceScreen() {
       const trimmed = message.trim();
       if (!trimmed || busy) return;
       setBusy(true);
-      setStatus(th.voice.thinking);
+      setStatus(t.voice.thinking);
       pushBubble({ role: 'user', text: trimmed });
       setDraft('');
       try {
         const res = await client.agentChat('demo-somchai', trimmed);
-        pushBubble({
-          role: 'assistant',
-          text: res.reply_th,
-          en: res.reply_en,
-        });
-        setStatus(th.voice.speaking);
-        speakThai(res.reply_th);
+        const reply = localize(lang, res.reply_en, res.reply_th);
+        pushBubble({ role: 'assistant', text: reply });
+        setStatus(t.voice.speaking);
+        speakReply(reply, lang);
       } catch {
         pushBubble({
           role: 'assistant',
-          text: 'ขออภัย ตอบไม่ได้ในตอนนี้ ลองพิมพ์อีกครั้งนะครับ',
-          en: 'Sorry, I could not answer just now. Please try again.',
+          text: t.voice.errorReply,
         });
       } finally {
         setBusy(false);
         setStatus(null);
       }
     },
-    [busy, pushBubble],
+    [busy, lang, pushBubble, t.voice.errorReply, t.voice.speaking, t.voice.thinking],
   );
 
   const startHold = useCallback(async () => {
     if (busy) return;
     holdStarted.current = true;
     setHolding(true);
-    setStatus(th.voice.listening);
+    setStatus(t.voice.listening);
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
@@ -136,27 +137,25 @@ export default function VoiceScreen() {
       setStatus(null);
       holdStarted.current = false;
     }
-  }, [busy, recorder]);
+  }, [busy, recorder, t.voice.listening]);
 
   const endHold = useCallback(async () => {
     if (!holdStarted.current) return;
     holdStarted.current = false;
     setHolding(false);
     setBusy(true);
-    setStatus(th.voice.thinking);
+    setStatus(t.voice.thinking);
     try {
       await recorder.stop();
       const uri = recorder.uri;
-      let replyTh: string;
-      let replyEn: string | undefined;
+      let reply: string;
 
       if (!uri) {
         // Recording unavailable — text agent with the main demo question
-        const message = th.voice.chips.sellOrWait;
+        const message = t.voice.chips.sellOrWait;
         pushBubble({ role: 'user', text: message });
         const chat = await client.agentChat('demo-somchai', message);
-        replyTh = chat.reply_th;
-        replyEn = chat.reply_en;
+        reply = localize(lang, chat.reply_en, chat.reply_th);
       } else {
         pushBubble({ role: 'user', text: '🎤 …' });
         const voice = await client.agentVoice({
@@ -168,47 +167,52 @@ export default function VoiceScreen() {
           const copy = [...prev];
           for (let i = copy.length - 1; i >= 0; i -= 1) {
             if (copy[i].role === 'user' && copy[i].text === '🎤 …') {
-              copy[i] = { ...copy[i], text: voice.transcript_th };
+              // Voice transcript is Thai-only from the API today.
+              copy[i] = {
+                ...copy[i],
+                text: lang === 'en' ? '🎤' : voice.transcript_th,
+              };
               break;
             }
           }
           return copy;
         });
-        replyTh = voice.reply_th;
-        replyEn = voice.reply_en;
+        reply = localize(lang, voice.reply_en, voice.reply_th);
       }
 
-      pushBubble({
-        role: 'assistant',
-        text: replyTh,
-        en: replyEn,
-      });
-      setStatus(th.voice.speaking);
-      speakThai(replyTh);
+      pushBubble({ role: 'assistant', text: reply });
+      setStatus(t.voice.speaking);
+      speakReply(reply, lang);
     } catch {
-      // Text fallback path when mic/upload fails
       pushBubble({
         role: 'assistant',
-        text: 'ไมโครโฟนใช้ไม่ได้ — พิมพ์คำถามหรือแตะคำถามแนะนำได้ครับ',
-        en: 'Mic unavailable — type a question or tap a suggestion chip.',
+        text: t.voice.micUnavailable,
       });
     } finally {
       setBusy(false);
       setStatus(null);
     }
-  }, [pushBubble, recorder]);
+  }, [
+    lang,
+    pushBubble,
+    recorder,
+    t.voice.chips.sellOrWait,
+    t.voice.micUnavailable,
+    t.voice.speaking,
+    t.voice.thinking,
+  ]);
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom + spacing.sm }]}>
-      <Text style={styles.title}>{th.voice.title}</Text>
+      <Text style={styles.title}>{t.voice.title}</Text>
 
       <View style={styles.chipsBlock}>
-        <Text style={styles.chipsLabel}>{th.voice.suggestions}</Text>
+        <Text style={styles.chipsLabel}>{t.voice.suggestions}</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsRow}>
-          {CHIPS.map((chip) => (
+          {chips.map((chip) => (
             <Pressable
               key={chip}
               disabled={busy}
@@ -228,9 +232,7 @@ export default function VoiceScreen() {
         contentContainerStyle={styles.listContent}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            กดค้างไมค์ พิมพ์คำถาม หรือแตะคำถามแนะนำ
-          </Text>
+          <Text style={styles.empty}>{t.voice.emptyHint}</Text>
         }
         renderItem={({ item }) => (
           <View
@@ -239,7 +241,7 @@ export default function VoiceScreen() {
               item.role === 'user' ? styles.bubbleUser : styles.bubbleAssistant,
             ]}>
             <Text style={styles.bubbleRole}>
-              {item.role === 'user' ? th.voice.you : th.voice.assistant}
+              {item.role === 'user' ? t.voice.you : t.voice.assistant}
             </Text>
             <Text
               style={[
@@ -248,7 +250,6 @@ export default function VoiceScreen() {
               ]}>
               {item.text}
             </Text>
-            {item.en ? <Text style={styles.bubbleEn}>{item.en}</Text> : null}
           </View>
         )}
       />
@@ -271,16 +272,16 @@ export default function VoiceScreen() {
         ]}>
         <Text style={styles.micEmoji}>🎤</Text>
         <Text style={styles.micText}>
-          {holding ? th.voice.releaseToSend : th.voice.holdToTalk}
+          {holding ? t.voice.releaseToSend : t.voice.holdToTalk}
         </Text>
       </Pressable>
 
-      <Text style={styles.sub}>{th.voice.typeFallback}</Text>
+      <Text style={styles.sub}>{t.voice.typeFallback}</Text>
       <View style={styles.inputRow}>
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder={th.voice.chips.sellOrWait}
+          placeholder={t.voice.chips.sellOrWait}
           placeholderTextColor={colors.textMuted}
           style={styles.input}
           editable={!busy}
@@ -290,7 +291,7 @@ export default function VoiceScreen() {
           onPress={() => void ask(draft)}
           disabled={busy || !draft.trim()}
           style={[styles.send, (busy || !draft.trim()) && styles.disabled]}>
-          <Text style={styles.sendText}>{th.voice.send}</Text>
+          <Text style={styles.sendText}>{t.voice.send}</Text>
         </Pressable>
       </View>
     </View>
@@ -348,11 +349,6 @@ const styles = StyleSheet.create({
   },
   bubbleText: { ...typography.body },
   bubbleTextUser: { color: colors.white },
-  bubbleEn: {
-    ...typography.caption,
-    marginTop: spacing.xs,
-    opacity: 0.9,
-  },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',

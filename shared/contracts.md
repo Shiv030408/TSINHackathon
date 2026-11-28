@@ -38,12 +38,13 @@ type HarvestPrediction = {
   forecast_price_thb_per_kg: number;
   income_thb: { low: number; expected: number; high: number };
   explanation_th: string;
+  explanation_en?: string;  // UI prefers this when lang=en; falls back to explanation_th
 };
 
 type AssetOverview = {
   total_value_thb: number;
   by_type: { type: "land" | "equipment" | "livestock" | "crop"; value_thb: number }[];
-  items: { id: string; name: string; type: string; quantity: number; value_thb: number; note_th?: string }[];
+  items: { id: string; name: string; name_en?: string; type: string; quantity: number; value_thb: number; note_th?: string; note_en?: string }[];
   net_worth_thb: number;  // total assets + cash + savings - debt
 };
 
@@ -55,7 +56,7 @@ type FairPriceRequest = {
 };
 
 type OfferBreakdown = {
-  buyer_id: string; buyer_name: string;
+  buyer_id: string; buyer_name: string; buyer_name_en?: string;
   offer_thb_per_kg: number;
   gross_thb: number; transport_thb: number; commission_thb: number;
   fixed_fees_thb: number; quality_deduction_thb: number;
@@ -71,6 +72,7 @@ type FairPriceResult = {
   extra_vs_worst_thb: number;
   extra_vs_highest_headline_thb: number;  // "the highest sticker price isn't the best deal"
   summary_th: string;                     // filled by the T4 router via LLM; engine leaves it ""
+  summary_en?: string;                    // UI prefers this when lang=en
 };
 
 type InsightCard = {
@@ -81,6 +83,7 @@ type InsightCard = {
   title_en: string; body_en: string;
   amount_thb?: number;
   action_th?: string;
+  action_en?: string;
 };
 
 type InsightsResponse = {

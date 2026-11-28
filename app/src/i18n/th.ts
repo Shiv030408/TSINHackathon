@@ -1,4 +1,4 @@
-/** Thai UI strings (primary). */
+/** Thai UI strings (toggle). */
 
 export const th = {
   appName: 'HarvestLens',
@@ -22,6 +22,9 @@ export const th = {
     yield: 'ผลผลิต',
     income: 'รายได้ประมาณ',
     harvestDate: 'วันเก็บเกี่ยว',
+    rai: 'ไร่',
+    kg: 'กก.',
+    expected: 'คาด',
   },
   fairprice: {
     title: 'FairPrice Lens',
@@ -30,12 +33,51 @@ export const th = {
     quantity: 'ปริมาณ (กก.)',
     crop: 'พืช',
     bestDeal: 'ดีลที่ดีที่สุด',
+    crops: {
+      jasmine_rice: 'ข้าวหอมมะลิ',
+      cassava: 'มันสำปะหลัง',
+    },
+    tonnes: '= {t} ตัน',
+    invalidQuantity: 'กรุณาใส่ปริมาณมากกว่า 0 กก.',
+    noBuyers: 'ยังไม่มีผู้รับซื้อ{crop}ในระบบ ลองเลือกพืชอื่นนะ',
+    calloutExtra: 'เลือก {buyer} ได้เงินมากกว่า {amount}',
+    calloutVsHeadline: 'เทียบกับ {buyer} ที่ให้ราคาติดป้ายสูงสุด',
+    calloutSimple: 'เลือก {buyer} ได้เงินสุทธิมากที่สุด',
+    calloutNet: 'ได้เงินสุทธิ {amount}',
+    ranking: 'อันดับผู้รับซื้อ (ตามเงินสุทธิ)',
+    bestBadge: 'ดีที่สุด',
+    headlineTag: 'ราคาติดป้ายสูงสุด',
+    sticker: 'ราคาติดป้าย',
+    netPerKg: 'สุทธิ',
+    perKg: '/กก.',
+    netTotal: 'เงินสุทธิที่ได้',
+    paymentDays: 'รับเงินใน {days} วัน',
+    breakdown: {
+      net: 'สุทธิ',
+      transport: 'ค่าขนส่ง',
+      commission: 'ค่าคอมมิชชั่น',
+      fees: 'ค่าธรรมเนียม',
+      quality: 'หักคุณภาพ',
+      delay: 'ต้นทุนรอเงิน',
+      gross: 'ยอดขายรวม',
+    },
+    reasons: {
+      HIGHEST_NET: 'ได้เงินสุทธิสูงสุด',
+      HIGHEST_HEADLINE_PRICE: 'ราคาติดป้ายสูงสุด',
+      FAR_DISTANCE: 'ระยะทางไกล',
+      SLOW_PAYMENT: 'รับเงินช้า',
+      HIGH_FEES: 'ค่าธรรมเนียมสูง',
+      NET_NEGATIVE: 'ขาดทุน',
+    },
   },
   assets: {
     title: 'ภาพรวมทรัพย์สิน',
     subtitle: 'ที่ดิน อุปกรณ์ สัตว์ และพืชในแปลง',
     total: 'มูลค่ารวม',
     netWorth: 'มูลค่าสุทธิ',
+  },
+  language: {
+    label: 'ภาษา',
   },
   voice: {
     title: 'ผู้ช่วยเสียง',
@@ -49,6 +91,10 @@ export const th = {
     you: 'คุณ',
     assistant: 'ผู้ช่วย',
     suggestions: 'คำถามแนะนำ',
+    emptyHint: 'กดค้างไมค์ พิมพ์คำถาม หรือแตะคำถามแนะนำ',
+    openMic: 'เปิดผู้ช่วยเสียง',
+    errorReply: 'ขออภัย ตอบไม่ได้ในตอนนี้ ลองพิมพ์อีกครั้งนะครับ',
+    micUnavailable: 'ไมโครโฟนใช้ไม่ได้ — พิมพ์คำถามหรือแตะคำถามแนะนำได้ครับ',
     chips: {
       sellOrWait: 'ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?',
       bestBuyer: 'ขายให้ใครดี ได้เงินสุทธิมากสุด?',
@@ -61,6 +107,9 @@ export const th = {
     error: 'โหลดไม่สำเร็จ',
     retry: 'ลองอีกครั้ง',
     mockBadge: 'โหมด mock',
+    notFoundTitle: 'ไม่พบหน้า',
+    notFoundBody: 'ไม่พบหน้านี้',
+    goHome: 'กลับหน้าหลัก',
   },
 } as const;
 

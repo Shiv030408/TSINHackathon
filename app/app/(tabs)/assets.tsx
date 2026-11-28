@@ -7,11 +7,13 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { StatTile } from '@/src/components/StatTile';
-import { th } from '@/src/i18n/th';
+import { useLanguage } from '@/src/i18n/LanguageContext';
+import { localize } from '@/src/i18n';
 import { colors, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
 export default function AssetsScreen() {
+  const { t, lang } = useLanguage();
   const [data, setData] = useState<AssetOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,11 +24,11 @@ export default function AssetsScreen() {
     try {
       setData(await client.getAssets());
     } catch (e) {
-      setError(e instanceof Error ? e.message : th.common.error);
+      setError(e instanceof Error ? e.message : t.common.error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.common.error]);
 
   useEffect(() => {
     void load();
@@ -39,28 +41,32 @@ export default function AssetsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{th.assets.title}</Text>
-      <Text style={styles.sub}>{th.assets.subtitle}</Text>
+      <Text style={styles.title}>{t.assets.title}</Text>
+      <Text style={styles.sub}>{t.assets.subtitle}</Text>
       <View style={styles.row}>
-        <StatTile label={th.assets.total} amount={data.total_value_thb} />
-        <StatTile label={th.assets.netWorth} amount={data.net_worth_thb} />
+        <StatTile label={t.assets.total} amount={data.total_value_thb} />
+        <StatTile label={t.assets.netWorth} amount={data.net_worth_thb} />
       </View>
-      {data.by_type.map((t) => (
-        <Card key={t.type}>
-          <Text style={styles.cardTitle}>{t.type}</Text>
-          <Money amount={t.value_thb} />
+      {data.by_type.map((row) => (
+        <Card key={row.type}>
+          <Text style={styles.cardTitle}>{row.type}</Text>
+          <Money amount={row.value_thb} />
         </Card>
       ))}
-      {data.items.map((item) => (
-        <Card key={item.id}>
-          <Text style={styles.cardTitle}>{item.name}</Text>
-          <Text style={styles.meta}>
-            {item.type} · ×{item.quantity}
-          </Text>
-          <Money amount={item.value_thb} />
-          {item.note_th ? <Text style={styles.meta}>{item.note_th}</Text> : null}
-        </Card>
-      ))}
+      {data.items.map((item) => {
+        const name = localize(lang, item.name_en, item.name);
+        const note = localize(lang, item.note_en, item.note_th);
+        return (
+          <Card key={item.id}>
+            <Text style={styles.cardTitle}>{name}</Text>
+            <Text style={styles.meta}>
+              {item.type} · ×{item.quantity}
+            </Text>
+            <Money amount={item.value_thb} />
+            {note ? <Text style={styles.meta}>{note}</Text> : null}
+          </Card>
+        );
+      })}
     </ScrollView>
   );
 }

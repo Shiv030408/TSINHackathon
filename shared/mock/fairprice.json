@@ -4,6 +4,7 @@
     {
       "buyer_id": "buyer-coop-ubon",
       "buyer_name": "สหกรณ์การเกษตรอุบล",
+      "buyer_name_en": "Ubon Agricultural Coop",
       "offer_thb_per_kg": 14.2,
       "gross_thb": 85200,
       "transport_thb": 576,
@@ -22,6 +23,7 @@
     {
       "buyer_id": "buyer-middle-local",
       "buyer_name": "พ่อค้าคนกลางบ้านดอน",
+      "buyer_name_en": "Ban Don middleman",
       "offer_thb_per_kg": 13.5,
       "gross_thb": 81000,
       "transport_thb": 96,
@@ -38,6 +40,7 @@
     {
       "buyer_id": "buyer-mill-korat",
       "buyer_name": "โรงสีโคราชทอง",
+      "buyer_name_en": "Korat Thong Mill",
       "offer_thb_per_kg": 14.0,
       "gross_thb": 84000,
       "transport_thb": 1728,
@@ -56,6 +59,7 @@
     {
       "buyer_id": "buyer-mill-bangkok",
       "buyer_name": "โรงสีกรุงเทพเจริญ",
+      "buyer_name_en": "Bangkok Charoen Mill",
       "offer_thb_per_kg": 15.8,
       "gross_thb": 94800,
       "transport_thb": 19200,
@@ -77,5 +81,6 @@
   ],
   "extra_vs_worst_thb": 14802,
   "extra_vs_highest_headline_thb": 14802,
-  "summary_th": "ขายข้าวหอมมะลิ 6,000 กก. ให้สหกรณ์การเกษตรอุบล ได้เงินสุทธิมากที่สุด ฿81,461 แม้ราคาต่อกก. ต่ำกว่าโรงสีกรุงเทพเจริญ — ได้มากกว่า ฿14,802 เพราะค่าขนส่ง ค่าธรรมเนียม และการรอรับเงินน้อยกว่า"
+  "summary_th": "ขายข้าวหอมมะลิ 6,000 กก. ให้สหกรณ์การเกษตรอุบล ได้เงินสุทธิมากที่สุด ฿81,461 แม้ราคาต่อกก. ต่ำกว่าโรงสีกรุงเทพเจริญ — ได้มากกว่า ฿14,802 เพราะค่าขนส่ง ค่าธรรมเนียม และการรอรับเงินน้อยกว่า",
+  "summary_en": "Ubon Agricultural Coop pays the most net (฿81,461) even though its sticker price is lower than Bangkok Charoen Mill — about ฿14,802 more, because transport, fees and payment wait are lower."
 }

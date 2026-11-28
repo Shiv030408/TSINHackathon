@@ -43,6 +43,7 @@ class HarvestPrediction(BaseModel):
     forecast_price_thb_per_kg: float
     income_thb: IncomeRange
     explanation_th: str
+    explanation_en: str | None = None
 
 
 class AssetByType(BaseModel):
@@ -53,10 +54,12 @@ class AssetByType(BaseModel):
 class AssetItem(BaseModel):
     id: str
     name: str
+    name_en: str | None = None
     type: str
     quantity: float
     value_thb: int
     note_th: str | None = None
+    note_en: str | None = None
 
 
 class AssetOverview(BaseModel):
@@ -77,6 +80,7 @@ class FairPriceRequest(BaseModel):
 class OfferBreakdown(BaseModel):
     buyer_id: str
     buyer_name: str
+    buyer_name_en: str | None = None
     offer_thb_per_kg: float
     gross_thb: int
     transport_thb: int
@@ -97,6 +101,7 @@ class FairPriceResult(BaseModel):
     extra_vs_worst_thb: int
     extra_vs_highest_headline_thb: int
     summary_th: str = ""
+    summary_en: str | None = None
 
 
 class InsightCard(BaseModel):
@@ -115,6 +120,7 @@ class InsightCard(BaseModel):
     body_en: str
     amount_thb: int | None = None
     action_th: str | None = None
+    action_en: str | None = None
 
 
 class CashflowMonth(BaseModel):

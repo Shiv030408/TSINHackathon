@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { th } from '../i18n/th';
+import { useLanguage } from '../i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '../theme';
 
 type Props = {
@@ -8,16 +8,15 @@ type Props = {
   onRetry?: () => void;
 };
 
-export function ErrorState({
-  message = th.common.error,
-  onRetry,
-}: Props) {
+export function ErrorState({ message, onRetry }: Props) {
+  const { t } = useLanguage();
+
   return (
     <View style={styles.wrap}>
-      <Text style={styles.text}>{message}</Text>
+      <Text style={styles.text}>{message ?? t.common.error}</Text>
       {onRetry ? (
         <Pressable onPress={onRetry} style={styles.btn}>
-          <Text style={styles.btnText}>{th.common.retry}</Text>
+          <Text style={styles.btnText}>{t.common.retry}</Text>
         </Pressable>
       ) : null}
     </View>
