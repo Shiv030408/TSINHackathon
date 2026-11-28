@@ -8,26 +8,86 @@
     {
       "id": "plot-rice-1",
       "crop": "jasmine_rice",
-      "area_rai": 15,
+      "area_rai": 6,
       "planted_on": "2025-09-17",
       "harvest_on": "2025-12-01",
-      "qty_kg": 6600,
-      "costs_thb": 45000,
-      "income_thb": 102300,
-      "box": { "x": 0.08, "y": 0.12, "width": 0.38, "height": 0.32 },
-      "label": "Jasmine rice"
+      "qty_kg": 2400,
+      "costs_thb": 18000,
+      "income_thb": 37200,
+      "box": { "x": 0.05, "y": 0.08, "width": 0.28, "height": 0.28 },
+      "label": "Rice"
     },
     {
       "id": "plot-cassava-1",
       "crop": "cassava",
-      "area_rai": 8,
+      "area_rai": 4,
       "planted_on": "2025-08-24",
       "harvest_on": "2026-06-20",
-      "qty_kg": 26400,
-      "costs_thb": 28000,
-      "income_thb": 59400,
-      "box": { "x": 0.52, "y": 0.18, "width": 0.36, "height": 0.28 },
+      "qty_kg": 13200,
+      "costs_thb": 14000,
+      "income_thb": 50820,
+      "box": { "x": 0.36, "y": 0.08, "width": 0.28, "height": 0.28 },
       "label": "Cassava"
+    },
+    {
+      "id": "plot-maize-1",
+      "crop": "maize",
+      "area_rai": 3,
+      "planted_on": "2025-05-10",
+      "harvest_on": "2025-09-15",
+      "qty_kg": 2220,
+      "costs_thb": 9000,
+      "income_thb": 23310,
+      "box": { "x": 0.68, "y": 0.08, "width": 0.27, "height": 0.28 },
+      "label": "Maize"
+    },
+    {
+      "id": "plot-sugarcane-1",
+      "crop": "sugarcane",
+      "area_rai": 4,
+      "planted_on": "2025-01-20",
+      "harvest_on": "2025-12-15",
+      "qty_kg": 34400,
+      "costs_thb": 16000,
+      "income_thb": 37840,
+      "box": { "x": 0.05, "y": 0.42, "width": 0.28, "height": 0.26 },
+      "label": "Cane"
+    },
+    {
+      "id": "plot-rubber-1",
+      "crop": "rubber",
+      "area_rai": 2,
+      "planted_on": "2018-06-01",
+      "harvest_on": "2026-01-31",
+      "qty_kg": 440,
+      "costs_thb": 5000,
+      "income_thb": 35882,
+      "box": { "x": 0.36, "y": 0.42, "width": 0.28, "height": 0.26 },
+      "label": "Rubber"
+    },
+    {
+      "id": "plot-oil-palm-1",
+      "crop": "oil_palm",
+      "area_rai": 2,
+      "planted_on": "2020-04-01",
+      "harvest_on": "2026-02-28",
+      "qty_kg": 5800,
+      "costs_thb": 8000,
+      "income_thb": 40600,
+      "box": { "x": 0.68, "y": 0.42, "width": 0.27, "height": 0.26 },
+      "label": "Palm"
+    },
+    {
+      "id": "plot-pineapple-1",
+      "crop": "pineapple",
+      "area_rai": 2,
+      "planted_on": "2025-03-01",
+      "harvest_on": "2026-03-20",
+      "qty_kg": 7400,
+      "costs_thb": 7000,
+      "income_thb": 89540,
+      "box": { "x": 0.36, "y": 0.72, "width": 0.28, "height": 0.22 },
+      "label": "Pineapple"
     }
   ],
   "records": [
@@ -84,8 +144,8 @@
       "verified": false
     }
   ],
-  "detect_disclaimer_th": "ฟาร์มตัวอย่างสมชาย — วิเคราะห์ไว้แล้ว",
-  "detect_disclaimer_en": "Demo Somchai — fields pre-analysed.",
+  "detect_disclaimer_th": "ฟาร์มตัวอย่างสมชาย — 7 พืช FairPrice",
+  "detect_disclaimer_en": "Demo Somchai — FairPrice 7 crops.",
   "extract_disclaimer_th": "จำลองจากเอกสารตัวอย่าง — ยังไม่ยืนยัน จนกว่าคุณจะตรวจและยืนยัน",
   "extract_disclaimer_en": "Demo extract from sample records — unverified until you confirm."
 }

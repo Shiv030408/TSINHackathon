@@ -42,10 +42,15 @@ Rules:
 """
 
 # Demo-friendly Somchai boxes when GEMINI_API_KEY is missing (matches
-# shared/mock/demo-farm-onboarding.json + Home DEMO_FARM_PARCELS — rice + cassava).
+# shared/mock/demo-farm-onboarding.json + Home DEMO_FARM_PARCELS — FairPrice 7 crops).
 _FALLBACK_BOXES: list[tuple[float, float, float, float]] = [
-    (0.08, 0.12, 0.38, 0.32),  # plot-rice-1
-    (0.52, 0.18, 0.36, 0.28),  # plot-cassava-1
+    (0.05, 0.08, 0.28, 0.28),  # plot-rice-1
+    (0.36, 0.08, 0.28, 0.28),  # plot-cassava-1
+    (0.68, 0.08, 0.27, 0.28),  # plot-maize-1
+    (0.05, 0.42, 0.28, 0.26),  # plot-sugarcane-1
+    (0.36, 0.42, 0.28, 0.26),  # plot-rubber-1
+    (0.68, 0.42, 0.27, 0.26),  # plot-oil-palm-1
+    (0.36, 0.72, 0.28, 0.22),  # plot-pineapple-1
 ]
 
 

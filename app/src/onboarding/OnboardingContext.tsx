@@ -234,7 +234,15 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     });
     await saveFarmerId(DEMO_FARMER_ID);
     const preferred = parcels.find(
-      (p) => p.crop === 'jasmine_rice' || p.crop === 'cassava' || p.crop === 'beans',
+      (p) =>
+        p.crop === 'jasmine_rice' ||
+        p.crop === 'cassava' ||
+        p.crop === 'maize' ||
+        p.crop === 'sugarcane' ||
+        p.crop === 'rubber' ||
+        p.crop === 'oil_palm' ||
+        p.crop === 'pineapple' ||
+        p.crop === 'beans',
     );
     if (preferred) {
       await savePreferredCrop(toApiCrop(preferred.crop));

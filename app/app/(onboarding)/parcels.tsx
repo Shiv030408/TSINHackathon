@@ -35,16 +35,15 @@ import {
 } from '@/src/onboarding/ui';
 import { colors, continuous, radius, shadows, spacing, typography } from '@/src/theme';
 
+/** FairPrice 7 crops — same order as the fairprice tab. */
 const CROPS: PlotCrop[] = [
   'jasmine_rice',
   'cassava',
-  'sugarcane',
   'maize',
+  'sugarcane',
   'rubber',
   'oil_palm',
   'pineapple',
-  'beans',
-  'other',
 ];
 
 /** Hold analysing UI at least this long even if detect finishes early. */
