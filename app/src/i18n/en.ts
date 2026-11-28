@@ -268,6 +268,8 @@ export const en = {
     micPermissionDenied: 'Mic denied — type',
     micNotReady: 'Mic not ready',
     micSimulatorHint: 'No mic — type',
+    micHoldLonger: 'Hold longer, then speak',
+    micNoSpeech: 'No speech heard — hold and speak',
     /** TTS output language (independent of typed UI language). */
     ttsLang: 'Speak',
     chips: {

@@ -64,6 +64,8 @@ type VoiceStrings = {
   micPermissionDenied: string;
   micNotReady: string;
   micSimulatorHint: string;
+  micHoldLonger: string;
+  micNoSpeech: string;
 };
 
 /** True on iOS Simulator / Android emulator (no reliable hardware mic). */
@@ -76,13 +78,18 @@ function isEmulator(): boolean {
 }
 
 function agentErrorText(err: unknown, t: VoiceStrings): string {
-  if (err instanceof ApiError && (err.status === 503 || err.status === 504)) {
-    return err.message.includes('OPENAI_API_KEY')
-      ? t.llmUnavailable
-      : err.message || t.llmUnavailable;
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (/NO_SPEECH|no speech|empty|Hold longer/i.test(msg)) {
+    return t.micNoSpeech;
   }
-  if (err instanceof Error && /503|504|OPENAI_API_KEY|LLM|Speech-to-text|timed out/i.test(err.message)) {
-    return /OPENAI_API_KEY/i.test(err.message) ? t.llmUnavailable : err.message || t.errorReply;
+  if (err instanceof ApiError && (err.status === 503 || err.status === 504)) {
+    return msg.includes('OPENAI_API_KEY') ? t.llmUnavailable : msg || t.llmUnavailable;
+  }
+  if (/503|504|OPENAI_API_KEY|LLM|Speech-to-text|timed out/i.test(msg)) {
+    return /OPENAI_API_KEY/i.test(msg) ? t.llmUnavailable : msg || t.errorReply;
+  }
+  if (/Network request failed|Failed to fetch|network/i.test(msg)) {
+    return t.errorReply;
   }
   return t.errorReply;
 }
@@ -95,7 +102,7 @@ function micFailureText(err: unknown, t: VoiceStrings): string {
   if (isEmulator()) {
     return t.micSimulatorHint;
   }
-  if (/Recording not allowed|allowsRecording|setAudioModeAsync/i.test(msg)) {
+  if (/Recording not allowed|allowsRecording|setAudioModeAsync|prepareToRecord/i.test(msg)) {
     return t.micUnavailable;
   }
   return t.micUnavailable;
@@ -103,6 +110,12 @@ function micFailureText(err: unknown, t: VoiceStrings): string {
 
 /** Quick tap / aborted hold — no error bubble (avoids race false alarms). */
 const HOLD_ABORT_MS = 280;
+/** Whisper needs more than a blip — wait this long after record() before release is useful. */
+const MIN_RECORD_MS = 700;
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
 
 async function enableRecordingMode() {
   await setAudioModeAsync({
@@ -282,6 +295,16 @@ export default function VoiceScreen() {
     [busy, farmerId, pushBubble, speakReply, t.voice],
   );
 
+  const safeStopRecorder = useCallback(async () => {
+    try {
+      if (recorder.isRecording) {
+        await recorder.stop();
+      }
+    } catch {
+      // ignore — may already be stopped after an aborted hold
+    }
+  }, [recorder]);
+
   const startHold = useCallback(async () => {
     if (busy) return;
     const epoch = ++holdEpoch.current;
@@ -294,9 +317,13 @@ export default function VoiceScreen() {
     try {
       // Free the audio session from any in-progress TTS before recording.
       stopTts();
+      await safeStopRecorder();
 
       const perm = await requestRecordingPermissionsAsync();
-      if (epoch !== holdEpoch.current) return;
+      if (epoch !== holdEpoch.current) {
+        await safeStopRecorder();
+        return;
+      }
       if (!perm.granted) {
         holdStarted.current = false;
         setHolding(false);
@@ -308,27 +335,47 @@ export default function VoiceScreen() {
         return;
       }
 
-      // Must enable allowsRecording on the audio session before prepare/record.
+      // Must enable allowsRecording after TTS playback flipped the session.
       await enableRecordingMode();
-      if (epoch !== holdEpoch.current) return;
+      // iOS needs a beat to switch category after ElevenLabs playback.
+      await sleep(120);
+      if (epoch !== holdEpoch.current) {
+        await safeStopRecorder();
+        return;
+      }
 
       await recorder.prepareToRecordAsync();
-      if (epoch !== holdEpoch.current) return;
+      if (epoch !== holdEpoch.current) {
+        await safeStopRecorder();
+        return;
+      }
 
       recorder.record();
+      // isRecording can lag one tick on Expo Go — give it a moment.
+      await sleep(50);
+      if (epoch !== holdEpoch.current) {
+        await safeStopRecorder();
+        recordingActive.current = false;
+        return;
+      }
       if (!recorder.isRecording) {
         throw new Error('Recording not allowed on iOS. Enable with Audio.setAudioModeAsync');
       }
       recordingActive.current = true;
+      holdStartedAt.current = Date.now();
     } catch (err) {
-      if (epoch !== holdEpoch.current) return;
+      if (epoch !== holdEpoch.current) {
+        await safeStopRecorder();
+        return;
+      }
       holdStarted.current = false;
       recordingActive.current = false;
       setHolding(false);
       setStatus(null);
+      await safeStopRecorder();
       pushBubble({ role: 'error', text: micFailureText(err, t.voice) });
     }
-  }, [busy, pushBubble, recorder, stopTts, t.voice]);
+  }, [busy, pushBubble, recorder, safeStopRecorder, stopTts, t.voice]);
 
   const endHold = useCallback(async () => {
     // Cancel any in-flight startHold (permission / prepare still pending).
@@ -343,15 +390,24 @@ export default function VoiceScreen() {
     const heldMs = Date.now() - holdStartedAt.current;
 
     if (!wasRecording) {
-      // Released before prepare/record finished — do NOT call stop().
-      // Quick tap: silent cancel (common Expo Go race). Longer hold: hint.
+      // Released before prepare/record finished — cleanup any half-started session.
+      await safeStopRecorder();
       setStatus(null);
       if (heldMs >= HOLD_ABORT_MS) {
         pushBubble({
           role: 'error',
-          text: isEmulator() ? t.voice.micSimulatorHint : t.voice.micNotReady,
+          text: isEmulator()
+            ? t.voice.micSimulatorHint
+            : t.voice.micHoldLonger,
         });
       }
+      return;
+    }
+
+    if (heldMs < MIN_RECORD_MS) {
+      await safeStopRecorder();
+      setStatus(null);
+      pushBubble({ role: 'error', text: t.voice.micHoldLonger });
       return;
     }
 
@@ -371,12 +427,14 @@ export default function VoiceScreen() {
       // Mic STT is bilingual (server auto-detects TH/EN). prefer_lang here only
       // biases reply generation; speakReply still uses the TTS toggle.
       const ttsLang = voiceLangRef.current;
+      const ext = uri.toLowerCase().includes('.3gp') ? '3gp' : 'm4a';
+      const mime = ext === '3gp' ? 'audio/3gpp' : 'audio/mp4';
       pushBubble({ role: 'user', text: VOICE_PENDING });
       const voice = await client.agentVoice(
         {
           uri,
-          name: 'clip.m4a',
-          type: 'audio/mp4',
+          name: `clip.${ext}`,
+          type: mime,
         },
         farmerId,
         ttsLang,
@@ -406,10 +464,15 @@ export default function VoiceScreen() {
       setBubbles((prev) =>
         prev.filter((b) => !(b.role === 'user' && b.text === VOICE_PENDING)),
       );
-      // API / STT failures are NOT mic failures — permission was already granted.
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      // Recorder/stop failures are mic issues; API/STT use agent errors.
+      const isMic =
+        /Recording|prepareToRecord|setAudioMode|permission|NSMicrophone|uri/i.test(
+          msg,
+        );
       pushBubble({
         role: 'error',
-        text: agentErrorText(err, t.voice),
+        text: isMic ? micFailureText(err, t.voice) : agentErrorText(err, t.voice),
       });
     } finally {
       setBusy(false);
@@ -417,7 +480,7 @@ export default function VoiceScreen() {
       // Do not enableRecordingMode here — it interrupts ElevenLabs playback.
       // startHold re-enables recording when the user presses the mic again.
     }
-  }, [farmerId, pushBubble, recorder, speakReply, t.voice]);
+  }, [farmerId, pushBubble, recorder, safeStopRecorder, speakReply, t.voice]);
 
   return (
     <ScreenBackground style={{ flex: 1 }}>

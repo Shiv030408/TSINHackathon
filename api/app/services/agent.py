@@ -755,6 +755,26 @@ def handle_voice(
         raise AgentLlmUnavailable(_LLM_MISSING_MSG)
 
     raise_on_error = not llm.agent_fallback_allowed()
+    # Tiny / silent clips never reach Whisper usefully (Expo Go short holds).
+    if len(audio_bytes) < 800:
+        if llm.agent_fallback_allowed():
+            transcript = (
+                _FALLBACK_TRANSCRIPT["en"]
+                if prefer_lang == "en"
+                else _FALLBACK_TRANSCRIPT["th"]
+            )
+            reply_lang = prefer_lang if prefer_lang in ("en", "th") else None
+            result = chat(farmer_id, transcript, prefer_lang=reply_lang)
+            return {
+                "transcript_th": transcript,
+                "reply_th": result.reply_th,
+                "reply_en": result.reply_en,
+                "source": result.source,
+            }
+        raise AgentLlmUnavailable(
+            "NO_SPEECH: Hold longer and speak clearly, then release."
+        )
+
     try:
         # lang=None → Whisper auto-detect (TH or EN mic input).
         transcript = llm.transcribe(
@@ -763,6 +783,14 @@ def handle_voice(
             timeout=llm.AGENT_LLM_TIMEOUT_S,
             raise_on_error=raise_on_error,
         ).strip()
+        # Auto-detect sometimes returns "" on short Thai clips — retry with a hint.
+        if not transcript and prefer_lang in ("en", "th"):
+            transcript = llm.transcribe(
+                audio_bytes,
+                lang=prefer_lang,
+                timeout=llm.AGENT_LLM_TIMEOUT_S,
+                raise_on_error=False,
+            ).strip()
     except llm.LlmTimeoutError as exc:
         raise AgentLlmTimeout(
             f"Speech-to-text timed out after {llm.AGENT_LLM_TIMEOUT_S:g}s. "
@@ -778,8 +806,7 @@ def handle_voice(
         if not llm.agent_fallback_allowed():
             if llm.llm_configured():
                 raise AgentLlmUnavailable(
-                    "Speech-to-text returned empty. Check OPENAI_API_KEY and audio input. "
-                    "For offline demo only, set USE_AGENT_FALLBACK=true."
+                    "NO_SPEECH: Hold longer and speak clearly, then release."
                 )
             raise AgentLlmUnavailable(_LLM_MISSING_MSG)
         mock_voice = load_mock("agent-voice.json")
