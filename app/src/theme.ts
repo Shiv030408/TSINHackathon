@@ -211,8 +211,8 @@ export const tabBarLayout = {
   minBottomInset: 8,
   /** Gap between dock bottom edge and the safe-area / home indicator. */
   floatMargin: 12,
-  /** Horizontal inset from screen edges. */
-  floatInset: 16,
+  /** Horizontal inset from screen edges — clear side margins so the pill floats. */
+  floatInset: 20,
   /** Fallback totals (content + inset + float margin) when insets are unavailable. */
   heightIos: 56 + 34 + 12,
   heightAndroid: 56 + 12 + 12,

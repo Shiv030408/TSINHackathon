@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon, type AppIconName } from '@/src/components/AppIcon';
@@ -73,8 +73,14 @@ function TabIcon({
 function TabNavigator() {
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const bottomInset = Math.max(insets.bottom, tabBarLayout.minBottomInset);
   const dockBottom = bottomInset + tabBarLayout.floatMargin;
+  // Explicit width beats left/right alone — RN tab bar defaults stretch to edges.
+  const dockWidth = Math.max(
+    0,
+    windowWidth - tabBarLayout.floatInset * 2,
+  );
 
   return (
     <View style={styles.root}>
@@ -91,14 +97,17 @@ function TabNavigator() {
           headerShown: false,
           tabBarStyle: {
             position: 'absolute',
+            // Width + left (not left/right alone) — tab bar defaults stretch edge-to-edge.
             left: tabBarLayout.floatInset,
-            right: tabBarLayout.floatInset,
+            right: 'auto' as const,
+            width: dockWidth,
             bottom: dockBottom,
             height: tabBarLayout.contentHeight,
             paddingTop: spacing.xs,
             paddingBottom: spacing.xs,
             borderRadius: radius.xl + 6,
             ...continuous,
+            overflow: 'hidden',
             borderTopWidth: 0,
             borderWidth: StyleSheet.hairlineWidth,
             borderColor: colors.glassBorder,
