@@ -195,6 +195,7 @@ export const en = {
     detectParcels: 'Detect',
     detectAgain: 'Detect again',
     detecting: 'Detecting…',
+    analysing: 'Analysing',
     detectError: 'Detect failed',
     detectNeedPhoto: 'Photo first',
     adjustParcel: 'Adjust',
