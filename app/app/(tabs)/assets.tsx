@@ -26,6 +26,7 @@ import { localize } from '@/src/i18n';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
+import { useRefetchOnChange } from '@/src/state/dataVersion';
 import {
   colors,
   continuous,
@@ -555,6 +556,7 @@ export default function AssetsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  useRefetchOnChange(load);
 
   const onRefresh = async () => {
     setRefreshing(true);

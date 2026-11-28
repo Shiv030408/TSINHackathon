@@ -316,3 +316,85 @@ export type DetectParcelsResponse = {
   disclaimer_th: string;
   disclaimer_en: string;
 };
+
+// --- Farmer-entered data (write endpoints, PR #68) ---------------------------
+
+/** Where a row comes from: the seeded demo farmer, or the farmer's own edits. */
+export type RowSource = 'seed' | 'user';
+
+/** Every crop the harvest service can forecast. */
+export type PlotCropKey =
+  | 'jasmine_rice'
+  | 'cassava'
+  | 'sugarcane'
+  | 'maize'
+  | 'pineapple'
+  | 'rubber'
+  | 'oil_palm';
+
+export type PlotCondition = 'good' | 'average' | 'poor';
+
+/** Fields common to every server row. */
+export type UserRowMeta = {
+  id: string;
+  farmer_id: string;
+  source: RowSource;
+};
+
+export type PlotInput = {
+  crop: PlotCropKey;
+  area_rai: number;
+  planted_on: string;
+  condition: PlotCondition;
+};
+
+export type Plot = PlotInput & UserRowMeta;
+
+export type AssetInput = {
+  type: 'land' | 'equipment' | 'livestock' | 'crop';
+  name: string;
+  name_en?: string;
+  quantity: number;
+  unit_value_thb: number;
+  purchase_year: number;
+  /** Optional for land/livestock (server defaults to 30). */
+  useful_life_years?: number;
+};
+
+export type Asset = AssetInput & UserRowMeta;
+
+export type TransactionKind = 'income' | 'expense';
+export type TransactionRecurring = 'none' | 'monthly' | 'yearly';
+
+export type TransactionInput = {
+  date: string;
+  kind: TransactionKind;
+  category: string;
+  amount_thb: number;
+  recurring: TransactionRecurring;
+};
+
+export type Transaction = TransactionInput & UserRowMeta;
+
+export type UpcomingExpenseInput = {
+  due_date: string;
+  label: string;
+  label_en?: string;
+  amount_thb: number;
+};
+
+export type UpcomingExpense = UpcomingExpenseInput & UserRowMeta;
+
+/** PATCH /farmers/{id}/summary body: send only the fields that changed. */
+export type SummaryPatch = Partial<
+  Pick<
+    FarmerSummary,
+    | 'name'
+    | 'name_en'
+    | 'province'
+    | 'household_size'
+    | 'cash_on_hand_thb'
+    | 'savings_thb'
+    | 'debt_thb'
+  >
+>;
