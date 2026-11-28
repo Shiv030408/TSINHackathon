@@ -208,12 +208,13 @@ function computeFinanceScore(
 
 function monthLabel(ym: string, lang: Lang): string {
   const [, m] = ym.split('-');
-  const idx = Math.max(0, Math.min(11, Number(m) - 1));
-  const en = ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
-  // Prefer short calendar month from the ISO month number.
+  const month = Number(m);
+  // A malformed "YYYY-MM" used to give NaN here and an empty label.
+  if (!Number.isInteger(month) || month < 1 || month > 12) return ym;
+  const idx = month - 1;
+  // Short calendar month from the ISO month number.
   const enFull = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const th = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-  void en;
   return lang === 'th' ? th[idx] : enFull[idx];
 }
 

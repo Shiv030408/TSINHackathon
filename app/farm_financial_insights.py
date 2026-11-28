@@ -499,7 +499,6 @@ def report(farm: Farm, start_month: int):
     ups = adv.upcoming(rows)
     if not ups:
         print(" No large one-off expenses scheduled.")
-    run_bal = farm.cash_on_hand
     for i, m, e in ups:
         bal_at = rows[i]["balance"]
         status = "OK" if bal_at >= e.amount else "SHORTFALL RISK"
