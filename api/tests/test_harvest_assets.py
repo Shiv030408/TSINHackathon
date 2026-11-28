@@ -5,6 +5,12 @@ import pytest
 from app.services import assets, harvest
 
 TODAY = date(2026, 11, 28)
+
+
+@pytest.fixture(autouse=True)
+def _seed_prices_by_default(monkeypatch):
+    """Formula tests use fixed seed prices; real-price tests opt back in."""
+    monkeypatch.setenv("USE_REAL_PRICES", "false")
 FID = "demo-somchai"
 
 PLOTS = [
@@ -211,8 +217,12 @@ def test_assets_tolerate_strings_nulls_and_unknown_types():
 
 # ---------- real-price switch (USE_REAL_PRICES) ----------
 
-def test_real_prices_off_by_default_keeps_seed(monkeypatch):
+def test_real_prices_on_by_default(monkeypatch):
     monkeypatch.delenv("USE_REAL_PRICES", raising=False)
+    assert harvest.use_real_prices()
+
+
+def test_real_prices_switch_off_keeps_seed():
     rice = harvest.predict(FID, plots=PLOTS, market_prices=PRICES, today=TODAY)[0]
     assert rice["forecast_price_thb_per_kg"] == 15.2      # seed price, unchanged
 
