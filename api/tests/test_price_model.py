@@ -128,3 +128,57 @@ def test_real_datasets_load_and_forecast_has_a_range():
     assert f is not None and f.low < f.price_thb_per_kg < f.high
     assert 8 < f.price_thb_per_kg < 30            # sane THB/kg for Hom Mali paddy
     assert price_model.forecast("durian", last) is None
+
+
+# ---------- long history (FAOSTAT + TTTA) ----------
+
+def test_long_datasets_load():
+    assert len(price_model.monthly("faostat_paddy")) > 120
+    assert len(price_model.monthly("faostat_cassava")) > 120
+    ttta = price_model.monthly("ttta_cassava")
+    assert len(ttta) >= 46 and all(1.0 < p < 6.0 for _, p in ttta)   # THB/kg, 25% starch
+    assert price_model.monthly("nope") == ()
+
+
+def test_ttta_matches_nabc_where_they_overlap():
+    """The splice is only valid while TTTA and NABC agree on the level."""
+    from collections import defaultdict
+    nabc = defaultdict(list)
+    for d, p in price_model.daily("cassava"):
+        nabc[(d.year, d.month)].append(p)
+    pairs = [(sum(nabc[(d.year, d.month)]) / len(nabc[(d.year, d.month)]), p)
+             for d, p in price_model.monthly("ttta_cassava") if (d.year, d.month) in nabc]
+    assert len(pairs) >= 10
+    assert sum(abs(n / t - 1) for n, t in pairs) / len(pairs) < 0.05
+
+
+def test_history_splices_ttta_before_nabc_only():
+    hist = price_model.history("cassava")
+    first_nabc = price_model.daily("cassava")[0][0]
+    before = [p for p in hist if p[0] < first_nabc]
+    assert before and all(d.day == 15 for d, _ in before)       # TTTA monthly points
+    assert hist[len(before):] == price_model.daily("cassava")    # NABC untouched
+    assert price_model.history("jasmine_rice") == price_model.daily("jasmine_rice")
+
+
+def test_long_ratios_have_no_lookahead(monkeypatch):
+    # Flat series with one late jump: only forecasts whose target is the jump miss.
+    pts = tuple((date(2010 + i // 12, i % 12 + 1, 15), 10.0) for i in range(60)) + (
+        (date(2015, 1, 15), 20.0),)
+    monkeypatch.setattr(price_model, "monthly", lambda s: pts)
+    monkeypatch.setitem(price_model.LONG_HISTORY, "cassava", ("x",))
+    price_model.long_ratios.cache_clear()
+    r = price_model.long_ratios("cassava", "naive", 30)
+    price_model.long_ratios.cache_clear()
+    assert sorted(set(r)) == [1.0, 2.0] and r.count(2.0) == 1
+
+
+def test_beyond_90_days_uses_long_history_and_honest_range():
+    as_of = date(2025, 11, 28)
+    f = price_model.forecast("cassava", date(2026, 6, 20), as_of=as_of)   # ~7 months
+    assert f.model == "naive"                 # drift loses to naive at 7 months on 15 years
+    assert f.range_basis == "long_history_p10_p90"
+    assert f.low / f.price_thb_per_kg < 0.8 and f.high / f.price_thb_per_kg > 1.2
+    rice = price_model.forecast("jasmine_rice", date(2026, 1, 15), as_of=as_of)
+    # The old +/-5.5% range (14.65-16.35) missed the real ~16.4 in Jan 2026.
+    assert rice.low < 15.5 < 16.4 < rice.high

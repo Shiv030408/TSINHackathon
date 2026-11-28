@@ -36,10 +36,16 @@ CROP_CYCLE_DAYS: dict[str, int] = {
     "sugarcane": 365,
 }
 
+# Checked against FAOSTAT national yields (app/datasets/faostat_thai_yields.csv,
+# 2020-2024 mean) in tests/test_harvest_assets.py:
+# - cassava 3,317 kg/rai -> 3,300 (was 3,500)
+# - sugarcane 8,630 kg/rai -> 8,600 (was 11,000; 2020-21 droughts included)
+# - rice: FAOSTAT's ~475 kg/rai is all rice, incl. irrigated dry-season crops.
+#   Rain-fed Hom Mali in Isan yields less, so 400 stays (below the national mean).
 BASELINE_KG_PER_RAI: dict[str, float] = {
     "jasmine_rice": 400.0,
-    "cassava": 3500.0,
-    "sugarcane": 11000.0,
+    "cassava": 3300.0,
+    "sugarcane": 8600.0,
 }
 
 CONDITION_FACTOR: dict[str, float] = {
