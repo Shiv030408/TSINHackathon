@@ -31,9 +31,12 @@ Each dict matches `HarvestPrediction` in shared/contracts.md. If `plots` /
 
 from __future__ import annotations
 
+import csv
 import logging
 import os
 from datetime import date, timedelta
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Iterable
 
 CROP_CYCLE_DAYS: dict[str, int] = {
@@ -58,11 +61,49 @@ CANE_MIN_DAYS = 300
 # month of sales: today + 30 days (or the maturity date for young trees), with a
 # month's yield (yearly baseline / 12). Years to first harvest are standard Thai
 # agronomy: rubber is tapped from about year 7, oil palm bears from year 3.
-# Not modelled: rubber's leaf-fall break (tapping slows Feb-Apr) and the value
-# of the trees themselves.
+# Rubber's month of sales is weighted by rubber_month_index() (DOA monthly
+# national output). Not modelled: oil palm's seasonality (no monthly Thai data
+# found) and the value of the trees themselves.
 PERENNIAL_MATURITY_YEARS: dict[str, int] = {"rubber": 7, "oil_palm": 3}
 PERENNIAL_ROUND_DAYS = 30
 KNOWN_CROPS = frozenset(CROP_CYCLE_DAYS) | frozenset(PERENNIAL_MATURITY_YEARS)
+
+# Thai natural-rubber output by month, from the Department of Agriculture's Thai
+# Rubber Statistics books (app/datasets/doa_rubber_production.csv): all of 2022,
+# Jan-Mar 2020 and Jan-Jun 2026, plus yearly totals 2016-2025. Each month is
+# divided by an average month of its year (2026: of 2025, the latest full year),
+# averaged across years and scaled to a mean of 1. Output is highest in the
+# cool dry season (Jan ~1.16) and lowest during leaf fall and early rains
+# (Apr-Jun ~0.87). Jul-Dec rest on 2022 alone.
+RUBBER_PRODUCTION_PATH = Path(__file__).resolve().parents[1] / "datasets" / "doa_rubber_production.csv"
+
+
+@lru_cache(maxsize=1)
+def rubber_month_index() -> dict[int, float]:
+    """Calendar month -> share of an average month's rubber output (mean 1).
+    All 1.0 if the dataset is missing or does not cover every month."""
+    flat = {m: 1.0 for m in range(1, 13)}
+    if not RUBBER_PRODUCTION_PATH.exists():
+        return flat
+    annual: dict[int, float] = {}
+    monthly: list[tuple[int, int, float]] = []
+    with RUBBER_PRODUCTION_PATH.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            y, t = int(r["year"]), float(r["production_t"])
+            if r["month"]:
+                monthly.append((y, int(r["month"]), t))
+            else:
+                annual[y] = t
+    ratios: dict[int, list[float]] = {m: [] for m in range(1, 13)}
+    for y, m, t in monthly:
+        base = annual.get(y) or annual.get(y - 1)
+        if base:
+            ratios[m].append(t / (base / 12))
+    if any(not v for v in ratios.values()):
+        return flat
+    raw = {m: sum(v) / len(v) for m, v in ratios.items()}
+    norm = sum(raw.values()) / 12
+    return {m: round(v / norm, 3) for m, v in raw.items()}
 
 # Hom Mali (KDML105) is photoperiod-sensitive: it flowers when days shorten in
 # October, whatever the planting date, so "planted + 120 days" is wrong for it.
@@ -85,7 +126,8 @@ GRAIN_FILL_DAYS = 30
 # - rice: FAOSTAT's ~475 kg/rai is all rice, incl. irrigated dry-season crops.
 #   Rain-fed Hom Mali in Isan yields less, so 400 stays (below the national mean).
 # - maize 736 -> 740, pineapple 3,744 -> 3,700 (per crop)
-# - rubber 218 -> 220 (dry rubber), oil palm 2,894 -> 2,900 (fresh fruit bunches):
+# - rubber 218 -> 220 (dry rubber; priced as NABC unsmoked sheet, ~dry), oil palm
+#   2,894 -> 2,900 (fresh fruit bunches):
 #   both per rai per YEAR of tapped / bearing area.
 BASELINE_KG_PER_RAI: dict[str, float] = {
     "jasmine_rice": 400.0,
@@ -120,6 +162,10 @@ log = logging.getLogger(__name__)
 
 YIELD_SPREAD = 0.15
 PRICE_HISTORY_DAYS = 90
+# A real-price forecast whose latest data point is older than this says so on
+# the card (pineapple and sugarcane: FAOSTAT's latest month is January 2025, and
+# no newer Thai source was reachable).
+STALE_PRICE_DAYS = 90
 
 CROP_NAME_EN: dict[str, str] = {
     "jasmine_rice": "Jasmine rice",
@@ -207,13 +253,18 @@ def harvest_date(crop: str, planted_on: Any, today: date | None = None) -> date:
     return planted + timedelta(days=CROP_CYCLE_DAYS[crop])
 
 
-def expected_yield_kg(crop: str, area_rai: float, condition: str) -> float:
+def expected_yield_kg(crop: str, area_rai: float, condition: str,
+                      month: int | None = None) -> float:
+    """Yield of one harvest. Perennials: one month of the yearly yield; for rubber,
+    weighted by that calendar `month`'s share of output (if given)."""
     if crop not in BASELINE_KG_PER_RAI:
         raise ValueError(f"UNKNOWN_CROP: {crop}")
     factor = CONDITION_FACTOR.get(condition, 1.0)
     per_harvest = BASELINE_KG_PER_RAI[crop]
     if crop in PERENNIAL_MATURITY_YEARS:
         per_harvest /= 12  # one month of a yearly yield
+        if crop == "rubber" and month is not None:
+            per_harvest *= rubber_month_index()[month]
     return float(area_rai) * per_harvest * factor
 
 
@@ -238,8 +289,10 @@ def use_real_prices() -> bool:
     return os.getenv("USE_REAL_PRICES", "true").lower() in {"1", "true", "yes"}
 
 
-def _real_price(crop: str, target: date, as_of: date) -> tuple[float, float, float] | None:
-    """(price, low, high) THB/kg from the trained model, or None to keep the seed."""
+def _real_price(crop: str, target: date, as_of: date
+                ) -> tuple[float, float, float, date] | None:
+    """(price, low, high, date of the latest price used) THB/kg from the trained
+    model, or None to keep the seed."""
     if not use_real_prices():
         return None
     try:
@@ -251,20 +304,24 @@ def _real_price(crop: str, target: date, as_of: date) -> tuple[float, float, flo
         return None
     if f is None:
         return None
-    return f.price_thb_per_kg, f.low, f.high
+    return f.price_thb_per_kg, f.low, f.high, f.as_of
 
 
 def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict:
     crop = plot["crop"]
     area = float(plot["area_rai"])
     h_date = harvest_date(crop, plot["planted_on"], today)
-    y_exp = expected_yield_kg(crop, area, plot.get("condition", "average"))
+    # Perennials sell over the 30 days up to h_date: weight by the middle of them.
+    sale_month = (h_date - timedelta(days=PERENNIAL_ROUND_DAYS // 2)).month
+    y_exp = expected_yield_kg(crop, area, plot.get("condition", "average"), sale_month)
     y_low, y_high = y_exp * (1 - YIELD_SPREAD), y_exp * (1 + YIELD_SPREAD)
     price = round(nearest_price(crop, h_date, market_prices), 2)
     price_low = price_high = price
+    data_as_of: date | None = None
     real = _real_price(crop, h_date, today)
     if real is not None:
-        price, price_low, price_high = real
+        price, price_low, price_high, data_as_of = real
+    stale = data_as_of is not None and (today - data_as_of).days > STALE_PRICE_DAYS
 
     yield_kg = {
         "low": round_half_up(y_low),
@@ -293,6 +350,8 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
         + f"คาดว่าได้ประมาณ {yield_kg['expected']:,} กก. "
         f"ราคาคาดการณ์ {price:.2f} บาท/กก. "
         f"รายได้ราว ฿{income['low']:,}–฿{income['high']:,}"
+        + (f" (ข้อมูลราคาล่าสุด {THAI_MONTHS_SHORT[data_as_of.month - 1]} "
+           f"{data_as_of.year + 543})" if stale else "")
     )
 
     if days_left > 0:
@@ -306,6 +365,7 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
         + (" (one month of output). " if perennial else ". ")
         + f"Expect about {yield_kg['expected']:,} kg at a forecast "
         f"{price:.2f} THB/kg, income roughly ฿{income['low']:,}–฿{income['high']:,}"
+        + (f" (latest price data: {data_as_of:%b %Y})" if stale else "")
     )
 
     return {

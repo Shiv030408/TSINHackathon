@@ -137,6 +137,33 @@ def test_predict_cassava_uses_nearest_forecast():
     assert cassava["income_thb"]["expected"] == 68640   # 26,400 kg x 2.6
 
 
+def test_rubber_month_index_from_doa_output():
+    idx = harvest.rubber_month_index()
+    assert set(idx) == set(range(1, 13))
+    assert sum(idx.values()) / 12 == pytest.approx(1.0, abs=0.001)
+    # Cool dry season high, leaf fall / early rains low (DOA 2020, 2022, 2026).
+    assert idx[1] > 1.1 and idx[2] > 1.05
+    assert idx[4] < 0.9 and idx[6] < 0.9
+    assert harvest.expected_yield_kg("rubber", 12, "average", 1) == pytest.approx(220 * idx[1])
+
+
+def test_rubber_dataset_months_add_up_to_the_books_totals():
+    import csv
+    rows = list(csv.DictReader(harvest.RUBBER_PRODUCTION_PATH.open(encoding="utf-8")))
+    m2022 = sum(float(r["production_t"]) for r in rows if r["year"] == "2022" and r["month"])
+    a2022 = next(float(r["production_t"]) for r in rows if r["year"] == "2022" and not r["month"])
+    assert m2022 == a2022 == 5142492
+
+
+def test_rubber_index_is_flat_without_dataset(monkeypatch, tmp_path):
+    monkeypatch.setattr(harvest, "RUBBER_PRODUCTION_PATH", tmp_path / "missing.csv")
+    harvest.rubber_month_index.cache_clear()
+    try:
+        assert set(harvest.rubber_month_index().values()) == {1.0}
+    finally:
+        harvest.rubber_month_index.cache_clear()
+
+
 def test_predict_new_crops_with_fallback_prices():
     plots = [
         {"id": "p-maize", "farmer_id": FID, "crop": "maize", "area_rai": 10,
@@ -157,7 +184,8 @@ def test_predict_new_crops_with_fallback_prices():
     assert maize["income_thb"]["expected"] == 71040            # 7,400 kg x 9.6
     rubber = preds["rubber"]
     assert rubber["expected_harvest_date"] == "2026-12-28"
-    assert rubber["income_thb"]["expected"] == 16280            # 220 kg x 74.0
+    assert rubber["yield_kg"]["expected"] == 227                # 12 x 220 / 12 x Dec 1.03
+    assert rubber["income_thb"]["expected"] == 16768            # 226.6 kg x 74.0
     assert "one month of output" in rubber["explanation_en"]
     assert "ยางพารา" in rubber["explanation_th"]
     assert preds["oil_palm"]["yield_kg"]["expected"] == 1160    # 6 x 2,900 / 12 x 0.8
@@ -359,6 +387,21 @@ def test_real_prices_on_uses_model_and_widens_income_range(monkeypatch):
     rice = harvest.predict(FID, plots=PLOTS, market_prices=PRICES, today=TODAY)[0]
     assert rice["forecast_price_thb_per_kg"] == 16.0
     assert rice["income_thb"] == {"low": 5610 * 15, "expected": 6600 * 16, "high": 7590 * 17}
+
+
+def test_stale_real_price_is_flagged_on_the_card(monkeypatch):
+    from app.services import price_model
+
+    monkeypatch.setenv("USE_REAL_PRICES", "true")
+    plots = [{"id": "p-pine", "farmer_id": FID, "crop": "pineapple", "area_rai": 3,
+              "planted_on": "2026-01-10", "condition": "good"}]
+    pine = harvest.predict(FID, plots=plots, market_prices=PRICES, today=TODAY)[0]
+    last = price_model.history("pineapple")[-1][0]            # FAOSTAT, Jan 2025
+    assert f"latest price data: {last:%b %Y}" in pine["explanation_en"]
+    assert "ข้อมูลราคาล่าสุด" in pine["explanation_th"]
+    # A fresh NABC price carries no such note.
+    rice = harvest.predict(FID, plots=PLOTS, market_prices=PRICES, today=TODAY)[0]
+    assert "latest price data" not in rice["explanation_en"]
 
 
 def test_real_prices_failure_falls_back_to_seed(monkeypatch):
