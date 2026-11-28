@@ -40,6 +40,11 @@ type OnboardingContextValue = {
   completed: boolean;
   /** True while user reopened setup from Home — allows onboarding while completed. */
   reopening: boolean;
+  /**
+   * True after completeOnboarding() in this JS session.
+   * Lets FORCE_ONBOARDING still exit to tabs after finish (cold launch still forced).
+   */
+  finishedThisSession: boolean;
   profile: OnboardingProfile | null;
   draft: Draft;
   farmerId: string;
@@ -73,6 +78,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [reopening, setReopening] = useState(false);
+  const [finishedThisSession, setFinishedThisSession] = useState(false);
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
 
@@ -183,6 +189,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const reopenOnboarding = useCallback(async () => {
     await clearOnboardingCompleted();
     setCompleted(false);
+    setFinishedThisSession(false);
     setReopening(true);
     if (profile) {
       setDraft({
@@ -234,6 +241,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     }
     setProfile(next);
     setCompleted(true);
+    setFinishedThisSession(true);
     setReopening(false);
   }, [draft, lang]);
 
@@ -284,6 +292,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       ready,
       completed,
       reopening,
+      finishedThisSession,
       profile,
       draft,
       farmerId,
@@ -308,6 +317,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       ready,
       completed,
       reopening,
+      finishedThisSession,
       profile,
       draft,
       farmerId,
