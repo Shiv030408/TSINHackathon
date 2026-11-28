@@ -193,6 +193,7 @@ export const en = {
     recordsEmpty: 'None yet',
     addRecordPhotos: 'Add photos',
     extractRecords: 'Extract',
+    extracting: 'Extracting',
     skipRecords: 'Skip',
     unverifiedWarn: 'Confirm before use',
     reviewStep: 'Confirm',

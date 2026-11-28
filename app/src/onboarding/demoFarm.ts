@@ -1,36 +1,142 @@
 /**
- * Demo farm fixture — Somchai’s seed plots + template parcel boxes.
- * Used on Home when onboarding has no satellite / parcels yet.
+ * Canonical Somchai demo farm — seed plots + sat image + extract theatre.
+ *
+ * Home (TH-46) uses DEMO_SATELLITE_SOURCE + DEMO_FARM_PARCELS when profile
+ * has no sat/parcels yet. Onboarding detect/extract reveals the same fixture.
  */
-import type { ImageSourcePropType } from 'react-native';
+import { Image, type ImageSourcePropType } from 'react-native';
 
-import type { OnboardingParcel } from './storage';
+import type { DetectParcelsResponse, ExtractRecordsResponse } from '../types';
+import {
+  DEMO_FARMER_ID,
+  rollHistory,
+  type ExtractedRecord,
+  type OnboardingParcel,
+} from './storage';
 
-/** Bundled aerial stand-in (offline-friendly). */
+type DemoParcelJson = {
+  id: string;
+  crop: OnboardingParcel['crop'];
+  area_rai: number;
+  planted_on: string | null;
+  harvest_on: string | null;
+  qty_kg: number | null;
+  costs_thb: number | null;
+  income_thb: number | null;
+  box: OnboardingParcel['box'];
+  label?: string;
+};
+
+type DemoRecordJson = Omit<ExtractedRecord, 'verified'> & { verified?: boolean };
+
+type DemoFarmJson = {
+  farmer_id: string;
+  display_name: string;
+  display_name_th: string;
+  province: string;
+  satellite_asset?: string;
+  parcels: DemoParcelJson[];
+  records: DemoRecordJson[];
+  detect_disclaimer_th: string;
+  detect_disclaimer_en: string;
+  extract_disclaimer_th: string;
+  extract_disclaimer_en: string;
+};
+
+const raw = require('../../../shared/mock/demo-farm-onboarding.json') as DemoFarmJson;
+
+/** Bundled aerial stand-in (Home + onboarding). Prefer .jpg from Home #63. */
 export const DEMO_SATELLITE_SOURCE: ImageSourcePropType = require('../../assets/images/demo-farm-satellite.jpg');
 
-/** Matches API seed plots (15 rai rice + 8 rai cassava) and detect-parcels fallback boxes. */
-export const DEMO_FARM_PARCELS: OnboardingParcel[] = [
-  {
-    id: 'demo-parcel-rice',
-    crop: 'jasmine_rice',
-    area_rai: 15,
-    planted_on: '2025-09-17',
-    harvest_on: '2025-12-01',
-    qty_kg: null,
-    costs_thb: null,
-    income_thb: null,
-    box: { x: 0.08, y: 0.12, width: 0.38, height: 0.32 },
-  },
-  {
-    id: 'demo-parcel-cassava',
-    crop: 'cassava',
-    area_rai: 8,
-    planted_on: '2025-08-24',
-    harvest_on: null,
-    qty_kg: null,
-    costs_thb: null,
-    income_thb: null,
-    box: { x: 0.52, y: 0.18, width: 0.36, height: 0.28 },
-  },
-];
+export const DEMO_FARM = {
+  farmerId: (raw.farmer_id || DEMO_FARMER_ID) as typeof DEMO_FARMER_ID,
+  displayName: raw.display_name,
+  displayNameTh: raw.display_name_th,
+  province: raw.province,
+};
+
+/** Fresh parcel copies for draft / detect reveal (includes boxes). */
+export function cloneDemoParcels(): OnboardingParcel[] {
+  return raw.parcels.map((p) => ({
+    id: p.id,
+    crop: p.crop,
+    area_rai: p.area_rai,
+    planted_on: p.planted_on,
+    harvest_on: p.harvest_on,
+    qty_kg: p.qty_kg,
+    costs_thb: p.costs_thb,
+    income_thb: p.income_thb,
+    box: { ...p.box },
+    label: p.label,
+  }));
+}
+
+/**
+ * Stable parcel list for Home when onboarding profile is empty.
+ * Same geometry as cloneDemoParcels() / detect fallback.
+ */
+export const DEMO_FARM_PARCELS: OnboardingParcel[] = cloneDemoParcels();
+
+/** Resolvable URI for Image / profile.satelliteUri (Metro asset or file://). */
+export function demoSatelliteUri(): string {
+  try {
+    const resolved = Image.resolveAssetSource(DEMO_SATELLITE_SOURCE);
+    if (resolved?.uri) return resolved.uri;
+  } catch {
+    // fall through
+  }
+  return '';
+}
+
+/** Prefer user pick; otherwise bundled demo sat for Home bounding boxes. */
+export function resolveSatelliteUri(uri: string | null | undefined): string | null {
+  const trimmed = uri?.trim();
+  if (trimmed) return trimmed;
+  const demo = demoSatelliteUri();
+  return demo || null;
+}
+
+/** Fresh unverified record copies for extract reveal. */
+export function cloneDemoRecords(): ExtractedRecord[] {
+  return raw.records.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    date: r.date ?? null,
+    crop: r.crop ?? null,
+    quantity_kg: r.quantity_kg ?? null,
+    price_thb_per_kg: r.price_thb_per_kg ?? null,
+    amount_thb: r.amount_thb ?? null,
+    counterparty: r.counterparty ?? null,
+    repayment_terms: r.repayment_terms ?? null,
+    debt_thb: r.debt_thb ?? null,
+    notes: r.notes ?? null,
+    verified: false,
+    source_image: r.source_image ?? 'demo-fixture',
+  }));
+}
+
+export function demoDetectParcelsResponse(): DetectParcelsResponse {
+  return {
+    parcels: raw.parcels.map((p) => ({
+      id: p.id,
+      box: { ...p.box },
+      confidence: 0.92,
+    })),
+    source: 'fallback',
+    disclaimer_th: raw.detect_disclaimer_th,
+    disclaimer_en: raw.detect_disclaimer_en,
+  };
+}
+
+export function demoExtractRecordsResponse(): ExtractRecordsResponse {
+  const records = cloneDemoRecords();
+  const history = rollHistory(records);
+  return {
+    records,
+    history,
+    source: 'fallback',
+    verified: false,
+    disclaimer_th: raw.extract_disclaimer_th,
+    disclaimer_en: raw.extract_disclaimer_en,
+  };
+}

@@ -3,6 +3,10 @@
  * bundled via require so screens work offline before the API is up.
  */
 
+import {
+  demoDetectParcelsResponse,
+  demoExtractRecordsResponse,
+} from '../onboarding/demoFarm';
 import type {
   AffordabilityResult,
   AgentChatResponse,
@@ -28,6 +32,14 @@ import type {
 
 const USE_MOCKS =
   (process.env.EXPO_PUBLIC_USE_MOCKS ?? 'false').toLowerCase() === 'true';
+
+/**
+ * Demo extract theatre — satellite/records “AI” returns the Somchai fixture
+ * (shared/mock/demo-farm-onboarding.json), not live OCR. Default on for demos.
+ * Set EXPO_PUBLIC_DEMO_FIXTURE=false to call the real API endpoints.
+ */
+const USE_DEMO_FIXTURE =
+  (process.env.EXPO_PUBLIC_DEMO_FIXTURE ?? 'true').toLowerCase() !== 'false';
 
 /** Public Render API — used when EXPO_PUBLIC_API_URL is unset. */
 const DEFAULT_API_URL = 'https://harvestlens-api-3rqn.onrender.com';
@@ -289,80 +301,43 @@ export const client = {
     return (await res.json()) as AgentVoiceResponse;
   },
 
-  /** Gemini vision — auto field boxes on a satellite screenshot (farmer labels crops). */
+  /** Satellite field boxes — demo fixture by default (Somchai); optional live Gemini. */
   async detectParcels(file: {
     uri: string;
     name?: string;
     type?: string;
   }): Promise<DetectParcelsResponse> {
-    if (USE_MOCKS) {
-      return {
-        parcels: [
-          {
-            id: 'mock-1',
-            box: { x: 0.08, y: 0.12, width: 0.38, height: 0.32 },
-            confidence: 0.7,
-          },
-          {
-            id: 'mock-2',
-            box: { x: 0.52, y: 0.18, width: 0.36, height: 0.28 },
-            confidence: 0.6,
-          },
-          {
-            id: 'mock-3',
-            box: { x: 0.18, y: 0.52, width: 0.55, height: 0.34 },
-            confidence: 0.5,
-          },
-        ],
-        source: 'fallback',
-        disclaimer_th: 'โหมดจำลอง — กรอบตัวอย่าง ปรับ/ลบและติดป้ายพืชได้',
-        disclaimer_en: 'Mock mode — sample boxes; adjust/delete and label crops.',
-      };
+    if (USE_MOCKS || USE_DEMO_FIXTURE) {
+      return demoDetectParcelsResponse();
     }
-    const form = new FormData();
-    form.append('file', {
-      uri: file.uri,
-      name: file.name ?? 'satellite.jpg',
-      type: file.type ?? 'image/jpeg',
-    } as unknown as Blob);
-    const res = await fetch(`${API_URL}/onboarding/detect-parcels`, {
-      method: 'POST',
-      body: form,
-    });
-    if (!res.ok) {
-      throw new ApiError(
-        res.status,
-        '/onboarding/detect-parcels',
-        await readErrorDetail(res),
-      );
+    try {
+      const form = new FormData();
+      form.append('file', {
+        uri: file.uri,
+        name: file.name ?? 'satellite.jpg',
+        type: file.type ?? 'image/jpeg',
+      } as unknown as Blob);
+      const res = await fetch(`${API_URL}/onboarding/detect-parcels`, {
+        method: 'POST',
+        body: form,
+      });
+      if (!res.ok) {
+        // Never hard-fail the demo path — canned Somchai parcels.
+        return demoDetectParcelsResponse();
+      }
+      return (await res.json()) as DetectParcelsResponse;
+    } catch {
+      return demoDetectParcelsResponse();
     }
-    return (await res.json()) as DetectParcelsResponse;
   },
 
-  /** Gemini vision extract — always returns verified:false until the farmer confirms. */
+  /** Record extract — demo fixture by default; always verified:false until confirm. */
   async extractRecords(
     files: { uri: string; name?: string; type?: string }[],
     hint?: string,
   ): Promise<ExtractRecordsResponse> {
-    if (USE_MOCKS) {
-      return {
-        records: [],
-        history: {
-          total_sales_thb: 0,
-          total_expenses_thb: 0,
-          total_debt_thb: 0,
-          sale_count: 0,
-          expense_count: 0,
-          loan_count: 0,
-          offer_count: 0,
-        },
-        source: 'fallback',
-        verified: false,
-        disclaimer_th:
-          'โหมดจำลอง — ยังไม่ได้ยืนยัน อย่าใช้เป็นข้อเท็จจริง',
-        disclaimer_en:
-          'Mock mode — unverified; do not treat as fact.',
-      };
+    if (USE_MOCKS || USE_DEMO_FIXTURE) {
+      return demoExtractRecordsResponse();
     }
     const form = new FormData();
     if (hint) form.append('hint', hint);
@@ -397,4 +372,4 @@ export const client = {
   },
 };
 
-export { USE_MOCKS, API_URL };
+export { USE_MOCKS, USE_DEMO_FIXTURE, API_URL };

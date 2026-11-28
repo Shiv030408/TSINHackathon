@@ -5,10 +5,12 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { client } from '@/src/api/client';
+import { AnalysingOverlay } from '@/src/components/AnalysingOverlay';
 import { Enter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { cloneDemoRecords } from '@/src/onboarding/demoFarm';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import type { ExtractedRecord } from '@/src/onboarding/storage';
 import {
@@ -20,16 +22,26 @@ import {
 } from '@/src/onboarding/ui';
 import { colors, continuous, radius, shadows, spacing, typography } from '@/src/theme';
 
+/** Hold extracting UI at least this long even if fixture returns instantly. */
+const EXTRACT_MIN_MS = 2800;
+
+function waitAtLeast(startedAt: number, minMs: number): Promise<void> {
+  const left = minMs - (Date.now() - startedAt);
+  if (left <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, left));
+}
+
 export default function RecordsScreen() {
   const { t, lang } = useLanguage();
   const { fonts: active } = useAppFonts();
   const { draft, setRecordImageUris, setRecords, setRecordsConfirmed } = useOnboarding();
   const [busy, setBusy] = useState(false);
+  const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [disclaimer, setDisclaimer] = useState<string | null>(null);
 
   const pickRecords = async () => {
-    if (busy) return;
+    if (busy || extracting) return;
     setBusy(true);
     setError(null);
     try {
@@ -57,40 +69,40 @@ export default function RecordsScreen() {
   };
 
   const extract = async () => {
-    if (busy) return;
-    if (!draft.recordImageUris.length) {
-      setRecordsConfirmed(false);
-      router.push('/(onboarding)/review');
-      return;
-    }
-    setBusy(true);
+    if (busy || extracting) return;
+    setExtracting(true);
     setError(null);
+    const startedAt = Date.now();
     try {
-      const res = await client.extractRecords(
-        draft.recordImageUris.map((uri, i) => ({
-          uri,
-          name: `record-${i + 1}.jpg`,
-          type: 'image/jpeg',
-        })),
-      );
-      const records: ExtractedRecord[] = (res.records ?? []).map((r) => ({
+      const files = draft.recordImageUris.length
+        ? draft.recordImageUris.map((uri, i) => ({
+            uri,
+            name: `record-${i + 1}.jpg`,
+            type: 'image/jpeg',
+          }))
+        : [{ uri: 'demo://records', name: 'demo-receipt.jpg', type: 'image/jpeg' }];
+      const res = await client.extractRecords(files);
+      await waitAtLeast(startedAt, EXTRACT_MIN_MS);
+      const records: ExtractedRecord[] = (res.records?.length
+        ? res.records
+        : cloneDemoRecords()
+      ).map((r) => ({
         ...r,
         verified: false,
       }));
       setRecords(records);
       setRecordsConfirmed(false);
-      setDisclaimer(
-        lang === 'th' ? res.disclaimer_th : res.disclaimer_en,
-      );
+      setDisclaimer(lang === 'th' ? res.disclaimer_th : res.disclaimer_en);
       router.push('/(onboarding)/review');
     } catch (e) {
+      await waitAtLeast(startedAt, EXTRACT_MIN_MS);
       setError(e instanceof Error ? e.message : t.common.error);
-      // Still allow manual entry on review.
-      setRecords(draft.records);
+      // Fixture fallback so demo walkthrough stays coherent offline.
+      setRecords(cloneDemoRecords());
       setRecordsConfirmed(false);
       router.push('/(onboarding)/review');
     } finally {
-      setBusy(false);
+      setExtracting(false);
     }
   };
 
@@ -105,21 +117,25 @@ export default function RecordsScreen() {
             <>
               <PrimaryButton
                 label={t.onboarding.addRecordPhotos}
-                disabled={busy}
+                disabled={busy || extracting}
                 onPress={() => void pickRecords()}
               />
               <PrimaryButton
                 label={
-                  draft.recordImageUris.length
-                    ? t.onboarding.extractRecords
-                    : t.onboarding.continue
+                  extracting
+                    ? t.onboarding.extracting
+                    : draft.recordImageUris.length
+                      ? t.onboarding.extractRecords
+                      : t.onboarding.continue
                 }
-                disabled={busy}
+                disabled={busy || extracting}
                 onPress={() => void extract()}
               />
               <GhostButton
                 label={t.onboarding.skipRecords}
                 onPress={() => {
+                  // Still seed fixture records so tabs stay coherent; review can confirm.
+                  setRecords(cloneDemoRecords());
                   setRecordsConfirmed(false);
                   router.push('/(onboarding)/confirm');
                 }}
@@ -141,15 +157,21 @@ export default function RecordsScreen() {
             </Enter>
 
             <Enter delayMs={40}>
-              <View style={styles.grid}>
-                {draft.recordImageUris.map((uri) => (
-                  <Image key={uri} source={{ uri }} style={styles.thumb} />
-                ))}
-                {!draft.recordImageUris.length ? (
-                  <Text style={[styles.empty, { fontFamily: active.sans }]}>
-                    {t.onboarding.recordsEmpty}
-                  </Text>
-                ) : null}
+              <View style={styles.stage}>
+                <View style={styles.grid}>
+                  {draft.recordImageUris.map((uri) => (
+                    <Image key={uri} source={{ uri }} style={styles.thumb} />
+                  ))}
+                  {!draft.recordImageUris.length ? (
+                    <Text style={[styles.empty, { fontFamily: active.sans }]}>
+                      {t.onboarding.recordsEmpty}
+                    </Text>
+                  ) : null}
+                </View>
+                <AnalysingOverlay
+                  visible={extracting}
+                  label={t.onboarding.extracting}
+                />
               </View>
               {error ? (
                 <Text style={[styles.error, { fontFamily: active.sans }]}>{error}</Text>
@@ -183,6 +205,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.accentDeep,
   },
+  stage: {
+    minHeight: 140,
+    borderRadius: radius.xl,
+    ...continuous,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    padding: spacing.sm,
+    ...shadows.soft,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -202,6 +235,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 13,
     lineHeight: 18,
-    ...shadows.soft,
   },
 });

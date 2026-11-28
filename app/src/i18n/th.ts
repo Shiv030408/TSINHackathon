@@ -193,6 +193,7 @@ export const th = {
     recordsEmpty: 'ยังไม่มี',
     addRecordPhotos: 'เพิ่มรูป',
     extractRecords: 'สกัด',
+    extracting: 'กำลังสกัด',
     skipRecords: 'ข้าม',
     unverifiedWarn: 'ยืนยันก่อนใช้',
     reviewStep: 'ยืนยัน',

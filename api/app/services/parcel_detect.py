@@ -41,11 +41,11 @@ Rules:
 - width and height must be > 0.02.
 """
 
-# Demo-friendly template when GEMINI_API_KEY is missing (hackathon offline path).
+# Demo-friendly Somchai boxes when GEMINI_API_KEY is missing (matches
+# shared/mock/demo-farm-onboarding.json + Home DEMO_FARM_PARCELS — rice + cassava).
 _FALLBACK_BOXES: list[tuple[float, float, float, float]] = [
-    (0.08, 0.12, 0.38, 0.32),
-    (0.52, 0.18, 0.36, 0.28),
-    (0.18, 0.52, 0.55, 0.34),
+    (0.08, 0.12, 0.38, 0.32),  # plot-rice-1
+    (0.52, 0.18, 0.36, 0.28),  # plot-cassava-1
 ]
 
 

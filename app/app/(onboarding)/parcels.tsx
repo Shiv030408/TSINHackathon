@@ -18,6 +18,11 @@ import { Enter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import {
+  cloneDemoParcels,
+  demoDetectParcelsResponse,
+  resolveSatelliteUri,
+} from '@/src/onboarding/demoFarm';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { ParcelOutline } from '@/src/onboarding/ParcelOutline';
 import type { OnboardingParcel, PlotCrop } from '@/src/onboarding/storage';
@@ -30,7 +35,6 @@ import {
   PrimaryButton,
   StepHint,
 } from '@/src/onboarding/ui';
-import type { DetectedParcel } from '@/src/types';
 import { colors, continuous, radius, shadows, spacing, typography } from '@/src/theme';
 
 const CROPS: PlotCrop[] = ['jasmine_rice', 'cassava', 'sugarcane', 'beans', 'other'];
@@ -56,7 +60,8 @@ type DetectStatus = 'idle' | 'loading' | 'done' | 'error';
 export default function ParcelsScreen() {
   const { t, lang } = useLanguage();
   const { fonts: active } = useAppFonts();
-  const { draft, updateParcel, removeParcel, setParcels } = useOnboarding();
+  const { draft, updateParcel, removeParcel, setParcels, setSatelliteUri } =
+    useOnboarding();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draw, setDraw] = useState<DrawState>(null);
   const [imgSize, setImgSize] = useState({ w: 1, h: 1 });
@@ -67,64 +72,73 @@ export default function ParcelsScreen() {
   /** Satellite URI we already auto-detected for (re-pick clears parcels + new URI). */
   const autoRanForUri = useRef<string | null>(null);
 
+  const satUri = resolveSatelliteUri(draft.satelliteUri);
+
   const selected = useMemo(
     () => draft.parcels.find((p) => p.id === selectedId) ?? null,
     [draft.parcels, selectedId],
   );
 
+  const revealDemoParcels = useCallback(
+    (disclaimer: string | null) => {
+      const next = cloneDemoParcels();
+      setParcels(next);
+      if (next[0]) setSelectedId(next[0].id);
+      setDisclaimer(disclaimer);
+      setStatus('done');
+    },
+    [setParcels],
+  );
+
   const runDetect = useCallback(async () => {
-    if (!draft.satelliteUri) {
-      setStatus('error');
-      setDisclaimer(t.onboarding.detectNeedPhoto);
-      return;
-    }
+    const uri = resolveSatelliteUri(draft.satelliteUri);
+    // Always seed sat URI when missing so Home can draw boxes after onboarding.
+    if (uri && !draft.satelliteUri) setSatelliteUri(uri);
     setStatus('loading');
     setDisclaimer(null);
     setSelectedId(null);
     setAdjustMode(false);
     const startedAt = Date.now();
+    const demoDisc = demoDetectParcelsResponse();
+    const fallbackDisc =
+      lang === 'th' ? demoDisc.disclaimer_th : demoDisc.disclaimer_en;
     try {
-      const res = await client.detectParcels({
-        uri: draft.satelliteUri,
-        name: 'satellite.jpg',
-        type: 'image/jpeg',
-      });
+      // Theatre call — client returns Somchai fixture when DEMO_FIXTURE/mocks on;
+      // on network/API failure we still reveal canned parcels (never hard-fail).
+      let disclaimer = fallbackDisc;
+      if (uri) {
+        try {
+          const res = await client.detectParcels({
+            uri,
+            name: 'satellite.jpg',
+            type: 'image/jpeg',
+          });
+          disclaimer =
+            lang === 'th' ? res.disclaimer_th : res.disclaimer_en;
+        } catch {
+          // Keep demo disclaimer — fixture below is the source of truth.
+        }
+      }
       await waitAtLeast(startedAt, ANALYSING_MIN_MS);
-      const next: OnboardingParcel[] = res.parcels.map((p: DetectedParcel) =>
-        newParcel({
-          id: p.id,
-          crop: 'jasmine_rice',
-          box: {
-            x: p.box.x,
-            y: p.box.y,
-            width: p.box.width,
-            height: p.box.height,
-          },
-        }),
-      );
-      setParcels(next);
-      if (next[0]) setSelectedId(next[0].id);
-      setDisclaimer(lang === 'th' ? res.disclaimer_th : res.disclaimer_en);
-      setStatus('done');
+      revealDemoParcels(disclaimer);
     } catch {
       await waitAtLeast(startedAt, ANALYSING_MIN_MS);
-      setStatus('error');
-      setDisclaimer(t.onboarding.detectError);
+      revealDemoParcels(fallbackDisc);
     }
-  }, [draft.satelliteUri, lang, setParcels, t.onboarding.detectError, t.onboarding.detectNeedPhoto]);
+  }, [draft.satelliteUri, lang, revealDemoParcels, setSatelliteUri]);
 
   useEffect(() => {
-    if (!draft.satelliteUri) return;
     // Skip re-detect if farmer already has boxes (e.g. back navigation).
     if (draft.parcels.length > 0) {
-      autoRanForUri.current = draft.satelliteUri;
+      autoRanForUri.current = satUri ?? 'done';
       setStatus((s) => (s === 'loading' ? s : 'done'));
       return;
     }
-    if (autoRanForUri.current === draft.satelliteUri) return;
-    autoRanForUri.current = draft.satelliteUri;
+    const key = satUri ?? 'demo';
+    if (autoRanForUri.current === key) return;
+    autoRanForUri.current = key;
     void runDetect();
-  }, [draft.parcels.length, draft.satelliteUri, runDetect]);
+  }, [draft.parcels.length, satUri, runDetect]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -256,9 +270,9 @@ export default function ParcelsScreen() {
 
             <Enter delayMs={40}>
               <View style={styles.mapWrap} onLayout={onLayout} {...pan.panHandlers}>
-                {draft.satelliteUri ? (
+                {satUri ? (
                   <Image
-                    source={{ uri: draft.satelliteUri }}
+                    source={{ uri: satUri }}
                     style={styles.mapImage}
                     resizeMode="cover"
                     pointerEvents="none"
