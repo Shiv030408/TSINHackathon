@@ -15,19 +15,30 @@ export function getStrings(lang: Lang): Strings {
   return catalogs[lang];
 }
 
+/** True when the string contains Thai script characters. */
+export function containsThai(text: string | null | undefined): boolean {
+  return /[\u0E00-\u0E7F]/.test(text ?? '');
+}
+
 /**
- * Prefer the active language field; fall back to the other when empty.
- * When lang==='en', uses English first then Thai; when 'th', Thai then English.
+ * Prefer the active language field.
+ * When lang==='en', never return Thai-script text — use English, or '' if missing
+ * (callers may synthesize a structured English fallback).
+ * When lang==='th', prefer Thai then English.
  */
 export function localize(
   lang: Lang,
   enText: string | null | undefined,
   thText: string | null | undefined,
 ): string {
-  const en = (enText ?? '').trim();
-  const th = (thText ?? '').trim();
-  if (lang === 'en') return en || th;
-  return th || en;
+  const english = (enText ?? '').trim();
+  const thai = (thText ?? '').trim();
+  if (lang === 'en') {
+    if (english) return english;
+    if (thai && !containsThai(thai)) return thai;
+    return '';
+  }
+  return thai || english;
 }
 
 export { en, th };

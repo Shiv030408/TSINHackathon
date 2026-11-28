@@ -21,6 +21,7 @@ type LanguageContextValue = {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
+  // English is the product default; Thai only after an explicit toggle.
   const [lang, setLang] = useState<Lang>('en');
 
   const toggleLang = useCallback(() => {

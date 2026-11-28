@@ -15,8 +15,8 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { StatTile } from '@/src/components/StatTile';
+import { containsThai, localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { localize } from '@/src/i18n';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type {
   AffordabilityResult,
@@ -24,6 +24,9 @@ import type {
   FarmerSummary,
   InsightsResponse,
 } from '@/src/types';
+
+const DEFAULT_AFFORD_ITEM_EN = 'Walk-behind tractor';
+const DEFAULT_AFFORD_ITEM_TH = 'รถไถเดินตาม';
 
 const formatMonth = (month: string, lang: 'en' | 'th') => {
   const [year, number] = month.split('-').map(Number);
@@ -42,11 +45,21 @@ export default function HomeScreen() {
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [item, setItem] = useState('รถไถเดินตาม');
+  const [item, setItem] = useState(DEFAULT_AFFORD_ITEM_EN);
   const [cost, setCost] = useState('45000');
   const [afford, setAfford] = useState<AffordabilityResult | null>(null);
   const [affordError, setAffordError] = useState<string | null>(null);
   const [checkingAfford, setCheckingAfford] = useState(false);
+
+  // Keep the demo afford item aligned with the active language until the user edits it.
+  useEffect(() => {
+    setItem((prev) => {
+      if (prev === DEFAULT_AFFORD_ITEM_EN || prev === DEFAULT_AFFORD_ITEM_TH) {
+        return lang === 'en' ? DEFAULT_AFFORD_ITEM_EN : DEFAULT_AFFORD_ITEM_TH;
+      }
+      return prev;
+    });
+  }, [lang]);
 
   const load = useCallback(async () => {
     try {
@@ -134,11 +147,19 @@ export default function HomeScreen() {
       <Card style={styles.chartCard}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>{t.home.cashflowTitle}</Text>
-          <Text style={styles.source}>{insights.source === 'llm' ? t.home.updated : t.home.backupData}</Text>
+          <Text style={styles.source}>
+            {insights.source === 'llm' ? t.home.updated : t.home.backupData}
+          </Text>
         </View>
         <View style={styles.legend}>
-          <View style={styles.legendItem}><View style={styles.incomeDot} /><Text style={styles.legendText}>{t.home.income}</Text></View>
-          <View style={styles.legendItem}><View style={styles.expenseDot} /><Text style={styles.legendText}>{t.home.expenses}</Text></View>
+          <View style={styles.legendItem}>
+            <View style={styles.incomeDot} />
+            <Text style={styles.legendText}>{t.home.income}</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={styles.expenseDot} />
+            <Text style={styles.legendText}>{t.home.expenses}</Text>
+          </View>
         </View>
         <View style={styles.chart}>
           {insights.cashflow_6m.map((month) => (
@@ -146,11 +167,19 @@ export default function HomeScreen() {
               <View style={styles.bars}>
                 <View
                   accessibilityLabel={`${t.home.income} ${month.income_thb} ${t.home.baht}`}
-                  style={[styles.bar, styles.incomeBar, { height: Math.max(3, (month.income_thb / maxFlow) * 72) }]}
+                  style={[
+                    styles.bar,
+                    styles.incomeBar,
+                    { height: Math.max(3, (month.income_thb / maxFlow) * 72) },
+                  ]}
                 />
                 <View
                   accessibilityLabel={`${t.home.expenses} ${month.expenses_thb} ${t.home.baht}`}
-                  style={[styles.bar, styles.expenseBar, { height: Math.max(3, (month.expenses_thb / maxFlow) * 72) }]}
+                  style={[
+                    styles.bar,
+                    styles.expenseBar,
+                    { height: Math.max(3, (month.expenses_thb / maxFlow) * 72) },
+                  ]}
                 />
               </View>
               <Text style={styles.monthLabel}>{formatMonth(month.month, lang)}</Text>
@@ -169,15 +198,18 @@ export default function HomeScreen() {
           const title = localize(lang, card.title_en, card.title_th);
           const body = localize(lang, card.body_en, card.body_th);
           const action = localize(lang, card.action_en, card.action_th);
+          const showAction = Boolean(action) && !(lang === 'en' && containsThai(action));
           return (
             <Card key={card.id}>
               <View style={styles.cardHeading}>
                 <View style={[styles.priorityDot, card.priority === 1 && styles.priorityHigh]} />
-                <Text style={styles.cardTitle}>{title}</Text>
+                <Text style={styles.cardTitle}>
+                  {title || (lang === 'en' ? card.type.replace(/_/g, ' ') : card.title_th)}
+                </Text>
               </View>
               <Text style={styles.cardBody}>{body}</Text>
               {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
-              {action ? <Text style={styles.action}>{action}</Text> : null}
+              {showAction ? <Text style={styles.action}>{action}</Text> : null}
             </Card>
           );
         })}
@@ -209,17 +241,45 @@ export default function HomeScreen() {
           accessibilityRole="button"
           onPress={() => void submitAfford()}
           disabled={checkingAfford}
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed, checkingAfford && styles.buttonDisabled]}
+          style={({ pressed }) => [
+            styles.button,
+            pressed && styles.buttonPressed,
+            checkingAfford && styles.buttonDisabled,
+          ]}
         >
-          {checkingAfford ? <ActivityIndicator color={colors.white} /> : <Text style={styles.buttonText}>{t.home.affordButton}</Text>}
+          {checkingAfford ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.buttonText}>{t.home.affordButton}</Text>
+          )}
         </Pressable>
-        {affordError ? <Text accessibilityRole="alert" style={styles.errorText}>{affordError}</Text> : null}
+        {affordError ? (
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            {affordError}
+          </Text>
+        ) : null}
         {afford ? (
-          <View style={[styles.verdict, afford.verdict === 'yes' ? styles.verdictYes : afford.verdict === 'no' ? styles.verdictNo : styles.verdictWait]}>
+          <View
+            style={[
+              styles.verdict,
+              afford.verdict === 'yes'
+                ? styles.verdictYes
+                : afford.verdict === 'no'
+                  ? styles.verdictNo
+                  : styles.verdictWait,
+            ]}
+          >
             <Text style={styles.verdictTitle}>
-              {afford.verdict === 'yes' ? t.home.verdictYes : afford.verdict === 'wait' ? `${t.home.verdictWait} ${afford.best_month_to_buy ?? ''}` : t.home.verdictNo}
+              {afford.verdict === 'yes'
+                ? t.home.verdictYes
+                : afford.verdict === 'wait'
+                  ? `${t.home.verdictWait} ${afford.best_month_to_buy ?? ''}`
+                  : t.home.verdictNo}
             </Text>
-            <Text style={styles.cardBody}>{localize(lang, afford.reasoning_en, afford.reasoning_th)}</Text>
+            <Text style={styles.cardBody}>
+              {localize(lang, afford.reasoning_en, afford.reasoning_th) ||
+                (lang === 'en' ? afford.reasoning_en : afford.reasoning_th)}
+            </Text>
           </View>
         ) : null}
       </Card>
@@ -230,7 +290,16 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
-  badge: { alignSelf: 'flex-start', backgroundColor: colors.surface, color: colors.textMuted, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: 6, overflow: 'hidden', fontSize: 12 },
+  badge: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surface,
+    color: colors.textMuted,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+    fontSize: 12,
+  },
   title: { ...typography.title },
   sub: { ...typography.caption },
   row: { flexDirection: 'row', gap: spacing.sm },
@@ -243,7 +312,12 @@ const styles = StyleSheet.create({
   legendText: { ...typography.caption, fontSize: 12 },
   incomeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary },
   expenseDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
-  chart: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs, paddingTop: spacing.sm },
+  chart: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    paddingTop: spacing.sm,
+  },
   monthColumn: { flex: 1, alignItems: 'center', gap: 5 },
   bars: { height: 76, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   bar: { width: 11, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
@@ -258,12 +332,28 @@ const styles = StyleSheet.create({
   cardTitle: { ...typography.subtitle, flex: 1 },
   cardBody: { ...typography.body, color: colors.textMuted },
   action: { ...typography.caption, color: colors.primary, fontWeight: '600' },
-  input: { minHeight: 46, borderColor: colors.border, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: spacing.md, color: colors.text, backgroundColor: colors.white, fontSize: 15 },
+  input: {
+    minHeight: 46,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    color: colors.text,
+    backgroundColor: colors.white,
+    fontSize: 15,
+  },
   costRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   currencyPrefix: { ...typography.subtitle, color: colors.textMuted },
   costInput: { flex: 1 },
   bahtLabel: { ...typography.caption },
-  button: { minHeight: 46, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary, paddingHorizontal: spacing.md },
+  button: {
+    minHeight: 46,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.md,
+  },
   buttonPressed: { opacity: 0.82 },
   buttonDisabled: { opacity: 0.65 },
   buttonText: { color: colors.white, fontWeight: '700', fontSize: 15 },

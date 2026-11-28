@@ -1873,6 +1873,7 @@
     {
       "id": "buyer-mill-bangkok",
       "name": "โรงสีกรุงเทพเจริญ",
+      "name_en": "Bangkok Charoen Mill",
       "type": "mill",
       "distance_km": 80,
       "offer_thb_per_kg": 15.8,
@@ -1885,6 +1886,7 @@
     {
       "id": "buyer-coop-ubon",
       "name": "สหกรณ์การเกษตรอุบล",
+      "name_en": "Ubon Agricultural Coop",
       "type": "cooperative",
       "distance_km": 12,
       "offer_thb_per_kg": 14.2,
@@ -1897,6 +1899,7 @@
     {
       "id": "buyer-middle-local",
       "name": "พ่อค้าคนกลางบ้านดอน",
+      "name_en": "Ban Don middleman",
       "type": "middleman",
       "distance_km": 2,
       "offer_thb_per_kg": 13.5,
@@ -1909,6 +1912,7 @@
     {
       "id": "buyer-mill-korat",
       "name": "โรงสีโคราชทอง",
+      "name_en": "Korat Thong Mill",
       "type": "mill",
       "distance_km": 36,
       "offer_thb_per_kg": 14.0,

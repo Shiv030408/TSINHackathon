@@ -8,7 +8,7 @@ import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { StatTile } from '@/src/components/StatTile';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { localize } from '@/src/i18n';
+import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { colors, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
@@ -54,8 +54,8 @@ export default function AssetsScreen() {
         </Card>
       ))}
       {data.items.map((item) => {
-        const name = localize(lang, item.name_en, item.name);
-        const note = localize(lang, item.note_en, item.note_th);
+        const name = assetDisplayName(item, lang);
+        const note = assetDisplayNote(item, lang);
         return (
           <Card key={item.id}>
             <Text style={styles.cardTitle}>{name}</Text>
