@@ -16,6 +16,11 @@ export const en = {
     fieldsArea: '{fields} fields · {rai} rai',
     statusReady: 'Farm overview',
     noSatellite: 'Add farm photo',
+    alertTitle: 'Watch',
+    nextExpense: '{label} · {date}',
+    shortBy: 'Short ฿{amount}',
+    covered: 'Covered',
+    tipsTitle: 'Tips',
   },
   harvest: {
     title: 'Harvest',
