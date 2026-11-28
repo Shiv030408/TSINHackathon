@@ -44,6 +44,6 @@ const styles = StyleSheet.create({
   },
   sub: {
     ...typography.caption,
-    color: colors.textMuted,
+    color: colors.textSecondary,
   },
 });

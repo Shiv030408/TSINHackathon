@@ -1,23 +1,22 @@
 import { StyleSheet, Text, TextStyle } from 'react-native';
 
 import { useLanguage } from '../i18n/LanguageContext';
-import { colors, typography } from '../theme';
+import { colors, formatThb, typography } from '../theme';
 
 type Props = {
   amount: number;
   style?: TextStyle;
 };
 
-/** Formats integer THB as ฿12,500 — tabular nums for trust. */
+/** Formats integer THB as ฿12,500 — tabular nums; negatives as −฿600. */
 export function Money({ amount, style }: Props) {
   const { lang } = useLanguage();
-  const locale = lang === 'en' ? 'en-US' : 'th-TH';
-  const formatted = new Intl.NumberFormat(locale).format(Math.round(amount));
+  const formatted = formatThb(amount, lang);
   return (
     <Text
-      style={[styles.money, style]}
+      style={[styles.money, amount < 0 && styles.negative, style]}
       accessibilityLabel={`${formatted} THB`}>
-      ฿{formatted}
+      {formatted}
     </Text>
   );
 }
@@ -26,5 +25,8 @@ const styles = StyleSheet.create({
   money: {
     ...typography.money,
     color: colors.primary,
+  },
+  negative: {
+    color: colors.danger,
   },
 });

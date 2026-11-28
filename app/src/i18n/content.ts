@@ -42,10 +42,25 @@ export function buyerDisplayName(o: OfferBreakdown, lang: Lang): string {
   return text || o.buyer_name;
 }
 
+const CROP_LABEL: Record<string, { en: string; th: string }> = {
+  jasmine_rice: { en: 'Jasmine rice', th: 'ข้าวหอมมะลิ' },
+  cassava: { en: 'Cassava', th: 'มันสำปะหลัง' },
+  sugarcane: { en: 'Sugarcane', th: 'อ้อย' },
+};
+
+/** Display name for crop API keys (never show raw jasmine_rice). */
+export function cropDisplayName(crop: string, lang: Lang): string {
+  const known = CROP_LABEL[crop];
+  if (known) return known[lang];
+  const spaced = crop.replace(/_/g, ' ').trim();
+  if (!spaced) return crop;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 export function harvestExplanation(p: HarvestPrediction, lang: Lang): string {
   const text = localize(lang, p.explanation_en, p.explanation_th);
   if (lang === 'en' && (!text || containsThai(text))) {
-    const crop = p.crop.replace(/_/g, ' ');
+    const crop = cropDisplayName(p.crop, 'en');
     return `${p.area_rai} rai of ${crop}; harvest ${p.expected_harvest_date}; expected ~${p.yield_kg.expected} kg.`;
   }
   return text;

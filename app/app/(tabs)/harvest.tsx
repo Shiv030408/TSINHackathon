@@ -11,9 +11,9 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
-import { harvestExplanation } from '@/src/i18n/content';
+import { cropDisplayName, harvestExplanation } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, fonts, radius, spacing, typography } from '@/src/theme';
+import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
 
 // Seed data is anchored to this date (end of the 90-day price history), matching
@@ -78,28 +78,56 @@ const kgText = (n: number, lang: Lang) =>
     : `${fmt(n)} ${L[lang].kg}`;
 
 function RangeBar({ range, color }: { range: Range; color: string }) {
-  const max = range.high * 1.1 || 1;
+  // Scale from 0 → high so band width is proportional to the real low–high span.
+  const max = Math.max(range.high, range.expected, range.low, 1) * 1.08;
+  const leftPct = Math.min(100, Math.max(0, (range.low / max) * 100));
+  const widthPct = Math.min(
+    100 - leftPct,
+    Math.max(4, ((range.high - range.low) / max) * 100),
+  );
+  const markerPct = Math.min(100, Math.max(0, (range.expected / max) * 100));
   return (
     <View style={styles.track}>
       <View
         style={[
           styles.band,
           {
-            left: `${(range.low / max) * 100}%`,
-            width: `${((range.high - range.low) / max) * 100}%`,
-            backgroundColor: color + '55',
+            left: `${leftPct}%`,
+            width: `${widthPct}%`,
+            backgroundColor: `${color}66`,
           },
         ]}
       />
-      <View style={[styles.marker, { left: `${(range.expected / max) * 100}%`, backgroundColor: color }]} />
+      <View
+        style={[
+          styles.marker,
+          { left: `${markerPct}%`, backgroundColor: color },
+        ]}
+      />
     </View>
   );
+}
+
+function formatHarvestDate(iso: string, lang: Lang): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d));
 }
 
 function HarvestCard({ p }: { p: HarvestPrediction }) {
   const { lang, t } = useLanguage();
   const l = L[lang];
-  const c = CROP[p.crop] ?? { icon: '🌱', th: p.crop, en: p.crop, color: colors.primary };
+  const known = CROP[p.crop];
+  const c = known ?? {
+    icon: '🌱',
+    th: cropDisplayName(p.crop, 'th'),
+    en: cropDisplayName(p.crop, 'en'),
+    color: colors.primary,
+  };
   const name = lang === 'th' ? c.th : c.en;
   const days = daysBetween(DEMO_TODAY, p.expected_harvest_date);
   return (
@@ -109,7 +137,8 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
         <View style={{ flex: 1 }}>
           <Text style={styles.cropName}>{name}</Text>
           <Text style={styles.caption}>
-            {p.area_rai} {t.harvest.rai} · {t.harvest.harvestDate} {p.expected_harvest_date}
+            {p.area_rai} {t.harvest.rai} · {t.harvest.harvestDate}{' '}
+            {formatHarvestDate(p.expected_harvest_date, lang)}
           </Text>
         </View>
         <View style={[styles.badge, { backgroundColor: c.color }]}>
@@ -130,7 +159,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
       </Text>
       <Money amount={p.income_thb.expected} style={styles.income} />
       <Text style={styles.caption}>
-        {l.range} ฿{fmt(p.income_thb.low)} – ฿{fmt(p.income_thb.high)}
+        {l.range} {formatThb(p.income_thb.low, lang)} – {formatThb(p.income_thb.high, lang)}
       </Text>
 
       <Text style={styles.explain}>{harvestExplanation(p, lang)}</Text>
@@ -202,19 +231,35 @@ export default function HarvestScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
-  caption: { ...typography.caption },
+  content: {
+    padding: spacing.md,
+    gap: spacing.md,
+    paddingBottom: layout.scrollBottomClearance,
+    paddingRight: spacing.md + 56,
+  },
+  caption: { ...typography.caption, color: colors.textSecondary },
   header: { borderRadius: radius.xl, padding: spacing.lg },
-  headerLabel: { color: colors.accentSoft, fontSize: 14, fontFamily: fonts.sansMedium },
+  headerLabel: {
+    color: colors.accentSoft,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    fontFamily: fonts.sansSemi,
+  },
   headerValue: { color: colors.textOnPrimary, fontSize: 32, marginTop: spacing.xs, fontFamily: fonts.money },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
   icon: { fontSize: 36 },
   cropName: { ...typography.subtitle, fontSize: 18 },
   strong: { ...typography.body, fontFamily: fonts.sansBold },
-  label: { ...typography.body, fontFamily: fonts.sansSemi, marginTop: spacing.sm, color: colors.textMuted },
+  label: {
+    ...typography.body,
+    fontFamily: fonts.sansSemi,
+    marginTop: spacing.sm,
+    color: colors.textSecondary,
+  },
   income: { fontSize: 24 },
-  explain: { ...typography.caption, marginTop: spacing.sm, lineHeight: 20 },
+  explain: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 20 },
   badge: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   badgeText: { color: colors.white, fontFamily: fonts.sansBold, fontSize: 13 },
   track: { height: 12, backgroundColor: colors.surface, borderRadius: 6, overflow: 'hidden' },
