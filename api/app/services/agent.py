@@ -531,19 +531,21 @@ def _template_reply(
         month = afford.get("best_month_to_buy")
         reason_th = afford.get("reasoning_th") or ""
         reason_en = afford.get("reasoning_en") or ""
+        the_item = item_en if item_en == "this item" else f"the {item_en}"
         if verdict == "yes":
             th = f"ซื้อ{item} ฿{cost:,} ได้ครับ {reason_th}".strip()
-            en = f"Yes, you can buy {item_en} for ฿{cost:,}. {reason_en}".strip()
+            en = f"Yes, you can buy {the_item} for ฿{cost:,}. {reason_en}".strip()
         elif verdict == "wait":
+            # Thai has no full stop: separate sentences with a space.
             when = f" รอถึง {month}" if month else ""
-            th = f"ยังไม่ควรซื้อ{item} ตอนนี้ครับ{when}. {reason_th}".strip()
+            th = f"ยังไม่ควรซื้อ{item}ตอนนี้ครับ{when} {reason_th}".strip()
             en = (
-                f"Wait on {'' if item_en == 'this item' else 'the '}{item_en} (฿{cost:,})"
+                f"Wait on {the_item} (฿{cost:,})"
                 f"{(' until ' + month) if month else ''}. {reason_en}"
             ).strip()
         else:
-            th = f"ตอนนี้ซื้อ{item}ไม่ได้ครับ. {reason_th}".strip()
-            en = f"Not affordable for {item_en} (฿{cost:,}) right now. {reason_en}".strip()
+            th = f"ตอนนี้ยังซื้อ{item}ไม่ได้ครับ {reason_th}".strip()
+            en = f"You can't afford {the_item} (฿{cost:,}) right now. {reason_en}".strip()
         return th, en
 
     if "compare_prices" in used_tools and "get_harvest" not in used_tools:
