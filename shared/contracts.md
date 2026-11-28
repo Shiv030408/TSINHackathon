@@ -1,0 +1,99 @@
+# HarvestLens — Shared API Contracts
+
+There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in **THB (integers)**, area in **rai**, weight in **kg**, dates as `YYYY-MM-DD`.
+
+## Data model (Supabase tables = seed.json keys)
+
+| Table | Key fields |
+|---|---|
+| `farmers` | id, name, province, household_size, cash_on_hand_thb, savings_thb, debt_thb |
+| `plots` | id, farmer_id, crop (`jasmine_rice` \| `cassava` \| `sugarcane`), area_rai, planted_on, condition (`good` \| `average` \| `poor`) |
+| `assets` | id, farmer_id, type (`land` \| `equipment` \| `livestock` \| `crop`), name, quantity, unit_value_thb, purchase_year, useful_life_years |
+| `transactions` | id, farmer_id, date, kind (`income` \| `expense`), category, amount_thb, recurring (`none` \| `monthly` \| `yearly`) |
+| `market_prices` | crop, date, price_thb_per_kg (90 days of history + 60 days of mocked forecast) |
+| `buyers` | id, name, type (`mill` \| `middleman` \| `cooperative`), distance_km, offer_thb_per_kg, crop, commission_pct, fixed_fees_thb, quality_deduction_pct, days_to_payment |
+| `upcoming_expenses` | id, farmer_id, due_date, label, amount_thb (e.g. school fees, fertiliser, loan repayment) |
+
+## Endpoints
+
+| Method & path | Owner | Returns |
+|---|---|---|
+| `GET /health` | T1 | `{ ok: true }` |
+| `GET /farmers/{id}/summary` | T1 | farmer profile + cash, savings, debt |
+| `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
+| `GET /assets/{id}` | T3 | `AssetOverview` |
+| `POST /fairprice/compare` | T4 | `FairPriceResult` |
+| `GET /insights/{id}` | T2 | `InsightsResponse` |
+| `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
+| `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[] }` for `{ farmer_id, message }` |
+| `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en }` (multipart audio upload) |
+
+## Response shapes
+
+```ts
+type HarvestPrediction = {
+  plot_id: string; crop: string; area_rai: number;
+  expected_harvest_date: string;
+  yield_kg: { low: number; expected: number; high: number };
+  forecast_price_thb_per_kg: number;
+  income_thb: { low: number; expected: number; high: number };
+  explanation_th: string;
+};
+
+type AssetOverview = {
+  total_value_thb: number;
+  by_type: { type: "land" | "equipment" | "livestock" | "crop"; value_thb: number }[];
+  items: { id: string; name: string; type: string; quantity: number; value_thb: number; note_th?: string }[];
+  net_worth_thb: number;  // total assets + cash + savings - debt
+};
+
+type FairPriceRequest = {
+  crop: string; quantity_kg: number;
+  transport_cost_per_km_thb?: number;   // default 12
+  truck_capacity_kg?: number;           // default 5000
+  buyer_ids?: string[];                 // default: all buyers for that crop
+};
+
+type OfferBreakdown = {
+  buyer_id: string; buyer_name: string;
+  offer_thb_per_kg: number;
+  gross_thb: number; transport_thb: number; commission_thb: number;
+  fixed_fees_thb: number; quality_deduction_thb: number;
+  net_thb: number; net_thb_per_kg: number;
+  days_to_payment: number; rank: number;
+  reason_codes: string[];   // e.g. ["HIGHEST_NET", "FAR_DISTANCE", "SLOW_PAYMENT"]
+};
+
+type FairPriceResult = {
+  best_buyer_id: string;
+  offers: OfferBreakdown[];               // sorted by rank
+  extra_vs_worst_thb: number;
+  extra_vs_highest_headline_thb: number;  // "the highest sticker price isn't the best deal"
+  summary_th: string;                     // filled by the T4 router via LLM; engine leaves it ""
+};
+
+type InsightCard = {
+  id: string;
+  type: "sell_timing" | "savings" | "affordability" | "upcoming_expense" | "cashflow_warning";
+  priority: 1 | 2 | 3;
+  title_th: string; body_th: string;
+  title_en: string; body_en: string;
+  amount_thb?: number;
+  action_th?: string;
+};
+
+type InsightsResponse = {
+  cashflow_6m: { month: string; income_thb: number; expenses_thb: number; balance_thb: number }[];
+  suggested_monthly_saving_thb: number;
+  cards: InsightCard[];
+  generated_at: string;
+  source: "llm" | "cached";
+};
+
+type AffordabilityResult = {
+  item: string; cost_thb: number;
+  verdict: "yes" | "wait" | "no";
+  best_month_to_buy?: string;
+  reasoning_th: string; reasoning_en: string;
+};
+```

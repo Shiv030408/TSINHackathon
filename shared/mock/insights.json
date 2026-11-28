@@ -1,0 +1,57 @@
+{
+  "cashflow_6m": [
+    { "month": "2025-12", "income_thb": 5000, "expenses_thb": 8200, "balance_thb": 5000 },
+    { "month": "2026-01", "income_thb": 87000, "expenses_thb": 18500, "balance_thb": 73500 },
+    { "month": "2026-02", "income_thb": 3000, "expenses_thb": 25000, "balance_thb": 51500 },
+    { "month": "2026-03", "income_thb": 3000, "expenses_thb": 9500, "balance_thb": 45000 },
+    { "month": "2026-04", "income_thb": 3000, "expenses_thb": 8800, "balance_thb": 39200 },
+    { "month": "2026-05", "income_thb": 3000, "expenses_thb": 9200, "balance_thb": 33000 }
+  ],
+  "suggested_monthly_saving_thb": 4500,
+  "cards": [
+    {
+      "id": "card-school-fees",
+      "type": "upcoming_expense",
+      "priority": 1,
+      "title_th": "ค่าเทอมกุมภาพันธ์ใกล้ถึง",
+      "body_th": "ค่าเทอมลูก ฿18,000 ครบกำหนด ก.พ. — เงินสดตอนนี้เหลือแค่ ฿8,200 ควรกันเงินจากขายข้าวมกราคมไว้",
+      "title_en": "School fees due in February",
+      "body_en": "฿18,000 school fees are due in Feb. Cash on hand is only ฿8,200 — set aside rice sale income from January.",
+      "amount_thb": 18000,
+      "action_th": "กันเงินจากขายข้าวไว้ ฿18,000"
+    },
+    {
+      "id": "card-sell-timing",
+      "type": "sell_timing",
+      "priority": 2,
+      "title_th": "ขายข้าวมกราคมได้ราคาดี",
+      "body_th": "ราคาคาดการณ์กลางม.ค. อยู่ที่ ฿14.5/กก. สูงกว่าเดือนถัดไปเล็กน้อย และคุณต้องการเงินสำหรับค่าเทอม",
+      "title_en": "January is a good rice sell window",
+      "body_en": "Mid-January forecast is ฿14.5/kg — slightly better than later months, and you need cash for school fees.",
+      "action_th": "วางแผนขายหลังเกี่ยวทันที"
+    },
+    {
+      "id": "card-savings",
+      "type": "savings",
+      "priority": 2,
+      "title_th": "แนะนำออมเดือนละ ฿4,500",
+      "body_th": "ออมเดือนละ ฿4,500 จะครอบคลุมค่าใช้จ่ายใหญ่ครั้งถัดไปและมีกันชน 1 เดือน",
+      "title_en": "Suggested monthly saving ฿4,500",
+      "body_en": "Saving ฿4,500/month covers the next big expense plus a 1-month buffer.",
+      "amount_thb": 4500,
+      "action_th": "ตั้งเป้าออมหลังขายข้าว"
+    },
+    {
+      "id": "card-cashflow",
+      "type": "cashflow_warning",
+      "priority": 1,
+      "title_th": "กุมภาพันธ์เงินอาจตึง",
+      "body_th": "หลังจ่ายค่าเทอมและคืนเงินกู้บางส่วน ยอดคงเหลืออาจต่ำสุดในรอบ 6 เดือน",
+      "title_en": "February cash is tight",
+      "body_en": "After school fees and a loan installment, February may be your lowest balance month.",
+      "action_th": "อย่าใช้เงินขายข้าวหมดในมกราคม"
+    }
+  ],
+  "generated_at": "2025-11-28T10:00:00Z",
+  "source": "cached"
+}
