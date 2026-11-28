@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, continuous, radius, spacing } from '../theme';
 import { getStrings, type Lang, type Strings } from './index';
@@ -97,33 +97,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    padding: 3,
+    padding: 2,
     borderRadius: radius.pill,
     ...continuous,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
-    backgroundColor: colors.bgElevated,
+    backgroundColor: colors.surfaceMuted,
   },
   chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: radius.pill,
     ...continuous,
-    minWidth: 36,
-    minHeight: 30,
+    minWidth: 40,
+    minHeight: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.bgElevated,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOpacity: 0.12,
+        shadowRadius: 3,
+        shadowOffset: { width: 0, height: 1 },
+      },
+      default: { elevation: 1 },
+    }),
   },
   label: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: -0.08,
     color: colors.textSecondary,
   },
   labelActive: {
-    color: colors.textOnPrimary,
+    color: colors.text,
   },
 });

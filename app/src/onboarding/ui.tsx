@@ -17,6 +17,7 @@ type PrimaryButtonProps = {
   disabled?: boolean;
 };
 
+/** Prominent filled button — one per view (buttons.md › Style). */
 export function PrimaryButton({ label, onPress, disabled }: PrimaryButtonProps) {
   const { fonts: active } = useAppFonts();
   return (
@@ -99,6 +100,17 @@ export function ChoiceChip({ label, selected, onPress, glyph, style }: ChoiceChi
   );
 }
 
+/** Optional page dots for the 3-step onboarding flow. */
+export function ProgressDots({ step, total = 3 }: { step: number; total?: number }) {
+  return (
+    <View style={styles.dots} accessibilityRole="progressbar">
+      {Array.from({ length: total }, (_, i) => (
+        <View key={i} style={[styles.dot, i === step && styles.dotActive]} />
+      ))}
+    </View>
+  );
+}
+
 export function OnboardingShell({
   children,
   footer,
@@ -139,7 +151,7 @@ const styles = StyleSheet.create({
   },
   primary: {
     minHeight: Math.max(touchTarget + 12, 56),
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     ...continuous,
     backgroundColor: colors.primary,
     alignItems: 'center',
@@ -148,8 +160,9 @@ const styles = StyleSheet.create({
     ...shadows.soft,
   },
   primaryLabel: {
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 17,
+    lineHeight: 22,
+    letterSpacing: -0.4,
     color: colors.textOnPrimary,
   },
   ghost: {
@@ -159,16 +172,16 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   ghostLabel: {
-    fontSize: 16,
+    fontSize: 17,
     lineHeight: 22,
     color: colors.textSecondary,
   },
   chip: {
     minHeight: Math.max(touchTarget + 8, 52),
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     ...continuous,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: colors.borderSoft,
     backgroundColor: colors.bgElevated,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
@@ -184,7 +197,7 @@ const styles = StyleSheet.create({
   chipLabel: {
     ...typography.subtitle,
     fontSize: 17,
-    lineHeight: 24,
+    lineHeight: 22,
     flex: 1,
   },
   chipLabelSelected: {
@@ -194,7 +207,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    ...continuous,
+    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -202,11 +216,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   glyphText: {
-    fontSize: 16,
+    fontSize: 15,
     color: colors.primary,
   },
   glyphTextSelected: {
     color: colors.textOnPrimary,
+  },
+  dots: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.surfaceMuted,
+  },
+  dotActive: {
+    backgroundColor: colors.primary,
+    width: 20,
   },
   pressed: {
     opacity: 0.88,

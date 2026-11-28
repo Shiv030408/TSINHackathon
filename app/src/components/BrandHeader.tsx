@@ -11,7 +11,10 @@ type Props = {
   showBrand?: boolean;
 };
 
-/** One-composition screen header: brand + title + supporting line. */
+/**
+ * Large-title style header — brand is a quiet signal; title is Title 1 scale
+ * (typography.md › Conveying hierarchy; branding.md: brand defers to content).
+ */
 export function BrandHeader({ title, subtitle, showBrand = true }: Props) {
   const { t } = useLanguage();
   const { fonts: active } = useAppFonts();
@@ -22,45 +25,50 @@ export function BrandHeader({ title, subtitle, showBrand = true }: Props) {
         <View style={styles.brandRow}>
           <View style={styles.brandMark} />
           <Text
-            style={[styles.brand, { fontFamily: active.displayBold }]}
+            style={[styles.brand, { fontFamily: active.sansSemi }]}
             accessibilityRole="header">
             {t.appName}
           </Text>
         </View>
       ) : null}
-      <Text style={[styles.title, { fontFamily: active.display }]}>{title}</Text>
-      {subtitle ? <Text style={styles.sub}>{subtitle}</Text> : null}
+      <Text style={[styles.title, { fontFamily: active.displayBold }]}>{title}</Text>
+      {subtitle ? (
+        <Text style={[styles.sub, { fontFamily: active.sans }]}>{subtitle}</Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm, marginBottom: spacing.xs },
+  wrap: { gap: spacing.xs, marginBottom: spacing.xs },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    marginBottom: 2,
   },
   brandMark: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: radius.pill,
     ...continuous,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.primary,
   },
   brand: {
-    fontSize: 12,
-    letterSpacing: 1.6,
-    textTransform: 'uppercase',
-    color: colors.accentDeep,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: 0.2,
+    color: colors.textSecondary,
   },
   title: {
     ...typography.title,
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: 0.36,
   },
   sub: {
     ...typography.caption,
     color: colors.textMuted,
+    marginTop: 2,
   },
 });

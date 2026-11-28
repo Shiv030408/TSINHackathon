@@ -1,58 +1,72 @@
-/** HarvestLens visual tokens — premium Thai farm finance (deep rice-green + restrained straw gold). */
+/**
+ * HarvestLens visual tokens — Apple HIG-inspired (iOS finance calm).
+ *
+ * Semantic roles mirror UIKit dynamic colors (grouped backgrounds, label
+ * hierarchy) while keeping HarvestLens rice-green as the single accent.
+ * See apple-design-skill: color.md › System colors, typography.md › iOS,
+ * layout.md › Guides and safe areas, buttons.md › 44×44.
+ */
 import { Platform } from 'react-native';
 
 export const colors = {
-  /** Warm parchment paper — 60% surface (calm fintech-farm) */
-  bg: '#F3F5F0',
+  /** Grouped system background — content layer (60%) */
+  bg: '#F2F2F7',
   bgElevated: '#FFFFFF',
-  surface: '#E8EEE4',
-  surfaceMuted: '#D8E0D4',
-  border: '#C5D0C2',
-  borderSoft: 'rgba(12, 28, 18, 0.08)',
+  /** secondarySystemGroupedBackground */
+  surface: '#FFFFFF',
+  surfaceMuted: '#E5E5EA',
+  /** Separators */
+  border: '#C6C6C8',
+  borderSoft: 'rgba(60, 60, 67, 0.12)',
+  separator: 'rgba(60, 60, 67, 0.29)',
 
-  /** Deep ink — 30% */
-  text: '#0B1911',
-  textSecondary: 'rgba(11, 25, 17, 0.70)',
-  textMuted: 'rgba(11, 25, 17, 0.58)',
-  textOnPrimary: '#F7FAF5',
-  textOnPrimaryMuted: 'rgba(247, 250, 245, 0.82)',
+  /** Label hierarchy (label / secondary / tertiary) */
+  text: '#000000',
+  textSecondary: 'rgba(60, 60, 67, 0.72)',
+  textMuted: 'rgba(60, 60, 67, 0.48)',
+  textOnPrimary: '#FFFFFF',
+  textOnPrimaryMuted: 'rgba(255, 255, 255, 0.78)',
   textOnAccent: '#1A1408',
 
   /** Asset-type accents (land stays brand green) */
-  assetLand: '#143D28',
+  assetLand: '#1B4332',
   assetEquipment: '#3A5F78',
   assetLivestock: '#7A5234',
   assetCrop: '#A8842E',
 
-  /** Refined rice green — 10% accent moments */
-  primary: '#143D28',
-  primaryMid: '#1F5A3A',
-  primarySoft: '#E2EDE3',
-  primaryGhost: 'rgba(20, 61, 40, 0.05)',
+  /** Brand tint — reserved for primary actions + selected tab (10%) */
+  primary: '#1B4332',
+  primaryMid: '#2D6A4F',
+  primarySoft: '#E8F0EC',
+  primaryGhost: 'rgba(27, 67, 50, 0.06)',
 
-  /** Restrained warm straw / harvest gold */
-  accent: '#B8902E',
-  accentSoft: '#F3EBD2',
-  accentDeep: '#6F5616',
+  /** Warm harvest gold — secondary signal only */
+  accent: '#B08D2E',
+  accentSoft: '#F5F0E0',
+  accentDeep: '#6B5414',
 
-  danger: '#9B3428',
-  dangerSoft: '#F6E3DF',
-  warning: '#8F6E14',
-  warningSoft: '#F3E9CC',
-  success: '#143D28',
-  successSoft: '#E2EDE3',
+  danger: '#FF3B30',
+  dangerSoft: '#FFE5E3',
+  warning: '#FF9500',
+  warningSoft: '#FFF1DB',
+  success: '#1B4332',
+  successSoft: '#E8F0EC',
 
-  mic: '#0F2F1F',
-  tabInactive: '#6A7868',
+  mic: '#1B4332',
+  tabInactive: 'rgba(60, 60, 67, 0.48)',
   white: '#FFFFFF',
-  black: '#070E0A',
+  black: '#000000',
 
-  /** Atmospheric gradient stops — soft field light */
-  atmosphereTop: '#E8EEE4',
-  atmosphereMid: '#F3F5F0',
-  atmosphereBottom: '#F8F9F6',
-  heroGreen: '#143D28',
-  heroGreenDeep: '#0A2418',
+  /** Soft field atmosphere under content */
+  atmosphereTop: '#E8EEE9',
+  atmosphereMid: '#F2F2F7',
+  atmosphereBottom: '#F7F7FA',
+  heroGreen: '#1B4332',
+  heroGreenDeep: '#0F2B20',
+
+  /** Liquid-glass approximation for bars (iOS) */
+  glassFill: 'rgba(255, 255, 255, 0.82)',
+  glassBorder: 'rgba(255, 255, 255, 0.55)',
 } as const;
 
 /** 8-point grid (also allows 4pt half-steps). */
@@ -67,21 +81,26 @@ export const spacing = {
   section: 32,
 } as const;
 
+/**
+ * Continuous corner radii — iOS-like (larger than Material).
+ * Cards use xl; chips/inputs use lg; pills stay full.
+ */
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 22,
   pill: 999,
 } as const;
 
-/** iOS continuous corners — use on cards, chips, FABs (expo-native-ui). */
+/** iOS continuous corners — use on cards, chips, FABs. */
 export const continuous = { borderCurve: 'continuous' as const };
 
 /**
- * Always-available platform fonts. Custom Google fonts are applied at render time
- * via `useAppFonts()` when load succeeds — never bake unloaded PostScript names
- * into StyleSheets (iOS renders those as invisible text → blank white UI).
+ * Always-available platform fonts. Prefer system (SF Pro on iOS) so first
+ * paint is never blank. Custom Google fonts are applied at render time via
+ * `useAppFonts()` when load succeeds — never bake unloaded PostScript names
+ * into StyleSheets.
  */
 const systemSans = Platform.select({
   ios: 'System',
@@ -101,19 +120,17 @@ const systemSansBold = Platform.select({
   default: 'system-ui',
 }) as string;
 
-const systemSerif = Platform.select({
-  ios: 'Georgia',
-  android: 'serif',
-  default: 'Georgia',
-}) as string;
+/** Display uses system sans for Apple HIG familiarity (brand via color/weight). */
+const systemDisplay = systemSans;
+const systemDisplayBold = systemSansBold;
 
 export const systemFonts = {
   sans: systemSans,
   sansMedium: systemSansMedium,
   sansSemi: systemSansBold,
   sansBold: systemSansBold,
-  display: systemSerif,
-  displayBold: systemSerif,
+  display: systemDisplay,
+  displayBold: systemDisplayBold,
   money: systemSansBold,
 } as const;
 
@@ -123,8 +140,8 @@ export const customFonts = {
   sansMedium: 'DMSans_500Medium',
   sansSemi: 'DMSans_600SemiBold',
   sansBold: 'DMSans_700Bold',
-  display: 'Fraunces_600SemiBold',
-  displayBold: 'Fraunces_700Bold',
+  display: 'DMSans_700Bold',
+  displayBold: 'DMSans_700Bold',
   money: 'DMSans_700Bold',
 } as const;
 
@@ -138,32 +155,32 @@ export const fonts: FontPack = { ...systemFonts };
 
 export const shadows = {
   card: {
-    shadowColor: '#0B1911',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
+    shadowColor: '#000000',
+    shadowOpacity: 0.06,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
   },
   fab: {
-    shadowColor: '#0A2418',
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
+    shadowColor: '#0F2B20',
+    shadowOpacity: 0.32,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
     elevation: 8,
   },
   soft: {
-    shadowColor: '#143D28',
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    shadowColor: '#000000',
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
   },
 } as const;
 
 export const motion = {
-  screenEnterMs: 420,
-  cardStaggerMs: 70,
-  pressMs: 160,
+  screenEnterMs: 380,
+  cardStaggerMs: 56,
+  pressMs: 140,
 } as const;
 
 export const hitSlop = {
@@ -171,7 +188,7 @@ export const hitSlop = {
   md: { top: 12, bottom: 12, left: 12, right: 12 },
 } as const;
 
-/** Minimum touch target (iOS HIG / skill). */
+/** Minimum touch target (iOS HIG / buttons.md). */
 export const touchTarget = 44;
 
 /** Tab bar heights — keep in sync with `app/(tabs)/_layout.tsx`. */
@@ -188,8 +205,8 @@ const FAB_TAB_GAP = 24;
 /** Shared layout — web readability + FAB/tab clearance. */
 export const layout = {
   contentMaxWidth: 680,
-  /** Screen body padding (8pt grid) */
-  screenPadding: spacing.md + spacing.xs, // 20
+  /** Screen body padding (HIG content margins ~16–20) */
+  screenPadding: spacing.md,
   /** Scroll padding so last cards clear FAB + tab bar */
   scrollBottomClearance: 168,
   /**
@@ -202,28 +219,34 @@ export const layout = {
   fabBottomWeb: tabBarLayout.heightWeb + FAB_TAB_GAP,
 } as const;
 
+/**
+ * Typography — aligned to iOS Dynamic Type Large (default) where practical.
+ * Body 17, Title 2 ~22, Large Title ~34; min readable 11.
+ */
 export const typography = {
   brand: {
     fontFamily: fonts.displayBold,
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 34,
+    lineHeight: 41,
+    letterSpacing: 0.37,
     color: colors.text,
   },
   title: {
     fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: 0.36,
     color: colors.text,
   },
   subtitle: {
     fontFamily: fonts.sansSemi,
-    fontSize: 16,
+    fontSize: 17,
     lineHeight: 22,
     color: colors.text,
   },
   body: {
     fontFamily: fonts.sans,
-    fontSize: 15,
+    fontSize: 17,
     lineHeight: 22,
     color: colors.text,
   },
@@ -242,18 +265,24 @@ export const typography = {
   },
   moneyHero: {
     fontFamily: fonts.money,
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 34,
+    lineHeight: 41,
     color: colors.textOnPrimary,
     fontVariant: ['tabular-nums'] as const,
   },
   label: {
     fontFamily: fonts.sansSemi,
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 0.4,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: -0.08,
     color: colors.textSecondary,
     textTransform: 'uppercase' as const,
+  },
+  footnote: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
   },
 };
 

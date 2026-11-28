@@ -15,9 +15,10 @@ function TabLabel({ label, color }: { label: string; color: unknown }) {
     <Text
       style={{
         color: tabColor(color),
-        fontSize: 11,
-        fontFamily: fonts.sansSemi,
+        fontSize: 10,
+        fontFamily: fonts.sansMedium,
         marginTop: 2,
+        letterSpacing: 0.1,
       }}>
       {label}
     </Text>
@@ -28,8 +29,12 @@ function TabIcon({ name, color }: { name: AppIconName; color: unknown }) {
   return <AppIcon name={name} color={tabColor(color)} size={22} />;
 }
 
+/**
+ * Tab bar — navigation only, filled symbols, single-word labels
+ * (tab-bars.md › Best practices). Glass-ish fill on iOS; opaque elsewhere
+ * (liquid-glass.md › React Native: prefer opaque on Android).
+ */
 function TabNavigator() {
-  // Safe even if a parent layout briefly mounts tabs outside LanguageProvider.
   const { t } = useLanguage();
 
   return (
@@ -47,16 +52,17 @@ function TabNavigator() {
           },
           headerTitleStyle: {
             color: colors.text,
-            fontFamily: fonts.display,
-            fontSize: 18,
+            fontFamily: fonts.sansSemi,
+            fontSize: 17,
+            letterSpacing: -0.4,
           },
           headerTitleContainerStyle: {
-            // Leave room for the compact language chips on the right.
             maxWidth: '58%',
           },
           headerRight: () => <LanguageToggle />,
           tabBarStyle: {
-            backgroundColor: colors.bgElevated,
+            backgroundColor:
+              Platform.OS === 'ios' ? colors.glassFill : colors.bgElevated,
             borderTopColor: colors.borderSoft,
             borderTopWidth: StyleSheet.hairlineWidth,
             height:
@@ -67,12 +73,12 @@ function TabNavigator() {
             paddingBottom: Platform.OS === 'ios' ? spacing.lg : spacing.sm,
             ...Platform.select({
               ios: {
-                shadowColor: colors.primary,
+                shadowColor: '#000',
                 shadowOpacity: 0.06,
-                shadowRadius: 12,
-                shadowOffset: { width: 0, height: -3 },
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: -4 },
               },
-              android: { elevation: 12 },
+              android: { elevation: 8 },
               default: {},
             }),
           },

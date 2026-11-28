@@ -8,10 +8,10 @@ type Props = {
   amount: number;
 };
 
+/** Compact finance tile — large tabular money, quiet label. */
 export function StatTile({ label, amount }: Props) {
   return (
     <View style={styles.tile} accessibilityRole="summary">
-      <View style={styles.accent} />
       <Text style={styles.label}>{label}</Text>
       <Money amount={amount} style={styles.amount} />
     </View>
@@ -21,36 +21,30 @@ export function StatTile({ label, amount }: Props) {
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
-    minHeight: 92,
+    minHeight: 96,
     backgroundColor: colors.bgElevated,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     ...continuous,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     gap: spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
-    overflow: 'hidden',
+    justifyContent: 'space-between',
     ...shadows.soft,
   },
-  accent: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-    backgroundColor: colors.primary,
-    opacity: 0.85,
-  },
   label: {
-    ...typography.label,
-    color: colors.textMuted,
-    letterSpacing: 0.6,
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontSize: 13,
+    letterSpacing: -0.08,
+    textTransform: 'none',
   },
   amount: {
     fontFamily: fonts.money,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: 0.35,
     color: colors.primary,
   },
 });

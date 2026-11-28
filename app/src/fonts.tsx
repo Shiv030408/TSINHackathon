@@ -1,9 +1,9 @@
 /**
  * Optional Google-font bootstrap with hard fallbacks.
  *
- * Never block the UI on font load. The iPhone blank-white crash after premium UI
- * came from `if (!loaded) return null` hanging forever, and from StyleSheets
- * using unloaded PostScript names (iOS draws those as invisible text).
+ * Never block the UI on font load. StyleSheets use system fonts (SF Pro on
+ * iOS) so first paint is never blank — custom DM Sans is applied at render
+ * time only after a successful load (typography.md › Using system fonts).
  */
 import {
   createContext,
@@ -20,10 +20,6 @@ import {
   DMSans_600SemiBold,
   DMSans_700Bold,
 } from '@expo-google-fonts/dm-sans';
-import {
-  Fraunces_600SemiBold,
-  Fraunces_700Bold,
-} from '@expo-google-fonts/fraunces';
 
 import { customFonts, systemFonts, type FontPack } from './theme';
 
@@ -45,13 +41,12 @@ const AppFontsContext = createContext<AppFontsValue>({
 });
 
 export function AppFontsProvider({ children }: { children: ReactNode }) {
+  // SF-like single family only — no serif display that fights HIG familiarity.
   const [loaded, error] = useFonts({
     DMSans_400Regular,
     DMSans_500Medium,
     DMSans_600SemiBold,
     DMSans_700Bold,
-    Fraunces_600SemiBold,
-    Fraunces_700Bold,
   });
   const [timedOut, setTimedOut] = useState(false);
 

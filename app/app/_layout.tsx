@@ -39,10 +39,11 @@ function RootNavigator() {
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.atmosphereTop },
-          headerTintColor: colors.text,
+          headerTintColor: colors.primary,
           headerTitleStyle: {
             fontFamily: activeFonts.sansSemi || fonts.sansSemi,
             color: colors.text,
+            fontSize: 17,
           },
           contentStyle: { backgroundColor: colors.bg },
         }}>

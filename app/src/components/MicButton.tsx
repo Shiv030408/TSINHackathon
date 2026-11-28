@@ -48,7 +48,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 20,
     zIndex: 20,
-    // Keep the hit box from stretching across the tab bar.
     alignItems: 'flex-end',
   },
   fab: {
@@ -59,8 +58,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mic,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(184, 144, 46, 0.42)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassBorder,
     ...shadows.fab,
   },
 });
