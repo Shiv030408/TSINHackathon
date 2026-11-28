@@ -1,10 +1,19 @@
-# TJ — T2 Financial Insights
+# TJ — HarvestLens iOS app
 
-This contribution implements the T2 financial insights feature in the HarvestLens app:
+Native SwiftUI client for the existing HarvestLens API. The Xcode project and all TJ-owned source stay in this folder.
 
-- `../api/app/services/insights.py` builds the deterministic six-month cashflow, prepares facts for Thai/English insight cards, caches the last good response, and checks purchase affordability.
-- `../api/app/routers/insights.py` serves `GET /insights/{farmer_id}` and `POST /insights/{farmer_id}/afford`.
-- `../api/tests/test_insights.py` covers projection arithmetic, recurring and upcoming items, harvest income, affordability outcomes, and cache fallback.
-- `../app/app/(tabs)/index.tsx` renders the Home dashboard, cashflow chart, insight cards, and affordability form.
+## Open and run
 
-The implementation follows the contracts in `../shared/contracts.md`; the runtime files stay in their normal app/API locations so the feature is part of the running product.
+Open `HarvestLens.xcodeproj`, select the **HarvestLens** scheme and an iPhone simulator, then press **Run**. The app targets iOS 17 and newer.
+
+Start the shared API from the repository root in another terminal:
+
+```bash
+cd api
+python3 -m pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+The iOS client reads `GET /farmers/demo-somchai/summary`, `GET /insights/demo-somchai`, and `POST /insights/demo-somchai/afford`, using the snake_case response fields in `shared/contracts.md`. It falls back to bundled demo data if the API is unavailable.
+
+The default API URL is `http://127.0.0.1:8000`, which works from an iOS simulator when the API is running on this Mac. For a physical iPhone or a deployed API, set the `HARVESTLENS_API_URL` environment variable in the Xcode scheme to the API's reachable HTTPS URL (or the Mac's LAN address for local development).
