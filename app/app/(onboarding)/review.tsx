@@ -88,9 +88,14 @@ export default function ReviewRecordsScreen() {
             showsVerticalScrollIndicator={false}>
             <Enter>
               <StepHint label={t.onboarding.reviewStep} />
-              <Text style={[styles.title, { fontFamily: active.displayBold }]}>
-                {t.onboarding.reviewTitle}
-              </Text>
+              <View style={styles.titleRow}>
+                <Text style={[styles.title, { fontFamily: active.displayBold }]}>
+                  {t.onboarding.reviewTitle}
+                </Text>
+                <Text style={[styles.sampleBadge, { fontFamily: active.sans }]}>
+                  {t.onboarding.sampleLabel}
+                </Text>
+              </View>
               <Text style={[styles.sub, { fontFamily: active.sans }]}>
                 {t.onboarding.reviewSubtitle}
               </Text>
@@ -212,7 +217,19 @@ export default function ReviewRecordsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { gap: spacing.md, paddingBottom: spacing.md },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
   title: { ...typography.brand, fontSize: 28, lineHeight: 34 },
+  sampleBadge: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.textMuted,
+    letterSpacing: 0.2,
+  },
   sub: {
     ...typography.body,
     fontSize: 16,

@@ -1,16 +1,19 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { client } from '@/src/api/client';
+import { client, USE_DEMO_FIXTURE } from '@/src/api/client';
 import { AnalysingOverlay } from '@/src/components/AnalysingOverlay';
 import { Enter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { cloneDemoRecords } from '@/src/onboarding/demoFarm';
+import {
+  cloneDemoRecords,
+  demoExtractRecordsResponse,
+} from '@/src/onboarding/demoFarm';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import type { ExtractedRecord } from '@/src/onboarding/storage';
 import {
@@ -22,8 +25,8 @@ import {
 } from '@/src/onboarding/ui';
 import { colors, continuous, radius, shadows, spacing, typography } from '@/src/theme';
 
-/** Hold extracting UI at least this long even if fixture returns instantly. */
-const EXTRACT_MIN_MS = 2800;
+/** Hold Analysing UI at least this long even if fixture returns instantly. */
+const ANALYSING_MIN_MS = 2800;
 
 function waitAtLeast(startedAt: number, minMs: number): Promise<void> {
   const left = minMs - (Date.now() - startedAt);
@@ -31,17 +34,88 @@ function waitAtLeast(startedAt: number, minMs: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, left));
 }
 
+function asDraftRecords(
+  rows: ReturnType<typeof cloneDemoRecords> | ExtractedRecord[],
+): ExtractedRecord[] {
+  return rows.map((r) => ({ ...r, verified: false }));
+}
+
 export default function RecordsScreen() {
   const { t, lang } = useLanguage();
   const { fonts: active } = useAppFonts();
-  const { draft, setRecordImageUris, setRecords, setRecordsConfirmed } = useOnboarding();
+  const { draft, setRecordImageUris, setRecords, setRecordsConfirmed } =
+    useOnboarding();
   const [busy, setBusy] = useState(false);
-  const [extracting, setExtracting] = useState(false);
+  const [analysing, setAnalysing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [disclaimer, setDisclaimer] = useState<string | null>(null);
+  const analysingLock = useRef(false);
+
+  const revealFixture = useCallback(
+    (disc?: string | null) => {
+      const demo = demoExtractRecordsResponse();
+      setRecords(asDraftRecords(demo.records));
+      setRecordsConfirmed(false);
+      setDisclaimer(
+        disc ?? (lang === 'th' ? demo.disclaimer_th : demo.disclaimer_en),
+      );
+      router.push('/(onboarding)/review');
+    },
+    [lang, setRecords, setRecordsConfirmed],
+  );
+
+  /**
+   * Demo path: short Analysing theatre → Somchai fixture sales/expenses/loans.
+   * Never blocks on live Gemini when USE_DEMO_FIXTURE (default true).
+   */
+  const runAnalysing = useCallback(
+    async (uris: string[]) => {
+      if (analysingLock.current) return;
+      analysingLock.current = true;
+      setAnalysing(true);
+      setError(null);
+      const startedAt = Date.now();
+      try {
+        if (USE_DEMO_FIXTURE) {
+          // Local fixture only — no network / Gemini.
+          await waitAtLeast(startedAt, ANALYSING_MIN_MS);
+          revealFixture();
+          return;
+        }
+
+        const files = uris.length
+          ? uris.map((uri, i) => ({
+              uri,
+              name: `record-${i + 1}.jpg`,
+              type: 'image/jpeg',
+            }))
+          : [{ uri: 'demo://records', name: 'demo-receipt.jpg', type: 'image/jpeg' }];
+
+        try {
+          const res = await client.extractRecords(files);
+          await waitAtLeast(startedAt, ANALYSING_MIN_MS);
+          const records = asDraftRecords(
+            res.records?.length ? res.records : cloneDemoRecords(),
+          );
+          setRecords(records);
+          setRecordsConfirmed(false);
+          setDisclaimer(lang === 'th' ? res.disclaimer_th : res.disclaimer_en);
+          router.push('/(onboarding)/review');
+        } catch (e) {
+          await waitAtLeast(startedAt, ANALYSING_MIN_MS);
+          setError(e instanceof Error ? e.message : t.common.error);
+          revealFixture();
+        }
+      } finally {
+        setAnalysing(false);
+        analysingLock.current = false;
+      }
+    },
+    [lang, revealFixture, setRecords, setRecordsConfirmed, t.common.error],
+  );
 
   const pickRecords = async () => {
-    if (busy || extracting) return;
+    if (busy || analysing) return;
     setBusy(true);
     setError(null);
     try {
@@ -61,48 +135,12 @@ export default function RecordsScreen() {
       if (!uris.length) return;
       const merged = [...draft.recordImageUris, ...uris].slice(0, 8);
       setRecordImageUris(merged);
+      // Upload → Analysing → fixture reveal (same beat as sat parcels theatre).
+      void runAnalysing(merged);
     } catch {
       setError(t.onboarding.photoError);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const extract = async () => {
-    if (busy || extracting) return;
-    setExtracting(true);
-    setError(null);
-    const startedAt = Date.now();
-    try {
-      const files = draft.recordImageUris.length
-        ? draft.recordImageUris.map((uri, i) => ({
-            uri,
-            name: `record-${i + 1}.jpg`,
-            type: 'image/jpeg',
-          }))
-        : [{ uri: 'demo://records', name: 'demo-receipt.jpg', type: 'image/jpeg' }];
-      const res = await client.extractRecords(files);
-      await waitAtLeast(startedAt, EXTRACT_MIN_MS);
-      const records: ExtractedRecord[] = (res.records?.length
-        ? res.records
-        : cloneDemoRecords()
-      ).map((r) => ({
-        ...r,
-        verified: false,
-      }));
-      setRecords(records);
-      setRecordsConfirmed(false);
-      setDisclaimer(lang === 'th' ? res.disclaimer_th : res.disclaimer_en);
-      router.push('/(onboarding)/review');
-    } catch (e) {
-      await waitAtLeast(startedAt, EXTRACT_MIN_MS);
-      setError(e instanceof Error ? e.message : t.common.error);
-      // Fixture fallback so demo walkthrough stays coherent offline.
-      setRecords(cloneDemoRecords());
-      setRecordsConfirmed(false);
-      router.push('/(onboarding)/review');
-    } finally {
-      setExtracting(false);
     }
   };
 
@@ -116,20 +154,24 @@ export default function RecordsScreen() {
           footer={
             <>
               <PrimaryButton
-                label={t.onboarding.addRecordPhotos}
-                disabled={busy || extracting}
+                label={
+                  analysing
+                    ? t.onboarding.analysing
+                    : t.onboarding.addRecordPhotos
+                }
+                disabled={busy || analysing}
                 onPress={() => void pickRecords()}
               />
               <PrimaryButton
                 label={
-                  extracting
-                    ? t.onboarding.extracting
+                  analysing
+                    ? t.onboarding.analysing
                     : draft.recordImageUris.length
                       ? t.onboarding.extractRecords
                       : t.onboarding.continue
                 }
-                disabled={busy || extracting}
-                onPress={() => void extract()}
+                disabled={busy || analysing}
+                onPress={() => void runAnalysing(draft.recordImageUris)}
               />
               <GhostButton
                 label={t.onboarding.skipRecords}
@@ -145,9 +187,14 @@ export default function RecordsScreen() {
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <Enter>
               <StepHint label={t.onboarding.recordsStep} />
-              <Text style={[styles.title, { fontFamily: active.displayBold }]}>
-                {t.onboarding.recordsTitle}
-              </Text>
+              <View style={styles.titleRow}>
+                <Text style={[styles.title, { fontFamily: active.displayBold }]}>
+                  {t.onboarding.recordsTitle}
+                </Text>
+                <Text style={[styles.sampleBadge, { fontFamily: active.sans }]}>
+                  {t.onboarding.sampleLabel}
+                </Text>
+              </View>
               <Text style={[styles.sub, { fontFamily: active.sans }]}>
                 {t.onboarding.recordsSubtitle}
               </Text>
@@ -169,8 +216,8 @@ export default function RecordsScreen() {
                   ) : null}
                 </View>
                 <AnalysingOverlay
-                  visible={extracting}
-                  label={t.onboarding.extracting}
+                  visible={analysing}
+                  label={t.onboarding.analysing}
                 />
               </View>
               {error ? (
@@ -192,7 +239,19 @@ export default function RecordsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { gap: spacing.md, paddingBottom: spacing.md },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
   title: { ...typography.brand, fontSize: 28, lineHeight: 34 },
+  sampleBadge: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.textMuted,
+    letterSpacing: 0.2,
+  },
   sub: {
     ...typography.body,
     fontSize: 16,

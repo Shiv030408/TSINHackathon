@@ -339,27 +339,28 @@ export const client = {
     if (USE_MOCKS || USE_DEMO_FIXTURE) {
       return demoExtractRecordsResponse();
     }
-    const form = new FormData();
-    if (hint) form.append('hint', hint);
-    for (const f of files) {
-      form.append('files', {
-        uri: f.uri,
-        name: f.name ?? 'record.jpg',
-        type: f.type ?? 'image/jpeg',
-      } as unknown as Blob);
+    try {
+      const form = new FormData();
+      if (hint) form.append('hint', hint);
+      for (const f of files) {
+        form.append('files', {
+          uri: f.uri,
+          name: f.name ?? 'record.jpg',
+          type: f.type ?? 'image/jpeg',
+        } as unknown as Blob);
+      }
+      const res = await fetch(`${API_URL}/onboarding/extract-records`, {
+        method: 'POST',
+        body: form,
+      });
+      if (!res.ok) {
+        // Never hard-fail the demo path — Somchai sales/expenses/loans fixture.
+        return demoExtractRecordsResponse();
+      }
+      return (await res.json()) as ExtractRecordsResponse;
+    } catch {
+      return demoExtractRecordsResponse();
     }
-    const res = await fetch(`${API_URL}/onboarding/extract-records`, {
-      method: 'POST',
-      body: form,
-    });
-    if (!res.ok) {
-      throw new ApiError(
-        res.status,
-        '/onboarding/extract-records',
-        await readErrorDetail(res),
-      );
-    }
-    return (await res.json()) as ExtractRecordsResponse;
   },
 
   async organiseHistory(
