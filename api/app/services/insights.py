@@ -261,6 +261,15 @@ def _read_cache(farmer_id: str, facts: dict[str, Any]) -> InsightsResponse | Non
         return None
 
 
+def invalidate_cache() -> None:
+    """Forget cached cards (memory + file); called by app.data after any user edit."""
+    _MEMORY_CACHE.clear()
+    try:
+        CACHE_PATH.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def _write_cache(farmer_id: str, result: InsightsResponse) -> None:
     _MEMORY_CACHE[farmer_id] = result.model_copy(deep=True)
     try:
