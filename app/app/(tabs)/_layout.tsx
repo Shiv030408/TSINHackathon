@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon, type AppIconName } from '@/src/components/AppIcon';
 import { MicButton } from '@/src/components/MicButton';
-import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, fonts, spacing, tabBarLayout, touchTarget } from '@/src/theme';
 
 function tabColor(color: unknown) {
@@ -43,23 +43,9 @@ function TabNavigator() {
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.tabInactive,
-          headerStyle: {
-            backgroundColor: colors.atmosphereTop,
-            shadowColor: 'transparent',
-            elevation: 0,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: colors.borderSoft,
-          },
-          headerTitleStyle: {
-            color: colors.text,
-            fontFamily: fonts.sansSemi,
-            fontSize: 17,
-            letterSpacing: -0.4,
-          },
-          headerTitleContainerStyle: {
-            maxWidth: '58%',
-          },
-          headerRight: () => <LanguageToggle />,
+          // BrandHeader + ScreenTopBar live in each screen — nav header
+          // double-pads with safe area and leaves an empty band under the title.
+          headerShown: false,
           tabBarStyle: {
             backgroundColor:
               Platform.OS === 'ios' ? colors.glassFill : colors.bgElevated,
@@ -90,8 +76,6 @@ function TabNavigator() {
           name="index"
           options={{
             title: t.tabs.home,
-            // BrandHeader + lang chips live in the screen — drop nav header to kill top gap.
-            headerShown: false,
             tabBarLabel: ({ color }) => <TabLabel label={t.tabs.home} color={color} />,
             tabBarIcon: ({ color }) => <TabIcon name="home" color={color} />,
           }}

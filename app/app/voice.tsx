@@ -25,11 +25,12 @@ import { AppIcon } from '@/src/components/AppIcon';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { Enter, PressScale } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { localize } from '@/src/i18n';
 import type { Lang } from '@/src/i18n';
 import { useFarmer } from '@/src/farmer/FarmerContext';
-import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
+import { colors, fonts, layout, radius, spacing, touchTarget, typography } from '@/src/theme';
 
 /** Placeholder while STT runs — never show emoji in the transcript bubble. */
 const VOICE_PENDING = '…';
@@ -316,9 +317,13 @@ export default function VoiceScreen() {
     <View
       style={[
         styles.screen,
-        { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md },
+        {
+          paddingTop: Math.max(insets.top, spacing.sm),
+          paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md,
+        },
       ]}>
       <Enter>
+        <ScreenTopBar />
         <BrandHeader title={t.voice.title} showBrand />
       </Enter>
 
@@ -436,9 +441,10 @@ export default function VoiceScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    width: '100%',
     backgroundColor: 'transparent',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
+    // Symmetric — same as ScreenScroll (never FAB gutter on the right).
+    paddingHorizontal: layout.screenPadding,
     gap: spacing.sm,
   },
   chipsBlock: { gap: spacing.xs },

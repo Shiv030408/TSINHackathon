@@ -3,14 +3,12 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { client, seedData } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -19,11 +17,13 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn, StaticEnter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { ScreenScroll } from '@/src/components/ScreenScroll';
+import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { StatTile } from '@/src/components/StatTile';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { containsThai, localize } from '@/src/i18n';
 import { cropDisplayName } from '@/src/i18n/content';
-import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { parcelTotals } from '@/src/onboarding/storage';
 import {
@@ -31,7 +31,6 @@ import {
   fonts,
   formatThbCompactK,
   humanizeKey,
-  layout,
   normalizeThbInText,
   radius,
   spacing,
@@ -62,7 +61,6 @@ function SkeletonBlock({ style }: { style?: object }) {
 
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
-  const insets = useSafeAreaInsets();
   const { farmerId, lastIncome, summary: sharedSummary } = useFarmer();
   const { profile, reopenOnboarding } = useOnboarding();
   const farmTotals = useMemo(
@@ -203,26 +201,20 @@ export default function HomeScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: Math.max(insets.top, spacing.sm) },
-        ]}
-        // No nav header on Home — only safe-area top; never double-pad.
-        contentInsetAdjustmentBehavior="never"
-        automaticallyAdjustContentInsets={false}
-        keyboardShouldPersistTaps="handled">
+      <ScreenScroll contentStyle={styles.content}>
         <StaticEnter>
-          <View style={styles.topBar}>
-            {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : <View />}
-            <View style={styles.topBarRight}>
-              {refreshing || loadingInsights ? (
+          <ScreenTopBar
+            left={
+              client.useMocks ? (
+                <Text style={styles.badge}>{t.common.mockBadge}</Text>
+              ) : undefined
+            }
+            rightExtra={
+              refreshing || loadingInsights ? (
                 <ActivityIndicator size="small" color={colors.primary} />
-              ) : null}
-              <LanguageToggle />
-            </View>
-          </View>
+              ) : null
+            }
+          />
           <BrandHeader
             title={
               profile
@@ -559,29 +551,14 @@ export default function HomeScreen() {
             ) : null}
           </Card>
         </StaggerIn>
-      </ScrollView>
+      </ScreenScroll>
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'transparent' },
   content: {
-    // Symmetric padding — do NOT add FAB gutter on the right (causes empty strip).
-    paddingHorizontal: layout.screenPadding,
     gap: spacing.md,
-    paddingBottom: layout.scrollBottomClearance,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 36,
-  },
-  topBarRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
   },
   badge: {
     alignSelf: 'flex-start',

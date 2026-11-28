@@ -205,7 +205,7 @@ const FAB_TAB_GAP = 24;
 /** Shared layout — web readability + FAB/tab clearance. */
 export const layout = {
   contentMaxWidth: 680,
-  /** Screen body padding (HIG content margins ~16–20) */
+  /** Screen body padding (HIG content margins ~16–20). Symmetric L/R — never add FAB gutter. */
   screenPadding: spacing.md,
   /** Scroll padding so last cards clear FAB + tab bar */
   scrollBottomClearance: 168,

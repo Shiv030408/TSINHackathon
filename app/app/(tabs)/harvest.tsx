@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +19,8 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { ScreenScroll } from '@/src/components/ScreenScroll';
+import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
 import { cropDisplayName } from '@/src/i18n/content';
@@ -31,7 +32,6 @@ import {
   continuous,
   fonts,
   formatThb,
-  layout,
   radius,
   spacing,
   touchTarget,
@@ -278,13 +278,10 @@ export default function HarvestScreen() {
 
   return (
     <ScreenBackground>
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="never"
-      keyboardShouldPersistTaps="handled"
+    <ScreenScroll
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <Enter>
+        <ScreenTopBar />
         <BrandHeader title={t.harvest.title} />
       </Enter>
 
@@ -487,19 +484,12 @@ export default function HarvestScreen() {
           </StaggerIn>
         ))
       )}
-    </ScrollView>
+    </ScreenScroll>
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'transparent' },
-  content: {
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.sm,
-    gap: spacing.lg,
-    paddingBottom: layout.scrollBottomClearance,
-  },
   caption: { ...typography.caption, color: colors.textSecondary },
   header: { borderRadius: radius.xl, ...continuous, padding: spacing.lg },
   headerLabel: {

@@ -2,7 +2,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,6 +17,8 @@ import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { ScreenScroll } from '@/src/components/ScreenScroll';
+import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import type { Lang, Strings } from '@/src/i18n';
 import { containsThai, localize } from '@/src/i18n';
 import { buyerDisplayName, cropDisplayName } from '@/src/i18n/content';
@@ -28,7 +29,6 @@ import {
   colors,
   fonts,
   formatThb,
-  layout,
   radius,
   spacing,
   touchTarget,
@@ -252,12 +252,9 @@ export default function FairPriceScreen() {
 
   return (
     <ScreenBackground>
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="never"
-      keyboardShouldPersistTaps="handled">
+    <ScreenScroll>
       <Enter>
+        <ScreenTopBar />
         <BrandHeader title={f.title} />
       </Enter>
 
@@ -437,7 +434,7 @@ export default function FairPriceScreen() {
       ) : (
         <Results result={result} f={f} lang={lang} />
       )}
-    </ScrollView>
+    </ScreenScroll>
     </ScreenBackground>
   );
 }
@@ -735,13 +732,6 @@ function OfferCard({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'transparent' },
-  content: {
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.sm,
-    gap: spacing.lg,
-    paddingBottom: layout.scrollBottomClearance,
-  },
   label: { ...typography.label, color: colors.textSecondary },
 
   chips: { flexDirection: 'row', gap: spacing.sm },
