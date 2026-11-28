@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Callable, Literal
 
 from app import llm
@@ -23,6 +24,9 @@ logger = logging.getLogger(__name__)
 
 Lang = Literal["en", "th"]
 
+# Cap local tool fetches so chat stays one LLM round + small context.
+_MAX_TOOLS = 2
+
 _LLM_MISSING_MSG = (
     "OPENAI_API_KEY is not configured. Set it in api/.env (or the process env), "
     "restart the API, then retry. For offline demo only, set USE_AGENT_FALLBACK=true."
@@ -31,10 +35,23 @@ _LLM_FAILED_MSG = (
     "LLM call failed or returned empty. Check OPENAI_API_KEY, network, and API logs. "
     "For offline demo only, set USE_AGENT_FALLBACK=true."
 )
+_LLM_TIMEOUT_MSG = (
+    f"LLM timed out after {llm.AGENT_LLM_TIMEOUT_S:g}s. "
+    "Raise AGENT_LLM_TIMEOUT_S in api/.env or retry. "
+    "For offline demo only, set USE_AGENT_FALLBACK=true."
+)
 
 
 class AgentLlmUnavailable(RuntimeError):
     """Raised when the agent needs a real LLM and none is available."""
+
+    status_code = 503
+
+
+class AgentLlmTimeout(AgentLlmUnavailable):
+    """Configured LLM timed out — surface as HTTP 504."""
+
+    status_code = 504
 
 _THAI_CHARS = re.compile(r"[\u0E00-\u0E7F]")
 
@@ -189,14 +206,9 @@ def _tool_compare_prices(
 
 
 def _tool_get_insights(farmer_id: str, **_: Any) -> Any:
-    fn = _try_import("app.services.insights", "get_insights") or _try_import(
-        "app.services.insights", "build_insights"
-    )
-    if fn is not None:
-        try:
-            return fn(farmer_id)
-        except Exception:
-            pass
+    # Seed/mock only — do NOT call services.insights.get_insights here: that fires
+    # a second LLM round and was a common cause of agent ReadTimeout under 30s.
+    _ = farmer_id
     return load_mock("insights.json")
 
 
@@ -293,8 +305,6 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
             except ValueError:
                 pass
         item = "walk-behind tractor" if detect_lang(message) == "en" else "รถไถเดินตาม"
-        if "tractor" in m or "รถไถ" in m or "walk-behind" in m:
-            pass  # keep item
         tools.append(
             {
                 "name": "check_affordability",
@@ -302,7 +312,6 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
             }
         )
         tools.append({"name": "get_insights", "args": {}})
-        tools.append({"name": "get_summary", "args": {}})
 
     if buyer_hit:
         tools.append(
@@ -315,13 +324,6 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
     if sell_hit and not afford_hit:
         tools.append({"name": "get_harvest", "args": {}})
         tools.append({"name": "get_insights", "args": {}})
-        if not buyer_hit:
-            tools.append(
-                {
-                    "name": "compare_prices",
-                    "args": {"crop": "jasmine_rice", "quantity_kg": 6000},
-                }
-            )
 
     if save_hit and not any(t["name"] == "get_insights" for t in tools):
         tools.append({"name": "get_insights", "args": {}})
@@ -333,74 +335,91 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
         tools.append({"name": "get_summary", "args": {}})
 
     if not tools:
-        # Sensible default for open questions: overview + insights
+        # Open questions: lean context (≤2 tools) — one LLM reply finishes under budget
         tools = [
             {"name": "get_summary", "args": {}},
-            {"name": "get_harvest", "args": {}},
             {"name": "get_insights", "args": {}},
         ]
 
-    # Dedupe by name, keep first args
+    # Dedupe by name, keep first args, hard-cap rounds
     seen: set[str] = set()
     unique: list[dict[str, Any]] = []
     for t in tools:
         if t["name"] not in seen:
             seen.add(t["name"])
             unique.append(t)
+        if len(unique) >= _MAX_TOOLS:
+            break
     return unique
 
 
+def _is_meta_question(message: str) -> bool:
+    """Capability / greeting questions — answer from brief farm context, no tool fan-out."""
+    m = (message or "").lower().strip()
+    keys = (
+        "what can you do",
+        "what do you do",
+        "how can you help",
+        "help me",
+        "capabilities",
+        "who are you",
+        "ทำอะไรได้",
+        "ช่วยอะไร",
+        "ช่วยได้ไหม",
+        "คุณคือใคร",
+        "สวัสดี",
+        "hello",
+        "hi ",
+    )
+    if m in {"hi", "hey", "hello", "สวัสดี"}:
+        return True
+    return any(k in m for k in keys)
+
+
 def _select_tools(message: str, lang: Lang) -> list[dict[str, Any]]:
-    prompt = (
-        "Choose which tools to call for this farmer question. "
-        'Return JSON {"tools":[{"name":...,"args":{...}}]}.\n'
-        f"Question: {message}\n"
-        "Tool notes:\n"
-        "- get_summary: cash, savings, debt\n"
-        "- get_harvest: yield/income forecasts\n"
-        "- get_assets: net worth and asset list\n"
-        "- compare_prices: args crop (default jasmine_rice), quantity_kg (default 6000)\n"
-        "- get_insights: cashflow cards and suggested saving\n"
-        "- check_affordability: args item, cost_thb\n"
-    )
-    raw = llm.complete(
-        prompt,
-        json_schema=TOOL_SELECT_SCHEMA,
-        system=_system_prompt(lang),
-        timeout=llm.AGENT_LLM_TIMEOUT_S,
-    )
-    try:
-        data = json.loads(raw) if raw else {}
-        tools = data.get("tools") or []
-        cleaned: list[dict[str, Any]] = []
-        for t in tools:
-            name = t.get("name")
-            if name in TOOL_HANDLERS:
-                cleaned.append({"name": name, "args": t.get("args") or {}})
-        if cleaned:
-            return cleaned
-    except Exception:
-        pass
+    """Keyword tool pick only — skips a second LLM round (was the main ReadTimeout cause)."""
+    _ = lang
+    if _is_meta_question(message):
+        return [{"name": "get_summary", "args": {}}]
     return _heuristic_tools(message)
+
+
+def _run_one_tool(farmer_id: str, call: dict[str, Any]) -> tuple[str, Any]:
+    name = call["name"]
+    args = call.get("args") or {}
+    handler = TOOL_HANDLERS[name]
+    try:
+        return name, handler(farmer_id, **args)
+    except TypeError:
+        return name, handler(farmer_id)
+    except Exception as exc:
+        return name, {"error": str(exc)}
 
 
 def _run_tools(
     farmer_id: str, tool_calls: list[dict[str, Any]]
 ) -> tuple[list[str], dict[str, Any]]:
+    """Fetch tool payloads in parallel (local seed/services — no extra LLM)."""
+    if not tool_calls:
+        return [], {}
     used: list[str] = []
     results: dict[str, Any] = {}
-    for call in tool_calls:
-        name = call["name"]
-        args = call.get("args") or {}
-        handler = TOOL_HANDLERS[name]
-        try:
-            results[name] = handler(farmer_id, **args)
-        except TypeError:
-            results[name] = handler(farmer_id)
-        except Exception as exc:
-            results[name] = {"error": str(exc)}
-        used.append(name)
-    return used, results
+    if len(tool_calls) == 1:
+        name, payload = _run_one_tool(farmer_id, tool_calls[0])
+        return [name], {name: payload}
+
+    with ThreadPoolExecutor(max_workers=min(len(tool_calls), _MAX_TOOLS)) as pool:
+        futures = {
+            pool.submit(_run_one_tool, farmer_id, call): call["name"]
+            for call in tool_calls
+        }
+        for fut in as_completed(futures):
+            name, payload = fut.result()
+            results[name] = payload
+            used.append(name)
+    # Stable order matching the planned tool list
+    ordered = [c["name"] for c in tool_calls if c["name"] in results]
+    return ordered, results
 
 
 def _template_reply(
@@ -503,30 +522,50 @@ def _template_reply(
 def _llm_reply(
     message: str, results: dict[str, Any], lang: Lang
 ) -> tuple[str, str] | None:
-    """Ask the LLM for a bilingual reply. Returns None when empty / unparseable."""
+    """Single LLM completion for the bilingual reply. Raises on timeout/error when
+    USE_AGENT_FALLBACK is off; returns None only when fallback is allowed."""
     if not llm.llm_configured():
         return None
 
+    raise_on_error = not llm.agent_fallback_allowed()
     primary = "reply_en" if lang == "en" else "reply_th"
-    prompt = (
-        "Using ONLY these tool results, answer the farmer.\n"
-        f"Question: {message}\n"
-        f"Preferred spoken language: {lang}\n"
-        f"Tool results JSON:\n{json.dumps(results, ensure_ascii=False)[:6000]}\n"
-        'Return JSON {"reply_th": "...", "reply_en": "..."}. '
-        f"Make {primary} the primary short spoken answer (≤3 sentences) with real numbers; "
-        "always include both languages."
-    )
-    raw = llm.complete(
-        prompt,
-        json_schema=REPLY_SCHEMA,
-        system=_system_prompt(lang),
-        timeout=llm.AGENT_LLM_TIMEOUT_S,
-    )
-    if not (raw or "").strip() or raw.strip() in ("{}", ""):
-        logger.warning(
-            "agent._llm_reply: LLM returned empty; using template fallback"
+    if _is_meta_question(message):
+        prompt = (
+            "The farmer asked what you can help with. Briefly introduce HarvestLens "
+            "capabilities: cash/debt summary, harvest timing, FairPrice buyer compare, "
+            "savings tips, and affordability checks. Ground any numbers in the farm JSON.\n"
+            f"Question: {message}\n"
+            f"Preferred spoken language: {lang}\n"
+            f"Farm context JSON:\n{json.dumps(results, ensure_ascii=False)[:4000]}\n"
+            'Return JSON {"reply_th": "...", "reply_en": "..."}. '
+            f"Make {primary} the primary short spoken answer (≤3 sentences); "
+            "always include both languages."
         )
+    else:
+        prompt = (
+            "Using ONLY these tool results, answer the farmer.\n"
+            f"Question: {message}\n"
+            f"Preferred spoken language: {lang}\n"
+            f"Tool results JSON:\n{json.dumps(results, ensure_ascii=False)[:6000]}\n"
+            'Return JSON {"reply_th": "...", "reply_en": "..."}. '
+            f"Make {primary} the primary short spoken answer (≤3 sentences) with real numbers; "
+            "always include both languages."
+        )
+    try:
+        raw = llm.complete(
+            prompt,
+            json_schema=REPLY_SCHEMA,
+            system=_system_prompt(lang),
+            timeout=llm.AGENT_LLM_TIMEOUT_S,
+            raise_on_error=raise_on_error,
+        )
+    except llm.LlmTimeoutError as exc:
+        raise AgentLlmTimeout(_LLM_TIMEOUT_MSG) from exc
+    except llm.LlmError as exc:
+        raise AgentLlmUnavailable(_LLM_FAILED_MSG) from exc
+
+    if not (raw or "").strip() or raw.strip() in ("{}", ""):
+        logger.warning("agent._llm_reply: LLM returned empty")
         return None
     try:
         data = json.loads(raw) if raw else {}
@@ -534,13 +573,10 @@ def _llm_reply(
         en = (data.get("reply_en") or "").strip()
         if th and en:
             return th, en
-        # Accept partial LLM output and fill the missing side from templates later
         if th or en:
             return th or en, en or th
     except Exception:
-        logger.warning(
-            "agent._llm_reply: failed to parse LLM JSON; using template fallback"
-        )
+        logger.warning("agent._llm_reply: failed to parse LLM JSON")
     return None
 
 
@@ -552,7 +588,7 @@ def _require_llm_or_fallback(reason: str) -> None:
             reason,
         )
         return
-    logger.error("agent: %s — refusing silent fallback (HTTP 503)", reason)
+    logger.error("agent: %s — refusing silent fallback", reason)
     if not llm.llm_configured():
         raise AgentLlmUnavailable(_LLM_MISSING_MSG)
     raise AgentLlmUnavailable(_LLM_FAILED_MSG)
@@ -563,10 +599,10 @@ def chat(
     message: str,
     prefer_lang: str | None = None,
 ) -> AgentChatResponse:
-    """Run the tool-calling agent for a text message.
+    """Run the agent: heuristic tools (parallel) + one llm.complete() reply.
 
-    Prefers llm.complete() (OpenAI when OPENAI_API_KEY is set). Canned/template
-    replies only when USE_AGENT_FALLBACK=true; otherwise raises AgentLlmUnavailable.
+    Canned/template replies only when USE_AGENT_FALLBACK=true; otherwise raises
+    AgentLlmUnavailable (503) or AgentLlmTimeout (504).
     """
     message = (message or "").strip()
     if not message:
@@ -614,19 +650,33 @@ def handle_voice(
 
     # Prefer explicit UI language for STT; default Thai when unset
     stt_lang: Lang = prefer_lang if prefer_lang in ("en", "th") else "th"  # type: ignore[assignment]
-    transcript = llm.transcribe(
-        audio_bytes, lang=stt_lang, timeout=llm.AGENT_LLM_TIMEOUT_S
-    ).strip()
+    raise_on_error = not llm.agent_fallback_allowed()
+    try:
+        transcript = llm.transcribe(
+            audio_bytes,
+            lang=stt_lang,
+            timeout=llm.AGENT_LLM_TIMEOUT_S,
+            raise_on_error=raise_on_error,
+        ).strip()
+    except llm.LlmTimeoutError as exc:
+        raise AgentLlmTimeout(
+            f"Speech-to-text timed out after {llm.AGENT_LLM_TIMEOUT_S:g}s. "
+            "For offline demo only, set USE_AGENT_FALLBACK=true."
+        ) from exc
+    except llm.LlmError as exc:
+        raise AgentLlmUnavailable(
+            "Speech-to-text failed. Check OPENAI_API_KEY and audio input. "
+            "For offline demo only, set USE_AGENT_FALLBACK=true."
+        ) from exc
+
     if not transcript:
         if not llm.agent_fallback_allowed():
-            # Key may be set but Whisper failed — still fail loudly unless opted in
             if llm.llm_configured():
                 raise AgentLlmUnavailable(
                     "Speech-to-text returned empty. Check OPENAI_API_KEY and audio input. "
                     "For offline demo only, set USE_AGENT_FALLBACK=true."
                 )
             raise AgentLlmUnavailable(_LLM_MISSING_MSG)
-        # Mic/STT unavailable — bilingual canned demo question
         mock_voice = load_mock("agent-voice.json")
         if stt_lang == "en":
             transcript = _FALLBACK_TRANSCRIPT["en"]
@@ -644,3 +694,4 @@ def handle_voice(
         "reply_en": result.reply_en,
         "source": result.source,
     }
+

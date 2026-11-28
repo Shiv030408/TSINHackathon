@@ -23,7 +23,7 @@ Thai smallholders often sell at the wrong time to the wrong buyer and have no cl
 - **Voice/chat agent** (T5): hold-to-talk Thai assistant that answers from Somchai's own data.
 - **EN/TH toggle**: the whole UI and the AI summaries switch between English and Thai.
 
-Single-shot AI calls use an 8 s timeout; the voice/chat agent uses **20 s** per LLM/STT call (tool-select + reply). Every feature falls back to cached or template text when the key is missing or the call fails.
+Single-shot AI calls use an 8 s timeout; the voice/chat agent uses **~32 s** for one reply completion + Whisper (`AGENT_LLM_TIMEOUT_S`). Chat uses heuristic tools (no tool-select LLM round). Agent endpoints return 503/504 on LLM failure unless `USE_AGENT_FALLBACK=true`; other features still use cached/template fallbacks.
 
 ## Tech stack
 
@@ -77,7 +77,7 @@ OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o-mini
 USE_AGENT_FALLBACK=false
 USE_SEED_JSON=true
-AGENT_LLM_TIMEOUT_S=20
+AGENT_LLM_TIMEOUT_S=32
 EOF
 
 cd api && uvicorn app.main:app --reload --port 8000

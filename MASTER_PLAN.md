@@ -104,7 +104,7 @@ OPENAI_API_KEY=
 GEMINI_API_KEY=
 USE_AGENT_FALLBACK=false       # true = canned /agent replies without a key (demo only)
 LLM_TIMEOUT_S=8                # insights / FairPrice summary
-AGENT_LLM_TIMEOUT_S=20         # agent tool-select + reply + Whisper (per call)
+AGENT_LLM_TIMEOUT_S=32         # agent reply + Whisper (one LLM round for chat)
 SUPABASE_URL=
 SUPABASE_SERVICE_KEY=
 USE_SEED_JSON=false            # true = skip Supabase and read app/seed.json (offline fallback)
@@ -423,7 +423,7 @@ Open a PR from branch t4.1-codex-fairprice.
   stop and tell your human instead of editing it.
 - API shapes in shared/contracts.md are the source of truth. Never rename fields.
 - All LLM calls go through api/app/llm.py. Never hardcode API keys.
-- Every LLM-powered endpoint must have a fallback (cached or template). Default LLM timeout is 8s; the T5 agent uses 20s per call (`AGENT_LLM_TIMEOUT_S`).
+- Every LLM-powered endpoint must have a fallback (cached or template). Default LLM timeout is 8s; the T5 agent uses one reply completion + STT with `AGENT_LLM_TIMEOUT_S` (~32s).
 - Money: integer THB. Area: rai. Weight: kg. Dates: YYYY-MM-DD.
 - User-facing text is Thai first (i18n/th.ts); English is secondary.
 - Keep it simple: this is a 5-hour hackathon. No auth, no new infra, no extra libraries

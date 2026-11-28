@@ -25,7 +25,13 @@ def agent_status() -> AgentStatusResponse:
         ok=True,
         llm_configured=llm.llm_configured(),
         provider=llm.provider_name(),
+        agent_llm_timeout_s=llm.AGENT_LLM_TIMEOUT_S,
     )
+
+
+def _agent_http_error(exc: agent_service.AgentLlmUnavailable) -> HTTPException:
+    code = getattr(exc, "status_code", 503)
+    return HTTPException(status_code=code, detail=str(exc))
 
 
 @router.post("/agent/chat", response_model=AgentChatResponse)
@@ -37,7 +43,7 @@ def agent_chat(body: AgentChatRequest) -> AgentChatResponse:
             prefer_lang=body.prefer_lang,
         )
     except agent_service.AgentLlmUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise _agent_http_error(exc) from exc
 
 
 @router.post("/agent/voice", response_model=AgentVoiceResponse)
@@ -52,5 +58,5 @@ async def agent_voice(
             farmer_id, audio_bytes, prefer_lang=prefer_lang
         )
     except agent_service.AgentLlmUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise _agent_http_error(exc) from exc
     return AgentVoiceResponse.model_validate(result)

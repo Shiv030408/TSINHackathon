@@ -31,8 +31,16 @@ load_dotenv(_ROOT_DIR / ".env.example")
 
 # Default for single-shot features (insights, FairPrice summary). Agent overrides.
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "8") or "8")
-# Tool-select + reply (and STT) need headroom; 8s often forces silent fallback.
-AGENT_LLM_TIMEOUT_S = float(os.getenv("AGENT_LLM_TIMEOUT_S", "20") or "20")
+# One agent reply completion (+ STT). Keep ≤~35s so chat feels live; override via env.
+AGENT_LLM_TIMEOUT_S = float(os.getenv("AGENT_LLM_TIMEOUT_S", "32") or "32")
+
+
+class LlmError(RuntimeError):
+    """Provider call failed while an API key was configured."""
+
+
+class LlmTimeoutError(LlmError):
+    """httpx read/connect timeout talking to the LLM provider."""
 
 
 def provider_name() -> str:
@@ -59,18 +67,34 @@ def agent_fallback_allowed() -> bool:
     }
 
 
+def _is_timeout(exc: BaseException) -> bool:
+    name = type(exc).__name__
+    if "Timeout" in name or "timeout" in str(exc).lower():
+        return True
+    try:
+        import httpx
+
+        return isinstance(exc, httpx.TimeoutException)
+    except Exception:
+        return False
+
+
 def complete(
     prompt: str,
     json_schema: dict[str, Any] | None = None,
     *,
     system: str | None = None,
     timeout: float | None = None,
+    raise_on_error: bool = False,
 ) -> str:
     """Chat completion. Returns text (or JSON string if schema given).
 
-    Falls back to "{}" / empty string when no API key is configured or the
-    call fails / times out. Default timeout is LLM_TIMEOUT_S (8s); the agent
-    passes AGENT_LLM_TIMEOUT_S (20s) for tool-calling.
+    By default falls back to "{}" / empty string when no API key is configured
+    or the call fails / times out (insights / FairPrice keep working offline).
+
+    When raise_on_error=True and a key is configured, timeouts raise
+    LlmTimeoutError and other failures raise LlmError (agent uses this).
+    Default timeout is LLM_TIMEOUT_S (8s); the agent passes AGENT_LLM_TIMEOUT_S.
     """
     empty = "{}" if json_schema else ""
     provider = _provider()
@@ -97,12 +121,18 @@ def complete(
             )
             return empty
         return result
-    except Exception:
+    except Exception as exc:
         logger.exception(
-            "llm.complete failed (provider=%s, timeout=%ss); returning empty for fallback",
+            "llm.complete failed (provider=%s, timeout=%ss)",
             provider,
             wait,
         )
+        if raise_on_error:
+            if _is_timeout(exc):
+                raise LlmTimeoutError(
+                    f"LLM timed out after {wait}s (provider={provider})"
+                ) from exc
+            raise LlmError(f"LLM call failed (provider={provider}): {exc}") from exc
         return empty
 
 
@@ -111,8 +141,9 @@ def transcribe(
     lang: str = "th",
     *,
     timeout: float | None = None,
+    raise_on_error: bool = False,
 ) -> str:
-    """Speech-to-text. Returns "" when unavailable."""
+    """Speech-to-text. Returns "" when unavailable unless raise_on_error."""
     if not audio_bytes:
         return ""
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
@@ -134,8 +165,12 @@ def transcribe(
             )
             resp.raise_for_status()
             return resp.json().get("text", "")
-    except Exception:
+    except Exception as exc:
         logger.exception("llm.transcribe failed (timeout=%ss)", wait)
+        if raise_on_error:
+            if _is_timeout(exc):
+                raise LlmTimeoutError(f"STT timed out after {wait}s") from exc
+            raise LlmError(f"STT failed: {exc}") from exc
         return ""
 
 
@@ -165,7 +200,8 @@ def _complete_openai(
     if json_schema:
         body["response_format"] = {"type": "json_object"}
 
-    with httpx.Client(timeout=timeout) as client:
+    # Align connect/read/write/pool with the call budget (httpx default read was the culprit).
+    with httpx.Client(timeout=httpx.Timeout(timeout)) as client:
         resp = client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={
@@ -202,7 +238,7 @@ def _complete_gemini(
     )
     body = {"contents": [{"parts": [{"text": text}]}]}
 
-    with httpx.Client(timeout=timeout) as client:
+    with httpx.Client(timeout=httpx.Timeout(timeout)) as client:
         resp = client.post(url, json=body)
         resp.raise_for_status()
         parts = resp.json()["candidates"][0]["content"]["parts"]

@@ -158,6 +158,7 @@ def test_agent_status_reports_llm_flag():
     assert body["ok"] is True
     assert isinstance(body["llm_configured"], bool)
     assert body["provider"]
+    assert body["agent_llm_timeout_s"] >= 30.0
 
 
 def test_chat_503_when_no_key_and_fallback_disabled(monkeypatch):
@@ -191,17 +192,20 @@ def test_voice_503_when_no_key_and_fallback_disabled():
     assert "OPENAI_API_KEY" in r.json()["detail"]
 
 
-def test_chat_uses_openai_complete_when_configured():
-    """Tool select + reply both go through llm.complete (OpenAI path)."""
+def test_chat_uses_single_openai_complete_when_configured():
+    """Heuristic tools + exactly one llm.complete reply (no tool-select LLM round)."""
     calls: list[dict] = []
 
-    def fake_complete(prompt, json_schema=None, *, system=None, timeout=None):
-        calls.append({"prompt": prompt[:80], "timeout": timeout})
-        if json_schema and "tools" in str(json_schema):
-            return (
-                '{"tools":[{"name":"get_harvest","args":{}},'
-                '{"name":"get_insights","args":{}}]}'
-            )
+    def fake_complete(
+        prompt, json_schema=None, *, system=None, timeout=None, raise_on_error=False
+    ):
+        calls.append(
+            {
+                "prompt": prompt[:100],
+                "timeout": timeout,
+                "raise_on_error": raise_on_error,
+            }
+        )
         return (
             '{"reply_th":"ขายหลังเกี่ยวได้ครับ",'
             '"reply_en":"Sell after harvest."}'
@@ -216,24 +220,65 @@ def test_chat_uses_openai_complete_when_configured():
 
     assert result.source == "llm"
     assert "Sell after harvest" in result.reply_en
-    assert len(calls) >= 2  # tool selection + final reply
+    assert len(calls) == 1
     assert "get_harvest" in result.used_tools or "get_insights" in result.used_tools
-    # Agent tool-select + final reply must use AGENT_LLM_TIMEOUT_S (insights tools
-    # may also call complete with the default 8s — that is fine).
     from app import llm as llm_mod
 
-    agent_calls = [
-        c
-        for c in calls
-        if "Choose which tools" in c["prompt"] or "Using ONLY these tool results" in c["prompt"]
-    ]
-    assert len(agent_calls) >= 2
-    assert all(c["timeout"] == llm_mod.AGENT_LLM_TIMEOUT_S for c in agent_calls)
-    assert llm_mod.AGENT_LLM_TIMEOUT_S >= 20.0
+    assert calls[0]["timeout"] == llm_mod.AGENT_LLM_TIMEOUT_S
+    assert calls[0]["raise_on_error"] is True
+    assert llm_mod.AGENT_LLM_TIMEOUT_S >= 30.0
+    assert len(result.used_tools) <= 2
+
+
+def test_chat_504_on_llm_timeout_when_configured():
+    from app import llm as llm_mod
+
+    with patch("app.llm.llm_configured", return_value=True), patch(
+        "app.llm.agent_fallback_allowed", return_value=False
+    ), patch(
+        "app.llm.complete",
+        side_effect=llm_mod.LlmTimeoutError("LLM timed out after 32s"),
+    ):
+        r = client.post(
+            "/agent/chat",
+            json={
+                "farmer_id": "demo-somchai",
+                "message": "ขายข้าวตอนนี้ดีไหม",
+            },
+        )
+    assert r.status_code == 504
+    assert "timed out" in r.json()["detail"].lower()
+
+
+def test_chat_no_silent_fallback_on_empty_llm():
+    with patch("app.llm.llm_configured", return_value=True), patch(
+        "app.llm.agent_fallback_allowed", return_value=False
+    ), patch("app.llm.complete", return_value="{}"):
+        r = client.post(
+            "/agent/chat",
+            json={
+                "farmer_id": "demo-somchai",
+                "message": "Can I afford a tractor?",
+            },
+        )
+    assert r.status_code == 503
+    assert "fallback" in r.json()["detail"].lower() or "LLM" in r.json()["detail"]
+
+
+def test_heuristic_caps_at_two_tools():
+    tools = agent_service._heuristic_tools(
+        "ซื้อรถไถ 45000 ได้ไหม ขายข้าวตอนนี้ดีไหม ทรัพย์สินเท่าไหร่"
+    )
+    assert len(tools) <= 2
+
+
+def test_meta_question_uses_summary_only():
+    tools = agent_service._select_tools("What can you do?", "en")
+    assert tools == [{"name": "get_summary", "args": {}}]
 
 
 def test_agent_timeout_constants():
     from app import llm as llm_mod
 
     assert llm_mod.LLM_TIMEOUT_S == 8.0
-    assert llm_mod.AGENT_LLM_TIMEOUT_S >= 20.0
+    assert llm_mod.AGENT_LLM_TIMEOUT_S >= 30.0

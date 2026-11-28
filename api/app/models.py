@@ -17,6 +17,8 @@ class AgentStatusResponse(BaseModel):
     ok: bool = True
     llm_configured: bool = False
     provider: str = "openai"
+    # Seconds used for agent chat/reply + Whisper (from AGENT_LLM_TIMEOUT_S).
+    agent_llm_timeout_s: float = 32.0
 
 
 class FarmerSummary(BaseModel):
