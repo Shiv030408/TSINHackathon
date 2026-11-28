@@ -130,6 +130,36 @@ export const th = {
     notFoundBody: 'ไม่มีหน้านี้',
     goHome: 'หน้าหลัก',
   },
+  onboarding: {
+    continue: 'ต่อไป',
+    finish: 'เสร็จสิ้น',
+    skip: 'ข้าม',
+    welcomeTitle: 'ยินดีต้อนรับสู่ HarvestLens',
+    welcomeBody: 'เราช่วยให้คุณเข้าใจฟาร์มและการเงินของคุณ',
+    chooseLanguage: 'เลือกภาษา',
+    english: 'English',
+    thai: 'ไทย',
+    farmTitle: 'ฟาร์มของคุณ',
+    farmSubtitle: 'คุณปลูกอะไรบ้าง?',
+    landLabel: 'ขนาดที่ดิน (ไร่)',
+    landPlaceholder: 'เช่น 12',
+    crops: {
+      rice: 'ข้าว',
+      corn: 'ข้าวโพด',
+      vegetables: 'ผัก',
+      fruit: 'ผลไม้',
+      other: 'อื่น ๆ',
+    },
+    savingsTitle: 'เงินออมของคุณ',
+    savingsSubtitle: 'ตอนนี้คุณมีเงินออมเท่าไหร่?',
+    savings: {
+      under_5k: 'ต่ำกว่า ฿5,000',
+      '5k_10k': '฿5,000–10,000',
+      '10k_50k': '฿10,000–50,000',
+      over_50k: 'มากกว่า ฿50,000',
+      unsure: 'ไม่แน่ใจ',
+    },
+  },
 } as const;
 
 export type ThStrings = typeof th;
