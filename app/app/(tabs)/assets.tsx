@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { client } from '@/src/api/client';
+import { Card } from '@/src/components/Card';
+import { ErrorState } from '@/src/components/ErrorState';
+import { LoadingState } from '@/src/components/LoadingState';
+import { Money } from '@/src/components/Money';
+import { StatTile } from '@/src/components/StatTile';
+import { th } from '@/src/i18n/th';
+import { colors, spacing, typography } from '@/src/theme';
+import type { AssetOverview } from '@/src/types';
+
+export default function AssetsScreen() {
+  const [data, setData] = useState<AssetOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await client.getAssets());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : th.common.error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (loading) return <LoadingState />;
+  if (error || !data) {
+    return <ErrorState message={error ?? undefined} onRetry={load} />;
+  }
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>{th.assets.title}</Text>
+      <Text style={styles.sub}>{th.assets.subtitle}</Text>
+      <View style={styles.row}>
+        <StatTile label={th.assets.total} amount={data.total_value_thb} />
+        <StatTile label={th.assets.netWorth} amount={data.net_worth_thb} />
+      </View>
+      {data.by_type.map((t) => (
+        <Card key={t.type}>
+          <Text style={styles.cardTitle}>{t.type}</Text>
+          <Money amount={t.value_thb} />
+        </Card>
+      ))}
+      {data.items.map((item) => (
+        <Card key={item.id}>
+          <Text style={styles.cardTitle}>{item.name}</Text>
+          <Text style={styles.meta}>
+            {item.type} · ×{item.quantity}
+          </Text>
+          <Money amount={item.value_thb} />
+          {item.note_th ? <Text style={styles.meta}>{item.note_th}</Text> : null}
+        </Card>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
+  title: { ...typography.title },
+  sub: { ...typography.caption },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  cardTitle: { ...typography.subtitle, textTransform: 'capitalize' },
+  meta: { ...typography.caption },
+});
