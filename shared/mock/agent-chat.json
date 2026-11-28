@@ -1,6 +1,6 @@
 {
-  "reply_th": "แนะนำขายข้าวหลังเกี่ยวในมกราคมครับ ราคาประมาณ ฿14.5 ต่อกก. และคุณต้องการเงินสำหรับค่าเทอมกุมภาพันธ์ เลือกสหกรณ์อุบลจะได้เงินสุทธิมากกว่าโรงสีกรุงเทพประมาณ ฿14,800",
-  "reply_en": "Sell after the January harvest at about ฿14.5/kg — you need cash for February school fees. The Ubon co-op nets roughly ฿14,800 more than the Bangkok mill.",
+  "reply_th": "แนะนำขายข้าวช่วงเก็บเกี่ยวต้นธันวาคมครับ ราคาประมาณ ฿15.5 ต่อกก. แต่ควรกันเงินไว้บ้าง เพราะเงินจากข้าวจะหมดราวเดือนเมษายน ก่อนขายมันสำปะหลังเดือนมิถุนายน เลือกสหกรณ์อุบลจะได้เงินสุทธิมากกว่าโรงสีกรุงเทพประมาณ ฿14,000",
+  "reply_en": "Sell at the early-December harvest at about ฿15.5/kg, but keep some back: the rice money runs out around April, before the cassava sells in June. The Ubon co-op nets roughly ฿14,000 more than the Bangkok mill.",
   "used_tools": ["get_harvest", "get_insights", "compare_prices"],
   "source": "fallback"
 }

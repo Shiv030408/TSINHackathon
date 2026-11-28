@@ -4,7 +4,7 @@ AI financial copilot for small-scale Thai farmers.
 
 ## Pitch
 
-Thai smallholders often sell at the wrong time to the wrong buyer and have no clear view of their finances. HarvestLens gives demo farmer Somchai (fictional; 15 rai jasmine rice + 8 rai cassava in Ubon Ratchathani, Isan) a bilingual Thai/English copilot: a 6-month cashflow with insight cards, harvest and income forecasts, an asset/net-worth overview, **FairPrice Lens**, which ranks buyers by real net income after transport, commission, fees, quality deductions and payment delay, and a Thai voice assistant grounded in his own numbers. Selling 6,000 kg of rice, the mill with the highest sticker price (฿15.8/kg, Bangkok Charoen Mill) ranks last; the Ubon co-op (฿14.2/kg) pays **฿14,802 more net** (฿81,461 vs ฿66,659).
+Thai smallholders often sell at the wrong time to the wrong buyer and have no clear view of their finances. HarvestLens gives demo farmer Somchai (fictional; 15 rai jasmine rice + 8 rai cassava in Ubon Ratchathani, Isan) a bilingual Thai/English copilot: a 6-month cashflow with insight cards, harvest and income forecasts, an asset/net-worth overview, **FairPrice Lens**, which ranks buyers by real net income after transport, commission, fees, quality deductions and payment delay, and a Thai voice assistant grounded in his own numbers. Selling 6,000 kg of rice, the mill with the highest sticker price (฿15.8/kg, Bangkok Charoen Mill) ranks last; the Ubon co-op (฿14.2/kg) pays **฿14,031 more net** (฿81,540 vs ฿67,509).
 
 ## Screenshots
 
