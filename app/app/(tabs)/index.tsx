@@ -14,7 +14,6 @@ import { client } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
-import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
@@ -54,16 +53,21 @@ const formatMonth = (month: string, lang: 'en' | 'th') => {
   );
 };
 
+function SkeletonBlock({ style }: { style?: object }) {
+  return <View style={[styles.skeleton, style]} />;
+}
+
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
   const { farmerId, lastIncome, summary: sharedSummary } = useFarmer();
   const { profile } = useOnboarding();
-  const [summary, setSummary] = useState<FarmerSummary | null>(null);
+  const [summary, setSummary] = useState<FarmerSummary | null>(sharedSummary);
   const [assets, setAssets] = useState<AssetOverview | null>(null);
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
   const [shortfall, setShortfall] = useState<CashShortfallResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [coreError, setCoreError] = useState<string | null>(null);
+  const [loadingCore, setLoadingCore] = useState(true);
+  const [loadingInsights, setLoadingInsights] = useState(true);
   const [item, setItem] = useState(DEFAULT_AFFORD_ITEM_EN);
   const [cost, setCost] = useState('45000');
   const [afford, setAfford] = useState<AffordabilityResult | null>(null);
@@ -80,59 +84,57 @@ export default function HomeScreen() {
     });
   }, [lang]);
 
-  const fetchHomeData = useCallback(
-    () =>
-      Promise.all([
-        client.getSummary(farmerId),
-        client.getAssets(farmerId),
-        client.getInsights(farmerId),
-        client.getShortfall(farmerId).catch(() => null),
-      ]),
-    [farmerId],
-  );
+  // Prefer shared summary when FarmerContext refreshes (instant header paint).
+  useEffect(() => {
+    if (sharedSummary) setSummary(sharedSummary);
+  }, [sharedSummary]);
 
-  const load = useCallback(async () => {
-    try {
-      const [farmer, overview, result, gap] = await fetchHomeData();
-      setSummary(farmer);
-      setAssets(overview);
-      setInsights(result);
-      setShortfall(gap);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t.common.error);
-    } finally {
-      setLoading(false);
+  const loadCore = useCallback(async () => {
+    setLoadingCore(true);
+    setCoreError(null);
+    const results = await Promise.allSettled([
+      client.getSummary(farmerId),
+      client.getAssets(farmerId),
+      client.getShortfall(farmerId),
+    ]);
+    const [farmerRes, assetsRes, shortfallRes] = results;
+
+    if (farmerRes.status === 'fulfilled') setSummary(farmerRes.value);
+    if (assetsRes.status === 'fulfilled') setAssets(assetsRes.value);
+    if (shortfallRes.status === 'fulfilled') setShortfall(shortfallRes.value);
+    else setShortfall(null);
+
+    const coreFailed =
+      farmerRes.status === 'rejected' && assetsRes.status === 'rejected';
+    if (coreFailed) {
+      const reason = farmerRes.reason;
+      setCoreError(reason instanceof Error ? reason.message : t.common.error);
+    } else {
+      setCoreError(null);
     }
-  }, [fetchHomeData, t.common.error]);
+    setLoadingCore(false);
+  }, [farmerId, t.common.error]);
+
+  const loadInsights = useCallback(async () => {
+    setLoadingInsights(true);
+    try {
+      setInsights(await client.getInsights(farmerId));
+    } catch {
+      // Keep prior insights if any; chart/cards show skeleton or stay empty.
+    } finally {
+      setLoadingInsights(false);
+    }
+  }, [farmerId]);
 
   const retryLoad = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    void load();
-  }, [load]);
+    void loadCore();
+    void loadInsights();
+  }, [loadCore, loadInsights]);
 
   useEffect(() => {
-    let active = true;
-    fetchHomeData()
-      .then(([farmer, overview, result, gap]) => {
-        if (!active) return;
-        setSummary(farmer);
-        setAssets(overview);
-        setInsights(result);
-        setShortfall(gap);
-        setError(null);
-      })
-      .catch((e: unknown) => {
-        if (active) setError(e instanceof Error ? e.message : t.common.error);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [fetchHomeData, t.common.error]);
+    void loadCore();
+    void loadInsights();
+  }, [loadCore, loadInsights]);
 
   const maxFlow = useMemo(() => {
     if (!insights?.cashflow_6m.length) return 1;
@@ -160,231 +162,268 @@ export default function HomeScreen() {
     }
   };
 
-  if (loading) return <LoadingState />;
-  if (error || !summary || !assets || !insights) {
-    return <ErrorState message={error ?? undefined} onRetry={retryLoad} />;
+  // Only full-screen error when both core endpoints failed and we have nothing to show.
+  if (coreError && !summary && !assets && !loadingCore) {
+    return <ErrorState message={coreError} onRetry={retryLoad} />;
   }
 
   const displayName =
-    localize(lang, summary.name_en ?? sharedSummary?.name_en, summary.name) || t.home.greeting;
+    localize(lang, summary?.name_en ?? sharedSummary?.name_en, summary?.name) ||
+    t.home.greeting;
   const fill = (template: string, vars: Record<string, string | number>) =>
     template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 
   return (
     <ScreenBackground>
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Enter>
-        {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
-        <BrandHeader
-          title={
-            profile
-              ? lang === 'th'
-                ? profile.displayNameTh
-                : profile.displayName
-              : displayName
-          }
-          subtitle={
-            profile?.mode === 'demo'
-              ? lang === 'th'
-                ? 'ฟาร์มตัวอย่าง'
-                : 'Demo farm'
-              : profile?.province
-          }
-        />
-        <Text style={styles.demoNote}>{t.home.demoSeedNote}</Text>
-      </Enter>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        // Nav header already clears the notch; automatic inset double-pads top on iOS.
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled">
+        <Enter>
+          {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
+          <BrandHeader
+            title={
+              profile
+                ? lang === 'th'
+                  ? profile.displayNameTh
+                  : profile.displayName
+                : displayName
+            }
+            subtitle={
+              profile?.mode === 'demo'
+                ? lang === 'th'
+                  ? 'ฟาร์มตัวอย่าง'
+                  : 'Demo farm'
+                : profile?.province
+            }
+          />
+          <Text style={styles.demoNote}>{t.home.demoSeedNote}</Text>
+        </Enter>
 
-      <Enter delayMs={60}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/(tabs)/fairprice')}
-          style={({ pressed }) => [styles.cta, pressed && styles.buttonPressed]}>
-          <Text style={styles.ctaTitle}>{t.home.offerCta}</Text>
-          <Text style={styles.ctaHint}>{t.home.offerCtaHint}</Text>
-        </Pressable>
-      </Enter>
+        <Enter delayMs={40}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/(tabs)/fairprice')}
+            style={({ pressed }) => [styles.cta, pressed && styles.buttonPressed]}>
+            <Text style={styles.ctaTitle}>{t.home.offerCta}</Text>
+            <Text style={styles.ctaHint}>{t.home.offerCtaHint}</Text>
+          </Pressable>
+        </Enter>
 
-      <Enter delayMs={80}>
-        <View style={styles.row}>
-          <StatTile label={t.home.netWorth} amount={assets.net_worth_thb} />
-          <StatTile label={t.home.cash} amount={summary.cash_on_hand_thb} />
-        </View>
-      </Enter>
+        <Enter delayMs={60}>
+          <View style={styles.row}>
+            {assets ? (
+              <StatTile label={t.home.netWorth} amount={assets.net_worth_thb} />
+            ) : (
+              <SkeletonBlock style={styles.tileSkeleton} />
+            )}
+            {summary ? (
+              <StatTile label={t.home.cash} amount={summary.cash_on_hand_thb} />
+            ) : (
+              <SkeletonBlock style={styles.tileSkeleton} />
+            )}
+          </View>
+        </Enter>
 
-      {(shortfall || lastIncome) && (
-        <StaggerIn index={1}>
+        {(shortfall || lastIncome) && (
+          <StaggerIn index={1}>
+            <Card elevated>
+              <Text style={styles.sectionTitle}>{t.home.personalSummary}</Text>
+              {shortfall ? (
+                <Text style={styles.cardBody}>
+                  {localize(lang, shortfall.summary_en, shortfall.summary_th)}
+                </Text>
+              ) : null}
+              {lastIncome ? (
+                <Text style={styles.action}>
+                  {fill(t.home.lastIncome, {
+                    amount: new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-GB').format(
+                      lastIncome.income_thb,
+                    ),
+                    crop: cropDisplayName(lastIncome.crop, lang),
+                  })}
+                </Text>
+              ) : null}
+            </Card>
+          </StaggerIn>
+        )}
+
+        <StaggerIn index={2}>
+          <Card style={styles.chartCard} elevated>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>{t.home.cashflowTitle}</Text>
+              {insights ? (
+                <Text style={styles.source}>
+                  {insights.source === 'llm' ? t.home.updated : t.home.backupData}
+                </Text>
+              ) : loadingInsights ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : null}
+            </View>
+            {insights ? (
+              <>
+                <View style={styles.legend}>
+                  <View style={styles.legendItem}>
+                    <View style={styles.incomeDot} />
+                    <Text style={styles.legendText}>{t.home.income}</Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={styles.expenseDot} />
+                    <Text style={styles.legendText}>{t.home.expenses}</Text>
+                  </View>
+                </View>
+                <View style={styles.chart}>
+                  {insights.cashflow_6m.map((month) => (
+                    <View key={month.month} style={styles.monthColumn}>
+                      <View style={styles.bars}>
+                        <View
+                          accessibilityLabel={`${t.home.income} ${month.income_thb} ${t.home.baht}`}
+                          style={[
+                            styles.bar,
+                            styles.incomeBar,
+                            { height: Math.max(3, (month.income_thb / maxFlow) * 56) },
+                          ]}
+                        />
+                        <View
+                          accessibilityLabel={`${t.home.expenses} ${month.expenses_thb} ${t.home.baht}`}
+                          style={[
+                            styles.bar,
+                            styles.expenseBar,
+                            { height: Math.max(3, (month.expenses_thb / maxFlow) * 56) },
+                          ]}
+                        />
+                      </View>
+                      <Text style={styles.monthLabel}>{formatMonth(month.month, lang)}</Text>
+                      <Text style={styles.balanceLabel}>
+                        {formatThbCompactK(month.balance_thb)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={styles.chartHint}>{t.home.balanceCaption}</Text>
+              </>
+            ) : (
+              <View style={styles.chartSkeleton}>
+                <SkeletonBlock style={styles.chartBarSkeleton} />
+                <SkeletonBlock style={[styles.chartBarSkeleton, { height: 48 }]} />
+                <SkeletonBlock style={[styles.chartBarSkeleton, { height: 36 }]} />
+                <SkeletonBlock style={[styles.chartBarSkeleton, { height: 52 }]} />
+                <SkeletonBlock style={[styles.chartBarSkeleton, { height: 28 }]} />
+                <SkeletonBlock style={[styles.chartBarSkeleton, { height: 40 }]} />
+              </View>
+            )}
+          </Card>
+        </StaggerIn>
+
+        <Enter delayMs={120}>
+          <Text style={styles.sectionTitle}>{t.home.insights}</Text>
+        </Enter>
+        {insights
+          ? insights.cards
+              .slice()
+              .sort((a, b) => a.priority - b.priority)
+              .map((card, index) => {
+                const title = normalizeThbInText(localize(lang, card.title_en, card.title_th));
+                const body = normalizeThbInText(localize(lang, card.body_en, card.body_th));
+                const action = normalizeThbInText(localize(lang, card.action_en, card.action_th));
+                const showAction = Boolean(action) && !(lang === 'en' && containsThai(action));
+                return (
+                  <StaggerIn key={card.id} index={index + 3}>
+                    <Card>
+                      <View style={styles.cardHeading}>
+                        <View
+                          style={[styles.priorityDot, card.priority === 1 && styles.priorityHigh]}
+                        />
+                        <Text style={styles.cardTitle}>
+                          {title ||
+                            (lang === 'en' ? humanizeKey(card.type) : card.title_th) ||
+                            humanizeKey(card.type)}
+                        </Text>
+                      </View>
+                      <Text style={styles.cardBody}>{body}</Text>
+                      {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
+                      {showAction ? <Text style={styles.action}>{action}</Text> : null}
+                    </Card>
+                  </StaggerIn>
+                );
+              })
+          : loadingInsights
+            ? [0, 1].map((i) => (
+                <SkeletonBlock key={`insight-skel-${i}`} style={styles.insightSkeleton} />
+              ))
+            : null}
+
+        <StaggerIn index={8}>
           <Card elevated>
-            <Text style={styles.sectionTitle}>{t.home.personalSummary}</Text>
-            {shortfall ? (
-              <Text style={styles.cardBody}>
-                {localize(lang, shortfall.summary_en, shortfall.summary_th)}
+            <Text style={styles.sectionTitle}>{t.home.affordTitle}</Text>
+            <TextInput
+              accessibilityLabel={t.home.affordItemLabel}
+              value={item}
+              onChangeText={setItem}
+              placeholder={t.home.affordPlaceholder}
+              style={styles.input}
+              returnKeyType="next"
+            />
+            <View style={styles.costRow}>
+              <Text style={styles.currencyPrefix}>฿</Text>
+              <TextInput
+                accessibilityLabel={t.home.affordCostLabel}
+                value={cost}
+                onChangeText={setCost}
+                placeholder="45000"
+                keyboardType="number-pad"
+                style={[styles.input, styles.costInput]}
+              />
+              <Text style={styles.bahtLabel}>{t.home.baht}</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void submitAfford()}
+              disabled={checkingAfford}
+              style={({ pressed }) => [
+                styles.button,
+                pressed && styles.buttonPressed,
+                checkingAfford && styles.buttonDisabled,
+              ]}>
+              {checkingAfford ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <Text style={styles.buttonText}>{t.home.affordButton}</Text>
+              )}
+            </Pressable>
+            {affordError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {affordError}
               </Text>
             ) : null}
-            {lastIncome ? (
-              <Text style={styles.action}>
-                {fill(t.home.lastIncome, {
-                  amount: new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-GB').format(
-                    lastIncome.income_thb,
-                  ),
-                  crop: cropDisplayName(lastIncome.crop, lang),
-                })}
-              </Text>
+            {afford ? (
+              <View
+                style={[
+                  styles.verdict,
+                  afford.verdict === 'yes'
+                    ? styles.verdictYes
+                    : afford.verdict === 'no'
+                      ? styles.verdictNo
+                      : styles.verdictWait,
+                ]}>
+                <Text style={styles.verdictTitle}>
+                  {afford.verdict === 'yes'
+                    ? t.home.verdictYes
+                    : afford.verdict === 'wait'
+                      ? `${t.home.verdictWait} ${afford.best_month_to_buy ?? ''}`
+                      : t.home.verdictNo}
+                </Text>
+                <Text style={styles.cardBody}>
+                  {localize(lang, afford.reasoning_en, afford.reasoning_th) ||
+                    (lang === 'en' ? afford.reasoning_en : afford.reasoning_th)}
+                </Text>
+              </View>
             ) : null}
           </Card>
         </StaggerIn>
-      )}
-
-      <StaggerIn index={2}>
-      <Card style={styles.chartCard} elevated>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t.home.cashflowTitle}</Text>
-          <Text style={styles.source}>
-            {insights.source === 'llm' ? t.home.updated : t.home.backupData}
-          </Text>
-        </View>
-        <View style={styles.legend}>
-          <View style={styles.legendItem}>
-            <View style={styles.incomeDot} />
-            <Text style={styles.legendText}>{t.home.income}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={styles.expenseDot} />
-            <Text style={styles.legendText}>{t.home.expenses}</Text>
-          </View>
-        </View>
-        <View style={styles.chart}>
-          {insights.cashflow_6m.map((month) => (
-            <View key={month.month} style={styles.monthColumn}>
-              <View style={styles.bars}>
-                <View
-                  accessibilityLabel={`${t.home.income} ${month.income_thb} ${t.home.baht}`}
-                  style={[
-                    styles.bar,
-                    styles.incomeBar,
-                    { height: Math.max(3, (month.income_thb / maxFlow) * 72) },
-                  ]}
-                />
-                <View
-                  accessibilityLabel={`${t.home.expenses} ${month.expenses_thb} ${t.home.baht}`}
-                  style={[
-                    styles.bar,
-                    styles.expenseBar,
-                    { height: Math.max(3, (month.expenses_thb / maxFlow) * 72) },
-                  ]}
-                />
-              </View>
-              <Text style={styles.monthLabel}>{formatMonth(month.month, lang)}</Text>
-              <Text style={styles.balanceLabel}>
-                {formatThbCompactK(month.balance_thb)}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <Text style={styles.chartHint}>{t.home.balanceCaption}</Text>
-      </Card>
-      </StaggerIn>
-
-      <Enter delayMs={200}>
-        <Text style={styles.sectionTitle}>{t.home.insights}</Text>
-      </Enter>
-      {insights.cards
-        .slice()
-        .sort((a, b) => a.priority - b.priority)
-        .map((card, index) => {
-          const title = normalizeThbInText(localize(lang, card.title_en, card.title_th));
-          const body = normalizeThbInText(localize(lang, card.body_en, card.body_th));
-          const action = normalizeThbInText(localize(lang, card.action_en, card.action_th));
-          const showAction = Boolean(action) && !(lang === 'en' && containsThai(action));
-          return (
-            <StaggerIn key={card.id} index={index + 3}>
-            <Card>
-              <View style={styles.cardHeading}>
-                <View style={[styles.priorityDot, card.priority === 1 && styles.priorityHigh]} />
-                <Text style={styles.cardTitle}>
-                  {title ||
-                    (lang === 'en' ? humanizeKey(card.type) : card.title_th) ||
-                    humanizeKey(card.type)}
-                </Text>
-              </View>
-              <Text style={styles.cardBody}>{body}</Text>
-              {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
-              {showAction ? <Text style={styles.action}>{action}</Text> : null}
-            </Card>
-            </StaggerIn>
-          );
-        })}
-
-      <StaggerIn index={8}>
-      <Card elevated>
-        <Text style={styles.sectionTitle}>{t.home.affordTitle}</Text>
-        <TextInput
-          accessibilityLabel={t.home.affordItemLabel}
-          value={item}
-          onChangeText={setItem}
-          placeholder={t.home.affordPlaceholder}
-          style={styles.input}
-          returnKeyType="next"
-        />
-        <View style={styles.costRow}>
-          <Text style={styles.currencyPrefix}>฿</Text>
-          <TextInput
-            accessibilityLabel={t.home.affordCostLabel}
-            value={cost}
-            onChangeText={setCost}
-            placeholder="45000"
-            keyboardType="number-pad"
-            style={[styles.input, styles.costInput]}
-          />
-          <Text style={styles.bahtLabel}>{t.home.baht}</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void submitAfford()}
-          disabled={checkingAfford}
-          style={({ pressed }) => [
-            styles.button,
-            pressed && styles.buttonPressed,
-            checkingAfford && styles.buttonDisabled,
-          ]}
-        >
-          {checkingAfford ? (
-            <ActivityIndicator color={colors.white} />
-          ) : (
-            <Text style={styles.buttonText}>{t.home.affordButton}</Text>
-          )}
-        </Pressable>
-        {affordError ? (
-          <Text accessibilityRole="alert" style={styles.errorText}>
-            {affordError}
-          </Text>
-        ) : null}
-        {afford ? (
-          <View
-            style={[
-              styles.verdict,
-              afford.verdict === 'yes'
-                ? styles.verdictYes
-                : afford.verdict === 'no'
-                  ? styles.verdictNo
-                  : styles.verdictWait,
-            ]}
-          >
-            <Text style={styles.verdictTitle}>
-              {afford.verdict === 'yes'
-                ? t.home.verdictYes
-                : afford.verdict === 'wait'
-                  ? `${t.home.verdictWait} ${afford.best_month_to_buy ?? ''}`
-                  : t.home.verdictNo}
-            </Text>
-            <Text style={styles.cardBody}>
-              {localize(lang, afford.reasoning_en, afford.reasoning_th) ||
-                (lang === 'en' ? afford.reasoning_en : afford.reasoning_th)}
-            </Text>
-          </View>
-        ) : null}
-      </Card>
-      </StaggerIn>
-    </ScrollView>
+      </ScrollView>
     </ScreenBackground>
   );
 }
@@ -393,8 +432,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
   content: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.md,
-    gap: spacing.lg,
+    // Tight under nav header — avoid stacking with iOS safe-area inset.
+    paddingTop: spacing.sm,
+    gap: spacing.md,
     paddingBottom: layout.scrollBottomClearance,
     paddingRight: spacing.md + 56,
   },
@@ -410,7 +450,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemi,
     marginBottom: spacing.xs,
   },
-  demoNote: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.xs },
+  demoNote: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
   cta: {
     backgroundColor: colors.primary,
     borderRadius: radius.lg,
@@ -431,8 +471,34 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   row: { flexDirection: 'row', gap: spacing.sm },
+  skeleton: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.lg,
+  },
+  tileSkeleton: {
+    flex: 1,
+    minHeight: 88,
+    borderRadius: radius.xl,
+  },
+  chartSkeleton: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    height: 64,
+    gap: spacing.xs,
+    paddingTop: spacing.sm,
+  },
+  chartBarSkeleton: {
+    flex: 1,
+    height: 56,
+    borderRadius: radius.sm,
+  },
+  insightSkeleton: {
+    height: 88,
+    borderRadius: radius.xl,
+  },
   sectionTitle: { ...typography.subtitle, letterSpacing: -0.4 },
-  chartCard: { gap: spacing.md },
+  chartCard: { gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   source: { ...typography.caption, fontSize: 13, color: colors.textSecondary },
   legend: { flexDirection: 'row', gap: spacing.md },
@@ -444,10 +510,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: spacing.xs,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
-  monthColumn: { flex: 1, alignItems: 'center', gap: 5 },
-  bars: { height: 80, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  monthColumn: { flex: 1, alignItems: 'center', gap: 4 },
+  bars: { height: 64, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   bar: { width: 10, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
   incomeBar: { backgroundColor: colors.primary },
   expenseBar: { backgroundColor: colors.accent },

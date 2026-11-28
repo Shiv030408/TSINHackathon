@@ -40,12 +40,11 @@ export function BrandHeader({ title, subtitle, showBrand = true }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xs, marginBottom: spacing.xs },
+  wrap: { gap: 2 },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: 2,
   },
   brandMark: {
     width: 7,
@@ -69,6 +68,5 @@ const styles = StyleSheet.create({
   sub: {
     ...typography.caption,
     color: colors.textMuted,
-    marginTop: 2,
   },
 });
