@@ -1,59 +1,59 @@
-/** HarvestLens visual tokens — premium Thai farm finance (rice-green + straw gold). */
+/** HarvestLens visual tokens — premium Thai farm finance (deep rice-green + restrained straw gold). */
 import { Platform } from 'react-native';
 
 export const colors = {
-  /** Soft field mist — 60% surface */
-  bg: '#E8F0E4',
-  bgElevated: '#F7FBF5',
-  surface: '#D8E6D2',
-  surfaceMuted: '#C5D6BE',
-  border: '#B4C8AC',
-  borderSoft: 'rgba(27, 77, 46, 0.10)',
+  /** Clean parchment / ink paper — 60% surface (less muddy mint) */
+  bg: '#F1F4EF',
+  bgElevated: '#FBFCF9',
+  surface: '#E3E9DF',
+  surfaceMuted: '#D2DACB',
+  border: '#C2CDC0',
+  borderSoft: 'rgba(12, 28, 18, 0.10)',
 
-  /** Deep rice / ink — 30% */
-  text: '#13281A',
-  textSecondary: 'rgba(19, 40, 26, 0.78)',
+  /** Deep ink — 30% */
+  text: '#0C1C12',
+  textSecondary: 'rgba(12, 28, 18, 0.72)',
   /** Stronger muted ink for WCAG-ish captions on light surfaces */
-  textMuted: 'rgba(19, 40, 26, 0.78)',
-  textOnPrimary: '#F7FBF5',
-  textOnPrimaryMuted: 'rgba(247, 251, 245, 0.88)',
+  textMuted: 'rgba(12, 28, 18, 0.68)',
+  textOnPrimary: '#F7FAF5',
+  textOnPrimaryMuted: 'rgba(247, 250, 245, 0.86)',
   textOnAccent: '#1A1408',
 
   /** Asset-type accents (land stays brand green) */
-  assetLand: '#1B4D2E',
-  assetEquipment: '#3D6B8C',
-  assetLivestock: '#8B5E3C',
-  assetCrop: '#C49A3C',
+  assetLand: '#143D28',
+  assetEquipment: '#355F7A',
+  assetLivestock: '#7A5234',
+  assetCrop: '#A8842E',
 
-  /** Brand green — 10% accent moments */
-  primary: '#1B4D2E',
-  primaryMid: '#2A6B40',
-  primarySoft: '#D4E8D6',
-  primaryGhost: 'rgba(27, 77, 46, 0.06)',
+  /** Refined rice green — 10% accent moments */
+  primary: '#143D28',
+  primaryMid: '#1F5A3A',
+  primarySoft: '#DCE8DD',
+  primaryGhost: 'rgba(20, 61, 40, 0.06)',
 
-  /** Warm straw / harvest gold */
-  accent: '#C49A3C',
-  accentSoft: '#F3E6C4',
-  accentDeep: '#8F6A1C',
+  /** Restrained warm straw / harvest gold */
+  accent: '#B8902E',
+  accentSoft: '#F0E6C8',
+  accentDeep: '#7A5F18',
 
-  danger: '#A33A2C',
-  dangerSoft: '#F8E4E0',
-  warning: '#A67C12',
-  warningSoft: '#F6EBD0',
-  success: '#1B4D2E',
-  successSoft: '#D4E8D6',
+  danger: '#9B3428',
+  dangerSoft: '#F6E3DF',
+  warning: '#8F6E14',
+  warningSoft: '#F3E9CC',
+  success: '#143D28',
+  successSoft: '#DCE8DD',
 
-  mic: '#163F26',
-  tabInactive: '#6B7D68',
+  mic: '#0F2F1F',
+  tabInactive: '#5E6E5C',
   white: '#FFFFFF',
-  black: '#0A120C',
+  black: '#070E0A',
 
-  /** Atmospheric gradient stops */
-  atmosphereTop: '#DDEDD6',
-  atmosphereMid: '#E8F0E4',
-  atmosphereBottom: '#F4F7F0',
-  heroGreen: '#1B4D2E',
-  heroGreenDeep: '#0F3320',
+  /** Atmospheric gradient stops — calm, elevated */
+  atmosphereTop: '#E4EBE2',
+  atmosphereMid: '#F1F4EF',
+  atmosphereBottom: '#F7F8F4',
+  heroGreen: '#143D28',
+  heroGreenDeep: '#0A2418',
 } as const;
 
 /** 8-point grid (also allows 4pt half-steps). */
@@ -136,24 +136,24 @@ export const fonts: FontPack = { ...systemFonts };
 
 export const shadows = {
   card: {
-    shadowColor: '#13281A',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    shadowColor: '#0C1C12',
+    shadowOpacity: 0.10,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
     elevation: 3,
   },
   fab: {
-    shadowColor: '#0F3320',
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    shadowColor: '#0A2418',
+    shadowOpacity: 0.32,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 7,
   },
   soft: {
-    shadowColor: '#1B4D2E',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: '#143D28',
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
 } as const;

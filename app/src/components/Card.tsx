@@ -28,6 +28,6 @@ const styles = StyleSheet.create({
   },
   elevated: {
     ...shadows.card,
-    borderColor: 'rgba(27, 77, 46, 0.12)',
+    borderColor: 'rgba(20, 61, 40, 0.12)',
   },
 });

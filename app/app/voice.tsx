@@ -19,6 +19,7 @@ import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, client } from '@/src/api/client';
+import { AppIcon } from '@/src/components/AppIcon';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { Enter, PressScale } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
@@ -26,6 +27,9 @@ import { useLanguage } from '@/src/i18n/LanguageContext';
 import { localize } from '@/src/i18n';
 import type { Lang } from '@/src/i18n';
 import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
+
+/** Placeholder while STT runs — never show emoji in the transcript bubble. */
+const VOICE_PENDING = '…';
 
 type Bubble = {
   id: string;
@@ -198,7 +202,7 @@ export default function VoiceScreen() {
         }
         reply = localize(lang, chat.reply_en, chat.reply_th);
       } else {
-        pushBubble({ role: 'user', text: '🎤 …' });
+        pushBubble({ role: 'user', text: VOICE_PENDING });
         const voice = await client.agentVoice(
           {
             uri,
@@ -214,11 +218,11 @@ export default function VoiceScreen() {
         setBubbles((prev) => {
           const copy = [...prev];
           for (let i = copy.length - 1; i >= 0; i -= 1) {
-            if (copy[i].role === 'user' && copy[i].text === '🎤 …') {
+            if (copy[i].role === 'user' && copy[i].text === VOICE_PENDING) {
               // transcript_th holds STT text in the spoken/preferred language
               copy[i] = {
                 ...copy[i],
-                text: voice.transcript_th || '🎤',
+                text: voice.transcript_th || t.voice.listening,
               };
               break;
             }
@@ -249,6 +253,7 @@ export default function VoiceScreen() {
     t.voice.fallbackNotice,
     t.voice.llmUnavailable,
     t.voice.micUnavailable,
+    t.voice.listening,
     t.voice.speaking,
     t.voice.thinking,
   ]);
@@ -345,7 +350,7 @@ export default function VoiceScreen() {
             holding && styles.micActive,
             busy && !holding && styles.disabled,
           ]}>
-          <Text style={styles.micEmoji}>🎤</Text>
+          <AppIcon name="mic" size={22} color={colors.textOnPrimary} />
           <Text style={styles.micText}>
             {holding ? t.voice.releaseToSend : t.voice.holdToTalk}
           </Text>
@@ -459,13 +464,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     borderWidth: 2,
-    borderColor: 'rgba(243, 230, 196, 0.28)',
+    borderColor: 'rgba(184, 144, 46, 0.32)',
     marginTop: spacing.xs,
   },
   micActive: {
     backgroundColor: colors.danger,
   },
-  micEmoji: { fontSize: 22 },
   micText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
   sub: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.xs },
   inputRow: {

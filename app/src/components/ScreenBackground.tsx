@@ -47,7 +47,7 @@ export function ScreenBackground({ children, style }: Props) {
             style={StyleSheet.absoluteFill}
           />
           <LinearGradient
-            colors={['rgba(27, 77, 46, 0.07)', 'transparent', 'rgba(196, 154, 60, 0.05)']}
+            colors={['rgba(20, 61, 40, 0.06)', 'transparent', 'rgba(184, 144, 46, 0.05)']}
             locations={[0, 0.55, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}

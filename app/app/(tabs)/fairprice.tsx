@@ -145,7 +145,7 @@ export default function FairPriceScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       <Enter>
-        <BrandHeader title={f.title} subtitle={f.subtitle} />
+        <BrandHeader title={f.title} />
       </Enter>
 
       {/* Inputs */}

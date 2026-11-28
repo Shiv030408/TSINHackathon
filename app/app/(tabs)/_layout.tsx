@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { AppIcon, type AppIconName } from '@/src/components/AppIcon';
 import { MicButton } from '@/src/components/MicButton';
 import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, fonts, spacing, tabBarLayout, touchTarget } from '@/src/theme';
@@ -23,10 +24,8 @@ function TabLabel({ label, color }: { label: string; color: unknown }) {
   );
 }
 
-function TabIcon({ emoji, color }: { emoji: string; color: unknown }) {
-  return (
-    <Text style={{ color: tabColor(color), fontSize: 18, lineHeight: 22 }}>{emoji}</Text>
-  );
+function TabIcon({ name, color }: { name: AppIconName; color: unknown }) {
+  return <AppIcon name={name} color={tabColor(color)} size={22} />;
 }
 
 function TabNavigator() {
@@ -69,11 +68,11 @@ function TabNavigator() {
             ...Platform.select({
               ios: {
                 shadowColor: colors.primary,
-                shadowOpacity: 0.06,
-                shadowRadius: 8,
+                shadowOpacity: 0.08,
+                shadowRadius: 10,
                 shadowOffset: { width: 0, height: -2 },
               },
-              android: { elevation: 8 },
+              android: { elevation: 10 },
               default: {},
             }),
           },
@@ -86,7 +85,7 @@ function TabNavigator() {
           options={{
             title: t.tabs.home,
             tabBarLabel: ({ color }) => <TabLabel label={t.tabs.home} color={color} />,
-            tabBarIcon: ({ color }) => <TabIcon emoji="🏠" color={color} />,
+            tabBarIcon: ({ color }) => <TabIcon name="home" color={color} />,
           }}
         />
         <Tabs.Screen
@@ -96,7 +95,7 @@ function TabNavigator() {
             tabBarLabel: ({ color }) => (
               <TabLabel label={t.tabs.harvest} color={color} />
             ),
-            tabBarIcon: ({ color }) => <TabIcon emoji="🌾" color={color} />,
+            tabBarIcon: ({ color }) => <TabIcon name="harvest" color={color} />,
           }}
         />
         <Tabs.Screen
@@ -106,7 +105,7 @@ function TabNavigator() {
             tabBarLabel: ({ color }) => (
               <TabLabel label={t.tabs.fairprice} color={color} />
             ),
-            tabBarIcon: ({ color }) => <TabIcon emoji="⚖️" color={color} />,
+            tabBarIcon: ({ color }) => <TabIcon name="fairprice" color={color} />,
           }}
         />
         <Tabs.Screen
@@ -116,7 +115,7 @@ function TabNavigator() {
             tabBarLabel: ({ color }) => (
               <TabLabel label={t.tabs.assets} color={color} />
             ),
-            tabBarIcon: ({ color }) => <TabIcon emoji="📦" color={color} />,
+            tabBarIcon: ({ color }) => <TabIcon name="assets" color={color} />,
           }}
         />
       </Tabs>

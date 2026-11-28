@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { client } from '@/src/api/client';
+import { Monogram } from '@/src/components/AppIcon';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
@@ -11,7 +12,7 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
-import { cropDisplayName, harvestExplanation } from '@/src/i18n/content';
+import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
@@ -24,29 +25,29 @@ type Range = HarvestPrediction['yield_kg'];
 
 type Lang = 'en' | 'th';
 
-const CROP: Record<string, { icon: string; th: string; en: string; color: string }> = {
-  jasmine_rice: { icon: '🌾', th: 'ข้าวหอมมะลิ', en: 'Jasmine rice', color: '#C9A227' },
-  cassava: { icon: '🥔', th: 'มันสำปะหลัง', en: 'Cassava', color: '#8B5E3C' },
-  sugarcane: { icon: '🎋', th: 'อ้อย', en: 'Sugarcane', color: '#4C9A2A' },
+const CROP: Record<string, { mono: string; th: string; en: string; color: string }> = {
+  jasmine_rice: { mono: 'JR', th: 'ข้าวหอมมะลิ', en: 'Jasmine rice', color: colors.accent },
+  cassava: { mono: 'CS', th: 'มันสำปะหลัง', en: 'Cassava', color: colors.assetLivestock },
+  sugarcane: { mono: 'SC', th: 'อ้อย', en: 'Sugarcane', color: colors.primaryMid },
 };
 
 // T3-only labels (shared ones come from t.harvest via useLanguage)
 const L = {
   th: {
-    totalIncome: 'รายได้จากการเก็บเกี่ยวที่คาดว่าจะได้',
+    totalIncome: 'รายได้คาดการณ์',
     range: 'ช่วง',
-    price: 'ราคาคาดการณ์',
+    price: 'ราคา',
     perKg: 'บาท/กก.',
-    empty: 'ยังไม่มีแปลงเพาะปลูก',
+    empty: 'ยังไม่มีแปลง',
     kg: 'กก.',
     tonnes: 'ตัน',
   },
   en: {
-    totalIncome: 'Expected income from upcoming harvests',
+    totalIncome: 'Expected income',
     range: 'Range',
-    price: 'forecast price',
+    price: 'price',
     perKg: 'THB/kg',
-    empty: 'No plots yet',
+    empty: 'No plots',
     kg: 'kg',
     tonnes: 't',
   },
@@ -123,7 +124,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
   const l = L[lang];
   const known = CROP[p.crop];
   const c = known ?? {
-    icon: '🌱',
+    mono: cropDisplayName(p.crop, 'en').slice(0, 2),
     th: cropDisplayName(p.crop, 'th'),
     en: cropDisplayName(p.crop, 'en'),
     color: colors.primary,
@@ -133,7 +134,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
   return (
     <Card>
       <View style={styles.row}>
-        <Text style={styles.icon}>{c.icon}</Text>
+        <Monogram label={c.mono} color={c.color} size={40} />
         <View style={{ flex: 1 }}>
           <Text style={styles.cropName}>{name}</Text>
           <Text style={styles.caption}>
@@ -161,8 +162,6 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
       <Text style={styles.caption}>
         {l.range} {formatThb(p.income_thb.low, lang)} – {formatThb(p.income_thb.high, lang)}
       </Text>
-
-      <Text style={styles.explain}>{harvestExplanation(p, lang)}</Text>
     </Card>
   );
 }
@@ -203,7 +202,7 @@ export default function HarvestScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <Enter>
-        <BrandHeader title={t.harvest.title} subtitle={t.harvest.subtitle} />
+        <BrandHeader title={t.harvest.title} />
       </Enter>
       <Enter delayMs={80}>
         <SafeGradient
@@ -249,7 +248,6 @@ const styles = StyleSheet.create({
   headerValue: { color: colors.textOnPrimary, fontSize: 32, marginTop: spacing.xs, fontFamily: fonts.money },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
-  icon: { fontSize: 36 },
   cropName: { ...typography.subtitle, fontSize: 18 },
   strong: { ...typography.body, fontFamily: fonts.sansBold },
   label: {
@@ -259,7 +257,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   income: { fontSize: 24 },
-  explain: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.sm, lineHeight: 20 },
   badge: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
   badgeText: { color: colors.white, fontFamily: fonts.sansBold, fontSize: 13 },
   track: { height: 12, backgroundColor: colors.surface, borderRadius: 6, overflow: 'hidden' },
