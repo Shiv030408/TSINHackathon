@@ -1,0 +1,162 @@
+"""Pydantic models mirroring shared/contracts.md."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class HealthResponse(BaseModel):
+    ok: bool = True
+
+
+class FarmerSummary(BaseModel):
+    id: str
+    name: str
+    name_en: str | None = None
+    province: str
+    household_size: int
+    cash_on_hand_thb: int
+    savings_thb: int
+    debt_thb: int
+
+
+class YieldRange(BaseModel):
+    low: float
+    expected: float
+    high: float
+
+
+class IncomeRange(BaseModel):
+    low: int
+    expected: int
+    high: int
+
+
+class HarvestPrediction(BaseModel):
+    plot_id: str
+    crop: str
+    area_rai: float
+    expected_harvest_date: str
+    yield_kg: YieldRange
+    forecast_price_thb_per_kg: float
+    income_thb: IncomeRange
+    explanation_th: str
+
+
+class AssetByType(BaseModel):
+    type: Literal["land", "equipment", "livestock", "crop"]
+    value_thb: int
+
+
+class AssetItem(BaseModel):
+    id: str
+    name: str
+    type: str
+    quantity: float
+    value_thb: int
+    note_th: str | None = None
+
+
+class AssetOverview(BaseModel):
+    total_value_thb: int
+    by_type: list[AssetByType]
+    items: list[AssetItem]
+    net_worth_thb: int
+
+
+class FairPriceRequest(BaseModel):
+    crop: str
+    quantity_kg: float = Field(gt=0)
+    transport_cost_per_km_thb: float = 12
+    truck_capacity_kg: float = 5000
+    buyer_ids: list[str] | None = None
+
+
+class OfferBreakdown(BaseModel):
+    buyer_id: str
+    buyer_name: str
+    offer_thb_per_kg: float
+    gross_thb: int
+    transport_thb: int
+    commission_thb: int
+    fixed_fees_thb: int
+    quality_deduction_thb: int
+    net_thb: int
+    net_thb_per_kg: float
+    days_to_payment: int
+    rank: int
+    reason_codes: list[str]
+
+
+class FairPriceResult(BaseModel):
+    best_buyer_id: str
+    offers: list[OfferBreakdown]
+    extra_vs_worst_thb: int
+    extra_vs_highest_headline_thb: int
+    summary_th: str = ""
+
+
+class InsightCard(BaseModel):
+    id: str
+    type: Literal[
+        "sell_timing",
+        "savings",
+        "affordability",
+        "upcoming_expense",
+        "cashflow_warning",
+    ]
+    priority: Literal[1, 2, 3]
+    title_th: str
+    body_th: str
+    title_en: str
+    body_en: str
+    amount_thb: int | None = None
+    action_th: str | None = None
+
+
+class CashflowMonth(BaseModel):
+    month: str
+    income_thb: int
+    expenses_thb: int
+    balance_thb: int
+
+
+class InsightsResponse(BaseModel):
+    cashflow_6m: list[CashflowMonth]
+    suggested_monthly_saving_thb: int
+    cards: list[InsightCard]
+    generated_at: str
+    source: Literal["llm", "cached"]
+
+
+class AffordRequest(BaseModel):
+    item: str
+    cost_thb: int
+
+
+class AffordabilityResult(BaseModel):
+    item: str
+    cost_thb: int
+    verdict: Literal["yes", "wait", "no"]
+    best_month_to_buy: str | None = None
+    reasoning_th: str
+    reasoning_en: str
+
+
+class AgentChatRequest(BaseModel):
+    farmer_id: str
+    message: str
+
+
+class AgentChatResponse(BaseModel):
+    reply_th: str
+    reply_en: str
+    used_tools: list[str]
+
+
+class AgentVoiceResponse(BaseModel):
+    transcript_th: str
+    reply_th: str
+    reply_en: str
