@@ -499,7 +499,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.lg,
     paddingBottom: layout.scrollBottomClearance,
-    paddingRight: spacing.md + 56,
   },
   caption: { ...typography.caption, color: colors.textSecondary },
   header: { borderRadius: radius.xl, ...continuous, padding: spacing.lg },

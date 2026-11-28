@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { client } from '../api/client';
+import { client, seedData } from '../api/client';
 import type { FarmerSummary } from '../types';
 import {
   DEFAULT_FARMER_ID,
@@ -34,7 +34,8 @@ const FarmerContext = createContext<FarmerContextValue | null>(null);
 export function FarmerProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [farmerId, setFarmerId] = useState(DEFAULT_FARMER_ID);
-  const [summary, setSummary] = useState<FarmerSummary | null>(null);
+  // Seed first so Home can paint <1s even while Render wakes up.
+  const [summary, setSummary] = useState<FarmerSummary | null>(seedData.summary);
   const [lastIncome, setLastIncome] = useState<LastIncomeCalc | null>(null);
   const [preferredCrop, setPreferredCrop] = useState<string | null>(null);
 

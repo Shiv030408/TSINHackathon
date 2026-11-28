@@ -11,12 +11,12 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 
-import { client } from '@/src/api/client';
+import { client, seedData } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { Money } from '@/src/components/Money';
-import { Enter, StaggerIn } from '@/src/components/motion';
+import { Enter, StaggerIn, StaticEnter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { StatTile } from '@/src/components/StatTile';
 import { useFarmer } from '@/src/farmer/FarmerContext';
@@ -67,13 +67,19 @@ export default function HomeScreen() {
     () => parcelTotals(profile?.parcels ?? []),
     [profile?.parcels],
   );
-  const [summary, setSummary] = useState<FarmerSummary | null>(sharedSummary);
-  const [assets, setAssets] = useState<AssetOverview | null>(null);
-  const [insights, setInsights] = useState<InsightsResponse | null>(null);
-  const [shortfall, setShortfall] = useState<CashShortfallResponse | null>(null);
+  // Prefer local seed immediately — never blank-wait on Render cold start.
+  const [summary, setSummary] = useState<FarmerSummary | null>(
+    sharedSummary ?? seedData.summary,
+  );
+  const [assets, setAssets] = useState<AssetOverview | null>(seedData.assets);
+  const [insights, setInsights] = useState<InsightsResponse | null>(seedData.insights);
+  const [shortfall, setShortfall] = useState<CashShortfallResponse | null>(
+    seedData.shortfall,
+  );
   const [coreError, setCoreError] = useState<string | null>(null);
-  const [loadingCore, setLoadingCore] = useState(true);
-  const [loadingInsights, setLoadingInsights] = useState(true);
+  const [loadingCore, setLoadingCore] = useState(false);
+  const [loadingInsights, setLoadingInsights] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [item, setItem] = useState(DEFAULT_AFFORD_ITEM_EN);
   const [cost, setCost] = useState('45000');
   const [afford, setAfford] = useState<AffordabilityResult | null>(null);
@@ -96,7 +102,7 @@ export default function HomeScreen() {
   }, [sharedSummary]);
 
   const loadCore = useCallback(async () => {
-    setLoadingCore(true);
+    setRefreshing(true);
     setCoreError(null);
     const results = await Promise.allSettled([
       client.getSummary(farmerId),
@@ -108,31 +114,45 @@ export default function HomeScreen() {
     if (farmerRes.status === 'fulfilled') setSummary(farmerRes.value);
     if (assetsRes.status === 'fulfilled') setAssets(assetsRes.value);
     if (shortfallRes.status === 'fulfilled') setShortfall(shortfallRes.value);
-    else setShortfall(null);
+    // Keep seed values on reject/timeout — never clear painted UI.
 
-    const coreFailed =
-      farmerRes.status === 'rejected' && assetsRes.status === 'rejected';
-    if (coreFailed) {
-      const reason = farmerRes.reason;
-      setCoreError(reason instanceof Error ? reason.message : t.common.error);
+    if (
+      farmerRes.status === 'rejected' &&
+      assetsRes.status === 'rejected'
+    ) {
+      // Only surface error if we somehow have no seed either.
+      setSummary((prev) => {
+        if (!prev) {
+          const reason = farmerRes.reason;
+          setCoreError(reason instanceof Error ? reason.message : t.common.error);
+        }
+        return prev ?? seedData.summary;
+      });
+      setAssets((prev) => prev ?? seedData.assets);
     } else {
       setCoreError(null);
     }
     setLoadingCore(false);
+    setRefreshing(false);
   }, [farmerId, t.common.error]);
 
   const loadInsights = useCallback(async () => {
-    setLoadingInsights(true);
     try {
       setInsights(await client.getInsights(farmerId));
     } catch {
-      // Keep prior insights if any; chart/cards show skeleton or stay empty.
+      // Keep seed / prior insights — never blank the chart on timeout.
+      setInsights((prev) => prev ?? seedData.insights);
     } finally {
       setLoadingInsights(false);
     }
   }, [farmerId]);
 
   const retryLoad = useCallback(() => {
+    setSummary(seedData.summary);
+    setAssets(seedData.assets);
+    setInsights(seedData.insights);
+    setShortfall(seedData.shortfall);
+    setCoreError(null);
     void loadCore();
     void loadInsights();
   }, [loadCore, loadInsights]);
@@ -187,7 +207,7 @@ export default function HomeScreen() {
         // Nav header already clears the notch; automatic inset double-pads top on iOS.
         contentInsetAdjustmentBehavior="never"
         keyboardShouldPersistTaps="handled">
-        <Enter>
+        <StaticEnter>
           {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
           <BrandHeader
             title={
@@ -209,13 +229,20 @@ export default function HomeScreen() {
               style={({ pressed }) => pressed && styles.buttonPressed}>
               <Text style={styles.setupLink}>{t.home.farmSetup}</Text>
             </Pressable>
+            {refreshing || loadingInsights ? (
+              <ActivityIndicator
+                size="small"
+                color={colors.primary}
+                style={styles.refreshSpinner}
+              />
+            ) : null}
           </View>
           {profile?.recordsConfirmed ? (
             <Text style={styles.demoNote}>{t.home.unverifiedBanner}</Text>
           ) : (
             <Text style={styles.demoNote}>{t.home.demoSeedNote}</Text>
           )}
-        </Enter>
+        </StaticEnter>
 
         <Enter delayMs={30}>
           <Card elevated>
@@ -533,13 +560,14 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
   content: {
+    // Symmetric padding — do NOT add FAB gutter on the right (causes empty strip).
     paddingHorizontal: layout.screenPadding,
     // Tight under nav header — avoid stacking with iOS safe-area inset.
-    paddingTop: spacing.sm,
+    paddingTop: 0,
     gap: spacing.md,
     paddingBottom: layout.scrollBottomClearance,
-    paddingRight: spacing.md + 56,
   },
+  refreshSpinner: { marginLeft: spacing.sm },
   badge: {
     alignSelf: 'flex-start',
     backgroundColor: colors.accentSoft,
@@ -555,7 +583,9 @@ const styles = StyleSheet.create({
   demoNote: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
   headerActions: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'flex-end',
+    gap: spacing.sm,
     marginTop: spacing.xs,
   },
   setupLink: {
