@@ -34,9 +34,16 @@ def test_extract_records_fallback_without_gemini_key(monkeypatch):
     body = res.json()
     assert body["verified"] is False
     assert body["source"] == "fallback"
-    assert body["records"] == []
+    # Offline path returns Somchai demo fixture (not empty OCR).
+    assert len(body["records"]) >= 1
+    assert body["history"]["sale_count"] >= 1
     assert "disclaimer_en" in body
-    assert "fact" in body["disclaimer_en"].lower() or "confirm" in body["disclaimer_en"].lower()
+    assert (
+        "fact" in body["disclaimer_en"].lower()
+        or "confirm" in body["disclaimer_en"].lower()
+        or "demo" in body["disclaimer_en"].lower()
+        or "unverified" in body["disclaimer_en"].lower()
+    )
 
 
 def test_extract_records_rejects_empty():

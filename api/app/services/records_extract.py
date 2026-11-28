@@ -13,6 +13,7 @@ import uuid
 from typing import Any
 
 from app import llm
+from app.mock_loader import load_mock
 from app.models import (
     ExtractedRecordItem,
     ExtractRecordsResponse,
@@ -48,19 +49,86 @@ If a field is unclear, use null. Prefer multiple records when the image shows se
 """
 
 
+def _demo_fixture_records() -> list[ExtractedRecordItem]:
+    """Somchai demo records from shared/mock/demo-farm-onboarding.json."""
+    try:
+        data = load_mock("demo-farm-onboarding.json")
+    except OSError:
+        return []
+    rows = data.get("records") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return []
+    out: list[ExtractedRecordItem] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        kind = _coerce_kind(row.get("kind"))
+        if not kind:
+            continue
+        out.append(
+            ExtractedRecordItem(
+                id=str(row.get("id") or uuid.uuid4()),
+                kind=kind,  # type: ignore[arg-type]
+                date=row.get("date") if isinstance(row.get("date"), str) else None,
+                crop=row.get("crop") if isinstance(row.get("crop"), str) else None,
+                quantity_kg=_as_float(row.get("quantity_kg")),
+                price_thb_per_kg=_as_float(row.get("price_thb_per_kg")),
+                amount_thb=_as_int(row.get("amount_thb")),
+                counterparty=(
+                    row.get("counterparty")
+                    if isinstance(row.get("counterparty"), str)
+                    else None
+                ),
+                repayment_terms=(
+                    row.get("repayment_terms")
+                    if isinstance(row.get("repayment_terms"), str)
+                    else None
+                ),
+                debt_thb=_as_int(row.get("debt_thb")),
+                notes=row.get("notes") if isinstance(row.get("notes"), str) else None,
+                verified=False,
+                source_image="demo-fixture",
+            )
+        )
+    return out
+
+
 def _fallback_empty(*, source: str, reason_th: str, reason_en: str) -> ExtractRecordsResponse:
+    """Prefer Somchai demo fixture so offline demos still show financial history."""
+    records = _demo_fixture_records()
+    history = organise_history(records) if records else _empty_history()
+    try:
+        demo = load_mock("demo-farm-onboarding.json")
+        disc_th = (
+            demo.get("extract_disclaimer_th")
+            if isinstance(demo, dict)
+            else None
+        )
+        disc_en = (
+            demo.get("extract_disclaimer_en")
+            if isinstance(demo, dict)
+            else None
+        )
+    except OSError:
+        disc_th = disc_en = None
     return ExtractRecordsResponse(
-        records=[],
-        history=_empty_history(),
+        records=records,
+        history=history,
         source=source,  # type: ignore[arg-type]
         verified=False,
         disclaimer_th=(
-            "ยังไม่ได้ยืนยัน — อย่าใช้ตัวเลขนี้เป็นข้อเท็จจริงจนกว่าคุณจะตรวจและยืนยัน "
-            + reason_th
+            (disc_th if isinstance(disc_th, str) else None)
+            or (
+                "ยังไม่ได้ยืนยัน — อย่าใช้ตัวเลขนี้เป็นข้อเท็จจริงจนกว่าคุณจะตรวจและยืนยัน "
+                + reason_th
+            )
         ),
         disclaimer_en=(
-            "Unverified — do not treat these numbers as fact until you confirm. "
-            + reason_en
+            (disc_en if isinstance(disc_en, str) else None)
+            or (
+                "Unverified — do not treat these numbers as fact until you confirm. "
+                + reason_en
+            )
         ),
     )
 

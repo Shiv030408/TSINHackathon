@@ -8,6 +8,7 @@ import { Enter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { resolveSatelliteUri } from '@/src/onboarding/demoFarm';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import {
   BackLink,
@@ -83,7 +84,13 @@ export default function SatellitePhotoScreen() {
               {!canContinue ? (
                 <GhostButton
                   label={t.onboarding.skip}
-                  onPress={() => router.push('/(onboarding)/parcels')}
+                  onPress={() => {
+                    // Seed bundled demo sat so Home can draw parcel boxes.
+                    const demo = resolveSatelliteUri(null);
+                    if (demo) setSatelliteUri(demo);
+                    setParcels([]);
+                    router.push('/(onboarding)/parcels');
+                  }}
                 />
               ) : null}
             </>

@@ -11,6 +11,12 @@ import {
 import { saveFarmerId, savePreferredCrop } from '../farmer/storage';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
+  DEMO_FARM,
+  cloneDemoParcels,
+  cloneDemoRecords,
+  resolveSatelliteUri,
+} from './demoFarm';
+import {
   DEMO_FARMER_ID,
   clearOnboardingCompleted,
   emptyDraft,
@@ -194,23 +200,27 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   }, [profile]);
 
   const completeOnboarding = useCallback(async () => {
-    const parcels = draft.parcels.length ? draft.parcels : [];
-    const records = draft.recordsConfirmed
-      ? draft.records.map((r) => ({ ...r, verified: true }))
-      : draft.records;
+    // Always land on Somchai fixture so Home/Harvest/Assets stay coherent.
+    const parcels = draft.parcels.length ? draft.parcels : cloneDemoParcels();
+    const baseRecords = draft.records.length ? draft.records : cloneDemoRecords();
+    const recordsConfirmed = draft.recordsConfirmed || !draft.records.length;
+    const records = recordsConfirmed
+      ? baseRecords.map((r) => ({ ...r, verified: true }))
+      : baseRecords;
     const history = rollHistory(records);
+    const satelliteUri = resolveSatelliteUri(draft.satelliteUri);
     const next = await saveOnboardingComplete({
       farmerId: DEMO_FARMER_ID,
-      displayName: draft.displayName.trim() || 'Farmer',
-      displayNameTh: draft.displayName.trim() || 'เกษตรกร',
-      province: draft.province.trim() || 'ประเทศไทย',
+      displayName: draft.displayName.trim() || DEMO_FARM.displayName,
+      displayNameTh: draft.displayName.trim() || DEMO_FARM.displayNameTh,
+      province: draft.province.trim() || DEMO_FARM.province,
       lang,
-      satelliteUri: draft.satelliteUri,
+      satelliteUri,
       parcels,
       recordImageUris: draft.recordImageUris,
       records,
       history,
-      recordsConfirmed: draft.recordsConfirmed,
+      recordsConfirmed,
     });
     await saveFarmerId(DEMO_FARMER_ID);
     const preferred = parcels.find(
