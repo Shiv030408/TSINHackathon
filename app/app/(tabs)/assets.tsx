@@ -12,6 +12,8 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { useFarmer } from '@/src/farmer/FarmerContext';
+import { localize } from '@/src/i18n';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import {
@@ -24,7 +26,7 @@ import {
   spacing,
   typography,
 } from '@/src/theme';
-import type { AssetOverview } from '@/src/types';
+import type { AssetOverview, CashShortfallResponse } from '@/src/types';
 
 const TYPE_META: Record<
   string,
@@ -119,18 +121,26 @@ function Breakdown({ data }: { data: AssetOverview }) {
 
 export default function AssetsScreen() {
   const { lang, t } = useLanguage();
+  const { farmerId } = useFarmer();
+  const a = t.assets;
   const [data, setData] = useState<AssetOverview | null>(null);
+  const [shortfall, setShortfall] = useState<CashShortfallResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setData(await client.getAssets());
+      const [overview, gap] = await Promise.all([
+        client.getAssets(farmerId),
+        client.getShortfall(farmerId),
+      ]);
+      setData(overview);
+      setShortfall(gap);
     } catch (e) {
       setError(e instanceof Error ? e.message : t.common.error);
     }
-  }, [t.common.error]);
+  }, [farmerId, t.common.error]);
 
   useEffect(() => {
     void load();
@@ -170,6 +180,47 @@ export default function AssetsScreen() {
         </SafeGradient>
       </Enter>
 
+      {shortfall ? (
+        <StaggerIn index={1}>
+          <Card elevated>
+            <Text style={styles.sectionTitle}>{a.shortfallTitle}</Text>
+            <Text style={styles.body}>
+              {localize(lang, shortfall.summary_en, shortfall.summary_th)}
+            </Text>
+            <View style={styles.itemRow}>
+              <Text style={[styles.body, { flex: 1 }]}>{a.liquid}</Text>
+              <Money amount={shortfall.liquid_thb} style={styles.rowMoney} />
+            </View>
+            {shortfall.next_expense ? (
+              <View style={styles.itemRow}>
+                <Text style={[styles.body, { flex: 1 }]}>
+                  {a.nextExpense}:{' '}
+                  {localize(
+                    lang,
+                    shortfall.next_expense.label_en,
+                    shortfall.next_expense.label_th,
+                  )}
+                </Text>
+                <Money amount={shortfall.next_expense.amount_thb} style={styles.rowMoney} />
+              </View>
+            ) : null}
+            {shortfall.projected_shortfall_thb > 0 ? (
+              <View style={styles.itemRow}>
+                <Text style={[styles.body, { flex: 1 }]}>{a.projectedGap}</Text>
+                <Money amount={shortfall.projected_shortfall_thb} style={styles.rowMoney} />
+              </View>
+            ) : null}
+            <View style={styles.itemRow}>
+              <Text style={[styles.body, { flex: 1 }]}>{a.saveMonthly}</Text>
+              <Money amount={shortfall.suggested_monthly_saving_thb} style={styles.rowMoney} />
+            </View>
+            <Text style={styles.caption}>
+              {localize(lang, shortfall.source_note_en, shortfall.source_note_th)}
+            </Text>
+          </Card>
+        </StaggerIn>
+      ) : null}
+
       <StaggerIn index={2}>
         <Breakdown data={data} />
       </StaggerIn>
@@ -177,6 +228,7 @@ export default function AssetsScreen() {
       <StaggerIn index={3}>
       <Card elevated>
         <Text style={styles.sectionTitle}>{L[lang].items}</Text>
+        <Text style={styles.caption}>{a.seedAssetsNote}</Text>
         {data.items.map((i) => {
           const mono = itemMono(i);
           return (

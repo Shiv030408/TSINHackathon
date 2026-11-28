@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 
+import { FarmerProvider } from '@/src/farmer/FarmerContext';
 import { AppFontsProvider, useAppFonts } from '@/src/fonts';
 import { LanguageProvider, LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
 import {
@@ -92,10 +93,12 @@ export default function RootLayout() {
     <AppFontsProvider>
       <LanguageProvider>
         <OnboardingProvider>
-          <SplashController>
-            <StatusBar style="dark" />
-            <RootNavigator />
-          </SplashController>
+          <FarmerProvider>
+            <SplashController>
+              <StatusBar style="dark" />
+              <RootNavigator />
+            </SplashController>
+          </FarmerProvider>
         </OnboardingProvider>
       </LanguageProvider>
     </AppFontsProvider>

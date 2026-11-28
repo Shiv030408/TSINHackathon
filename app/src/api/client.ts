@@ -10,9 +10,12 @@ import type {
   AnalyseOfferRequest,
   AnalyseOfferResponse,
   AssetOverview,
+  CashShortfallResponse,
   FairPriceRequest,
   FairPriceResult,
   FarmerSummary,
+  HarvestIncomeRequest,
+  HarvestIncomeResponse,
   HarvestPrediction,
   HealthResponse,
   InsightsResponse,
@@ -108,9 +111,20 @@ export const client = {
     return apiFetch(`/harvest/${farmerId}`);
   },
 
+  async calcHarvestIncome(body: HarvestIncomeRequest): Promise<HarvestIncomeResponse> {
+    return apiFetch('/harvest/income-calc', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
   async getAssets(farmerId = 'demo-somchai'): Promise<AssetOverview> {
     if (USE_MOCKS) return mocks.assets;
     return apiFetch(`/assets/${farmerId}`);
+  },
+
+  async getShortfall(farmerId = 'demo-somchai'): Promise<CashShortfallResponse> {
+    return apiFetch(`/assets/${farmerId}/shortfall`);
   },
 
   async compareFairPrice(body: FairPriceRequest): Promise<FairPriceResult> {

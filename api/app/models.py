@@ -56,6 +56,34 @@ class HarvestPrediction(BaseModel):
     explanation_en: str | None = None
 
 
+class HarvestIncomeRequest(BaseModel):
+    """Farmer-entered yield × price — never invents yield."""
+
+    crop: str
+    quantity_kg: float = Field(gt=0)
+    price_thb_per_kg: float | None = Field(default=None, gt=0)
+    # If price omitted, use latest NABC median when available.
+
+
+class HarvestIncomeResponse(BaseModel):
+    crop: str
+    quantity_kg: float
+    price_thb_per_kg: float
+    income_thb: int
+    price_source: str  # "farmer" | "nabc" 
+    price_date: str | None = None
+    reference_low_thb_per_kg: float | None = None
+    reference_high_thb_per_kg: float | None = None
+    disclaimer_th: str = (
+        "คำนวณจากปริมาณและราคาที่คุณใส่ "
+        "ราคาอ้างอิง NABC (ถ้ามี) ไม่ใช่การรับประกันรายได้"
+    )
+    disclaimer_en: str = (
+        "Calculated from the quantity and price you entered. "
+        "Any NABC reference price is not a guaranteed income."
+    )
+
+
 class AssetByType(BaseModel):
     type: Literal["land", "equipment", "livestock", "crop"]
     value_thb: int
@@ -77,6 +105,32 @@ class AssetOverview(BaseModel):
     by_type: list[AssetByType]
     items: list[AssetItem]
     net_worth_thb: int
+
+
+class UpcomingExpenseBrief(BaseModel):
+    due_date: str
+    label_th: str
+    label_en: str
+    amount_thb: int
+
+
+class CashShortfallResponse(BaseModel):
+    """Deterministic cash vs upcoming expenses / projected low balance."""
+
+    cash_on_hand_thb: int
+    savings_thb: int
+    debt_thb: int
+    liquid_thb: int
+    next_expense: UpcomingExpenseBrief | None = None
+    shortfall_vs_next_expense_thb: int  # max(0, next - liquid)
+    lowest_balance_month: str | None = None
+    lowest_balance_thb: int | None = None
+    projected_shortfall_thb: int  # max(0, -lowest_balance) when negative
+    suggested_monthly_saving_thb: int
+    summary_th: str
+    summary_en: str
+    source_note_th: str = "คำนวณจากข้อมูลเกษตรกรและกระแสเงินสดในระบบ (ไม่ใช่ LLM)"
+    source_note_en: str = "Calculated from stored farmer and cashflow data (not LLM)"
 
 
 class FairPriceRequest(BaseModel):
