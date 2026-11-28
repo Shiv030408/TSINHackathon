@@ -103,6 +103,8 @@ export const HOME_FETCH_TIMEOUT_MS = 6_000;
 export const AGENT_CHAT_TIMEOUT_MS = 45_000;
 /** Voice: speech-to-text plus one chat reply, each up to 32 s on the API. */
 export const AGENT_VOICE_TIMEOUT_MS = 75_000;
+/** ElevenLabs /agent/tts — must not use the 6 s home timeout or chat falls back to robot speech. */
+export const AGENT_TTS_TIMEOUT_MS = 30_000;
 /** Other user-triggered POSTs and uploads (calculators, photo reads). */
 export const ACTION_TIMEOUT_MS = 30_000;
 
@@ -337,7 +339,7 @@ export const client = {
     return (await res.json()) as AgentVoiceResponse;
   },
 
-  /** ElevenLabs TTS — empty audio_base64 when key missing (use on-device speech). */
+  /** ElevenLabs TTS — always hits /agent/tts for typed + voice replies. */
   async agentTts(text: string, lang: 'en' | 'th' = 'th'): Promise<AgentTtsResponse> {
     if (USE_MOCKS) {
       return { audio_base64: '', content_type: 'audio/mpeg', source: 'none' };
@@ -345,6 +347,7 @@ export const client = {
     return apiFetch('/agent/tts', {
       method: 'POST',
       body: JSON.stringify({ text, lang }),
+      timeoutMs: AGENT_TTS_TIMEOUT_MS,
     });
   },
 
