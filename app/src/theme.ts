@@ -191,33 +191,53 @@ export const hitSlop = {
 /** Minimum touch target (iOS HIG / buttons.md). */
 export const touchTarget = 44;
 
-/** Tab bar heights — keep in sync with `app/(tabs)/_layout.tsx`. */
+/**
+ * Tab bar geometry — keep in sync with `app/(tabs)/_layout.tsx`.
+ * Total height = contentHeight + max(safe-area bottom, minBottomInset).
+ * Fallbacks below assume a typical home-indicator (~34) / gesture inset.
+ */
 export const tabBarLayout = {
-  heightIos: 88,
-  heightAndroid: 64,
-  /** Web uses the android-sized bar in our tabs layout. */
-  heightWeb: 64,
+  /** Icon + label row (UITabBar content, not including home indicator). */
+  contentHeight: 49,
+  /** Floor when safe-area reports 0 (web / some Android). */
+  minBottomInset: 8,
+  /** Fallback totals when insets are unavailable. */
+  heightIos: 49 + 34,
+  heightAndroid: 49 + 12,
+  heightWeb: 49 + 8,
 } as const;
 
-/** Clear air between tab bar top and FAB bottom edge. */
-const FAB_TAB_GAP = 24;
+/** Clear air between tab bar top and FAB bottom edge (Assets must stay tappable). */
+export const FAB_TAB_GAP = 28;
+
+/** Mic FAB diameter — used for scroll clearance math. */
+export const FAB_SIZE = 56;
 
 /** Shared layout — web readability + FAB/tab clearance. */
 export const layout = {
   contentMaxWidth: 680,
   /** Screen body padding (HIG content margins ~16–20) */
   screenPadding: spacing.md,
-  /** Scroll padding so last cards clear FAB + tab bar */
-  scrollBottomClearance: 168,
   /**
-   * FAB `bottom` offset = tab bar height + gap.
-   * Must clear tab icons/labels (esp. Assets on the right). Safe-area is
-   * already baked into the iOS tab bar height; MicButton does not add insets.
+   * Scroll padding so last cards clear FAB + tab bar.
+   * = fabBottom fallback + FAB_SIZE + small cushion.
+   */
+  scrollBottomClearance: tabBarLayout.heightIos + FAB_TAB_GAP + FAB_SIZE + 8,
+  /**
+   * FAB `bottom` fallbacks = tab bar height + gap.
+   * Prefer `fabBottomForInset(safeAreaBottom)` in MicButton so clearance
+   * tracks the live tab bar height on every device.
    */
   fabBottomIos: tabBarLayout.heightIos + FAB_TAB_GAP,
   fabBottomAndroid: tabBarLayout.heightAndroid + FAB_TAB_GAP,
   fabBottomWeb: tabBarLayout.heightWeb + FAB_TAB_GAP,
 } as const;
+
+/** Live FAB offset: tab content + safe-area bottom + gap above the bar. */
+export function fabBottomForInset(safeAreaBottom: number): number {
+  const bottomInset = Math.max(safeAreaBottom, tabBarLayout.minBottomInset);
+  return tabBarLayout.contentHeight + bottomInset + FAB_TAB_GAP;
+}
 
 /**
  * Typography — aligned to iOS Dynamic Type Large (default) where practical.
