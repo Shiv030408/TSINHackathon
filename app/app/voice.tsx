@@ -165,6 +165,7 @@ export default function VoiceScreen() {
     }
   }, []);
 
+  /** Always POST /agent/tts (ElevenLabs). expo-speech only if TTS fails. */
   const speakReply = useCallback(
     async (text: string, replyLang: Lang) => {
       const trimmed = text.trim();
@@ -172,14 +173,16 @@ export default function VoiceScreen() {
       stopTts();
       const gen = ttsGen.current;
       setStatus(t.voice.speaking);
+
+      let usedElevenLabs = false;
       try {
+        // Forced path for typed chat + voice replies (EN and TH).
         const tts = await client.agentTts(trimmed, replyLang);
         if (gen !== ttsGen.current) return;
         if (tts.source === 'elevenlabs' && tts.audio_base64) {
           const dir = cacheDirectory;
           if (!dir) {
-            speakOnDevice(trimmed, replyLang);
-            return;
+            throw new Error('No cache directory for TTS audio');
           }
           await enablePlaybackMode();
           if (gen !== ttsGen.current) return;
@@ -188,16 +191,20 @@ export default function VoiceScreen() {
             encoding: EncodingType.Base64,
           });
           if (gen !== ttsGen.current) return;
-          const player = createAudioPlayer({ uri: path });
+          const player = createAudioPlayer({ uri: path }, { downloadFirst: false });
           ttsPlayer.current = player;
           player.play();
+          usedElevenLabs = true;
           return;
         }
+        // Key missing / empty payload — fall through to on-device speech.
       } catch {
-        // Fall through to on-device speech
+        // Network / 502 / timeout — fall through.
       }
       if (gen !== ttsGen.current) return;
-      speakOnDevice(trimmed, replyLang);
+      if (!usedElevenLabs) {
+        speakOnDevice(trimmed, replyLang);
+      }
     },
     [stopTts, t.voice.speaking],
   );
@@ -243,6 +250,8 @@ export default function VoiceScreen() {
         // Prefer reply matching UI language (reply_en primary when lang=en)
         const reply = localize(lang, res.reply_en, res.reply_th);
         pushBubble({ role: 'assistant', text: reply });
+        // ElevenLabs via /agent/tts — do NOT flip audio session back to
+        // recording here; that cuts off playback (heard as robot/expo-speech).
         await speakReply(reply, lang);
       } catch (err) {
         pushBubble({
@@ -252,7 +261,6 @@ export default function VoiceScreen() {
       } finally {
         setBusy(false);
         setStatus(null);
-        void enableRecordingMode().catch(() => undefined);
       }
     },
     [busy, farmerId, lang, pushBubble, speakReply, t.voice],
@@ -387,8 +395,8 @@ export default function VoiceScreen() {
     } finally {
       setBusy(false);
       setStatus(null);
-      // Keep session ready for the next hold (TTS may have flipped category).
-      void enableRecordingMode().catch(() => undefined);
+      // Do not enableRecordingMode here — it interrupts ElevenLabs playback.
+      // startHold re-enables recording when the user presses the mic again.
     }
   }, [farmerId, lang, pushBubble, recorder, speakReply, t.voice]);
 

@@ -165,7 +165,9 @@ def test_agent_status_reports_llm_flag():
 
 def test_tts_endpoint_none_without_key(monkeypatch):
     monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
-    with patch("app.llm.synthesize", return_value=b"") as synth:
+    with patch("app.llm.elevenlabs_configured", return_value=False), patch(
+        "app.llm.synthesize", return_value=b""
+    ) as synth:
         r = client.post(
             "/agent/tts",
             json={"text": "สวัสดีครับ", "lang": "th"},
@@ -175,12 +177,14 @@ def test_tts_endpoint_none_without_key(monkeypatch):
     assert body["source"] == "none"
     assert body["audio_base64"] == ""
     assert body["content_type"] == "audio/mpeg"
-    synth.assert_called_once()
+    synth.assert_not_called()
 
 
 def test_tts_endpoint_elevenlabs_base64():
     fake_mp3 = b"ID3fake-mp3-bytes"
-    with patch("app.llm.synthesize", return_value=fake_mp3) as synth:
+    with patch("app.llm.elevenlabs_configured", return_value=True), patch(
+        "app.llm.synthesize", return_value=fake_mp3
+    ) as synth:
         r = client.post(
             "/agent/tts",
             json={"text": "Sell after harvest.", "lang": "en"},
@@ -192,7 +196,7 @@ def test_tts_endpoint_elevenlabs_base64():
     import base64
 
     assert base64.b64decode(body["audio_base64"]) == fake_mp3
-    synth.assert_called_once_with("Sell after harvest.", lang="en")
+    assert synth.call_args.kwargs.get("raise_on_error") is True
 
 
 def test_tts_endpoint_empty_text_skips_synthesize():
@@ -203,6 +207,21 @@ def test_tts_endpoint_empty_text_skips_synthesize():
     synth.assert_not_called()
 
 
+def test_tts_endpoint_502_when_configured_but_fails():
+    with patch("app.llm.elevenlabs_configured", return_value=True), patch(
+        "app.llm.synthesize",
+        side_effect=__import__("app.llm", fromlist=["LlmError"]).LlmError(
+            "TTS failed: HTTP 401"
+        ),
+    ):
+        r = client.post(
+            "/agent/tts",
+            json={"text": "Hello", "lang": "en"},
+        )
+    assert r.status_code == 502
+    assert "TTS failed" in r.json()["detail"]
+
+
 def test_synthesize_picks_separate_voices(monkeypatch):
     monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key-not-real")
     monkeypatch.setenv("ELEVENLABS_VOICE_ID_EN", "voice-en-id")
@@ -210,7 +229,9 @@ def test_synthesize_picks_separate_voices(monkeypatch):
     captured: list[str] = []
 
     class FakeResp:
+        status_code = 200
         content = b"mp3"
+        text = ""
 
         def raise_for_status(self) -> None:
             return None
@@ -225,7 +246,7 @@ def test_synthesize_picks_separate_voices(monkeypatch):
         def __exit__(self, *args):
             return False
 
-        def post(self, url, headers=None, content=None):
+        def post(self, url, headers=None, content=None, json=None):
             captured.append(url)
             return FakeResp()
 

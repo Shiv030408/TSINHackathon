@@ -23,11 +23,17 @@ logger = logging.getLogger(__name__)
 _API_DIR = Path(__file__).resolve().parents[1]
 _ROOT_DIR = _API_DIR.parent
 
-# Prefer api/.env; then fill missing keys from repo-root .env
-load_dotenv(_API_DIR / ".env")
-load_dotenv(_ROOT_DIR / ".env")
-# Optional documented defaults file (empty keys) — only fills still-missing names
-load_dotenv(_ROOT_DIR / ".env.example")
+# Prefer api/.env; then fill missing keys from repo-root .env.
+# Never override real process env (Render dashboard secrets must win).
+load_dotenv(_API_DIR / ".env", override=False)
+load_dotenv(_ROOT_DIR / ".env", override=False)
+# Documented defaults only — skip blank secret placeholders so an empty
+# ELEVENLABS_API_KEY= in .env.example cannot mask a real Render value.
+from dotenv import dotenv_values as _dotenv_values
+
+for _k, _v in (_dotenv_values(_ROOT_DIR / ".env.example") or {}).items():
+    if _v and _k not in os.environ:
+        os.environ[_k] = _v
 
 # Default for single-shot features (insights, FairPrice summary). Agent overrides.
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "8") or "8")
@@ -84,6 +90,10 @@ _DEFAULT_VOICE_TH = "pFZP5JQG7iL355Av5gJT"
 _DEFAULT_TTS_MODEL = "eleven_multilingual_v2"
 
 
+# TTS often needs longer than the 8s single-shot LLM budget.
+TTS_TIMEOUT_S = float(os.getenv("TTS_TIMEOUT_S", "20") or "20")
+
+
 def synthesize(
     text: str,
     lang: str = "th",
@@ -101,13 +111,15 @@ def synthesize(
     api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
     if not api_key:
         logger.info("llm.synthesize skipped: ELEVENLABS_API_KEY not set")
+        if raise_on_error:
+            raise LlmError("ELEVENLABS_API_KEY not configured")
         return b""
 
     voice_en = os.getenv("ELEVENLABS_VOICE_ID_EN", "").strip() or _DEFAULT_VOICE_EN
     voice_th = os.getenv("ELEVENLABS_VOICE_ID_TH", "").strip() or _DEFAULT_VOICE_TH
     voice_id = voice_en if lang == "en" else voice_th
     model = os.getenv("ELEVENLABS_MODEL_ID", "").strip() or _DEFAULT_TTS_MODEL
-    wait = LLM_TIMEOUT_S if timeout is None else timeout
+    wait = TTS_TIMEOUT_S if timeout is None else timeout
 
     try:
         import httpx
@@ -129,19 +141,35 @@ def synthesize(
                     "Content-Type": "application/json",
                     "Accept": "audio/mpeg",
                 },
-                content=json.dumps(body),
+                json=body,
             )
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                # Never log the API key; body may include a short error message.
+                snippet = (resp.text or "")[:180].replace(api_key, "***")
+                logger.error(
+                    "llm.synthesize ElevenLabs HTTP %s voice=%s model=%s: %s",
+                    resp.status_code,
+                    voice_id,
+                    model,
+                    snippet,
+                )
+                resp.raise_for_status()
             audio = resp.content or b""
             if not audio:
                 logger.warning("llm.synthesize returned empty audio")
+                if raise_on_error:
+                    raise LlmError("ElevenLabs returned empty audio")
             return audio
+    except LlmError:
+        raise
     except Exception as exc:
         logger.exception("llm.synthesize failed (lang=%s, timeout=%ss)", lang, wait)
         if raise_on_error:
             if _is_timeout(exc):
                 raise LlmTimeoutError(f"TTS timed out after {wait}s") from exc
-            raise LlmError(f"TTS failed: {exc}") from exc
+            # Strip any accidental key leak from httpx URL/message.
+            msg = str(exc).replace(api_key, "***")[:240]
+            raise LlmError(f"TTS failed: {msg}") from exc
         return b""
 
 

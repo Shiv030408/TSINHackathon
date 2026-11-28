@@ -35,13 +35,29 @@ def agent_status() -> AgentStatusResponse:
 
 @router.post("/agent/tts", response_model=AgentTtsResponse)
 def agent_tts(body: AgentTtsRequest) -> AgentTtsResponse:
-    """ElevenLabs TTS for spoken replies. Empty audio when key missing (client falls back)."""
+    """ElevenLabs TTS for spoken replies.
+
+    Missing key → empty audio (client may fall back to on-device speech).
+    Key set but ElevenLabs fails → HTTP 502 so the client can surface / fall back.
+    """
     text = (body.text or "").strip()
     if not text:
         return AgentTtsResponse(audio_base64="", content_type="audio/mpeg", source="none")
-    audio = llm.synthesize(text, lang=body.lang)
-    if not audio:
+    if not llm.elevenlabs_configured():
         return AgentTtsResponse(audio_base64="", content_type="audio/mpeg", source="none")
+    try:
+        audio = llm.synthesize(
+            text,
+            lang=body.lang,
+            timeout=llm.TTS_TIMEOUT_S,
+            raise_on_error=True,
+        )
+    except llm.LlmTimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except llm.LlmError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if not audio:
+        raise HTTPException(status_code=502, detail="ElevenLabs returned empty audio")
     return AgentTtsResponse(
         audio_base64=base64.b64encode(audio).decode("ascii"),
         content_type="audio/mpeg",
