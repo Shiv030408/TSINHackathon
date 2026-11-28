@@ -1,81 +1,312 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { client } from '@/src/api/client';
+import { BreakdownBar } from '@/src/components/BreakdownBar';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { th } from '@/src/i18n/th';
 import { colors, radius, spacing, typography } from '@/src/theme';
-import type { FairPriceResult } from '@/src/types';
+import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
+
+const CROPS = ['jasmine_rice', 'cassava'] as const;
+type Crop = (typeof CROPS)[number];
+
+const DEFAULT_CROP: Crop = 'jasmine_rice';
+const DEFAULT_QTY_KG = 6000;
+const SLOW_PAYMENT_DAYS = 14;
+
+const t = th.fairprice;
+
+function fill(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (m, k: string) =>
+    k in vars ? String(vars[k]) : m,
+  );
+}
+
+function formatThb(n: number): string {
+  return `฿${new Intl.NumberFormat('th-TH').format(Math.round(n))}`;
+}
+
+function formatPerKg(n: number): string {
+  return `฿${Number.isFinite(n) ? n.toFixed(2) : '-'}${t.perKg}`;
+}
+
+function reasonLabel(code: string): string {
+  return (t.reasons as Record<string, string>)[code] ?? code;
+}
+
+function parseQty(text: string): number {
+  const n = Number(text.replace(/,/g, '').trim());
+  return Number.isFinite(n) ? n : NaN;
+}
+
+/** Buyer flagged HIGHEST_HEADLINE_PRICE, else the max sticker price. */
+function findHeadlineBuyer(offers: OfferBreakdown[]): OfferBreakdown | undefined {
+  return (
+    offers.find((o) => o.reason_codes.includes('HIGHEST_HEADLINE_PRICE')) ??
+    offers.reduce<OfferBreakdown | undefined>(
+      (best, o) => (!best || o.offer_thb_per_kg > best.offer_thb_per_kg ? o : best),
+      undefined,
+    )
+  );
+}
 
 export default function FairPriceScreen() {
+  const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
+  const [qtyText, setQtyText] = useState(String(DEFAULT_QTY_KG));
   const [result, setResult] = useState<FairPriceResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const requestId = useRef(0);
 
-  const load = useCallback(async () => {
+  const qty = parseQty(qtyText);
+  const qtyValid = qty > 0;
+
+  const compare = useCallback(async (body: FairPriceRequest) => {
+    const id = ++requestId.current;
     setLoading(true);
     setError(null);
     try {
-      setResult(
-        await client.compareFairPrice({
-          crop: 'jasmine_rice',
-          quantity_kg: 6000,
-        }),
-      );
+      const res = await client.compareFairPrice(body);
+      if (id !== requestId.current) return;
+      if (!res.offers?.length) throw new Error('API 404: no offers');
+      setResult(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : th.common.error);
+      if (id !== requestId.current) return;
+      const msg = e instanceof Error ? e.message : '';
+      const cropLabel =
+        (t.crops as Record<string, string>)[body.crop] ?? body.crop;
+      setResult(null);
+      setError(
+        /\b404\b/.test(msg) ? fill(t.noBuyers, { crop: cropLabel }) : th.common.error,
+      );
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, []);
 
+  // Open the demo with results for the defaults.
   useEffect(() => {
-    void load();
-  }, [load]);
+    void compare({ crop: DEFAULT_CROP, quantity_kg: DEFAULT_QTY_KG });
+  }, [compare]);
 
-  if (loading) return <LoadingState />;
-  if (error || !result) {
-    return <ErrorState message={error ?? undefined} onRetry={load} />;
-  }
+  const onCompare = useCallback(() => {
+    if (!qtyValid) return;
+    void compare({ crop, quantity_kg: qty });
+  }, [compare, crop, qty, qtyValid]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{th.fairprice.title}</Text>
-      <Text style={styles.sub}>{th.fairprice.subtitle}</Text>
-      <Pressable onPress={load} style={styles.btn}>
-        <Text style={styles.btnText}>
-          {th.fairprice.compare} · 6,000 กก. ข้าวหอมมะลิ
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled">
+      <View>
+        <Text style={styles.title}>{t.title}</Text>
+        <Text style={styles.sub}>{t.subtitle}</Text>
+      </View>
+
+      {/* Inputs */}
+      <Card>
+        <Text style={styles.label}>{t.crop}</Text>
+        <View style={styles.chips}>
+          {CROPS.map((c) => {
+            const active = c === crop;
+            return (
+              <Pressable
+                key={c}
+                onPress={() => setCrop(c)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.chip, active && styles.chipActive]}>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {t.crops[c]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.label}>{t.quantity}</Text>
+        <TextInput
+          value={qtyText}
+          onChangeText={setQtyText}
+          keyboardType="numeric"
+          inputMode="numeric"
+          returnKeyType="done"
+          onSubmitEditing={onCompare}
+          style={[styles.input, !qtyValid && styles.inputInvalid]}
+          placeholder={String(DEFAULT_QTY_KG)}
+          placeholderTextColor={colors.tabInactive}
+        />
+        <Text style={qtyValid ? styles.helper : styles.helperError}>
+          {qtyValid
+            ? fill(t.tonnes, { t: (qty / 1000).toFixed(1) })
+            : t.invalidQuantity}
         </Text>
-      </Pressable>
-      <Text style={styles.section}>{th.fairprice.bestDeal}</Text>
-      <Text style={styles.summary}>{result.summary_th}</Text>
-      {result.offers.map((o) => {
-        const best = o.buyer_id === result.best_buyer_id;
-        return (
-          <Card
-            key={o.buyer_id}
-            style={best ? { borderColor: colors.primary, borderWidth: 2 } : undefined}>
-            <View style={styles.row}>
-              <Text style={styles.cardTitle}>
-                #{o.rank} {o.buyer_name}
-              </Text>
-              {best ? <Text style={styles.best}>ดีที่สุด</Text> : null}
-            </View>
-            <Text style={styles.meta}>
-              ราคาติดป้าย ฿{o.offer_thb_per_kg}/กก. · จ่ายใน {o.days_to_payment} วัน
-            </Text>
-            <Money amount={o.net_thb} />
-            <Text style={styles.meta}>สุทธิ ฿{o.net_thb_per_kg}/กก.</Text>
-            {o.reason_codes.length ? (
-              <Text style={styles.codes}>{o.reason_codes.join(' · ')}</Text>
-            ) : null}
-          </Card>
-        );
-      })}
+
+        <Pressable
+          onPress={onCompare}
+          disabled={!qtyValid || loading}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.btn,
+            (!qtyValid || loading) && styles.btnDisabled,
+            pressed && styles.btnPressed,
+          ]}>
+          <Text style={styles.btnText}>{t.compare}</Text>
+        </Pressable>
+      </Card>
+
+      {/* Results */}
+      {loading ? (
+        <View style={styles.stateBox}>
+          <LoadingState />
+        </View>
+      ) : error || !result ? (
+        <View style={styles.stateBox}>
+          <ErrorState message={error ?? undefined} onRetry={onCompare} />
+        </View>
+      ) : (
+        <Results result={result} />
+      )}
     </ScrollView>
+  );
+}
+
+function Results({ result }: { result: FairPriceResult }) {
+  const best =
+    result.offers.find((o) => o.buyer_id === result.best_buyer_id) ?? result.offers[0];
+  const headline = findHeadlineBuyer(result.offers);
+  const extra = Math.round(result.extra_vs_highest_headline_thb ?? 0);
+  const showExtra = extra > 0 && headline && headline.buyer_id !== best.buyer_id;
+
+  return (
+    <>
+      <Card style={styles.callout}>
+        <Text style={styles.calloutLabel}>{t.bestDeal}</Text>
+        {showExtra ? (
+          <>
+            <Text style={styles.calloutTitle}>
+              {fill(t.calloutExtra, { buyer: best.buyer_name, amount: formatThb(extra) })}
+            </Text>
+            <Text style={styles.calloutSub}>
+              {fill(t.calloutVsHeadline, { buyer: headline.buyer_name })}
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.calloutTitle}>
+              {fill(t.calloutSimple, { buyer: best.buyer_name })}
+            </Text>
+            <Text style={styles.calloutSub}>
+              {fill(t.calloutNet, { amount: formatThb(best.net_thb) })}
+            </Text>
+          </>
+        )}
+        {result.summary_th ? (
+          <Text style={styles.summary}>{result.summary_th}</Text>
+        ) : null}
+      </Card>
+
+      <Text style={styles.section}>{t.ranking}</Text>
+      {result.offers.map((o) => (
+        <OfferCard
+          key={o.buyer_id}
+          offer={o}
+          isBest={o.buyer_id === best.buyer_id}
+          isHeadline={o.buyer_id === headline?.buyer_id}
+        />
+      ))}
+    </>
+  );
+}
+
+function OfferCard({
+  offer: o,
+  isBest,
+  isHeadline,
+}: {
+  offer: OfferBreakdown;
+  isBest: boolean;
+  isHeadline: boolean;
+}) {
+  const slow = o.days_to_payment > SLOW_PAYMENT_DAYS;
+  const reasons = o.reason_codes.filter((c) => c !== 'HIGHEST_HEADLINE_PRICE');
+
+  return (
+    <Card style={isBest ? styles.bestCard : undefined}>
+      <View style={styles.row}>
+        <View style={[styles.rank, isBest && styles.rankBest]}>
+          <Text style={[styles.rankText, isBest && styles.rankTextBest]}>{o.rank}</Text>
+        </View>
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {o.buyer_name}
+        </Text>
+        {isBest ? (
+          <View style={styles.bestBadge}>
+            <Text style={styles.bestBadgeText}>{t.bestBadge}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.tags}>
+        <View style={[styles.tag, slow ? styles.tagWarning : styles.tagNeutral]}>
+          <Text style={[styles.tagText, slow && styles.tagTextWarning]}>
+            {fill(t.paymentDays, { days: o.days_to_payment })}
+          </Text>
+        </View>
+        {isHeadline ? (
+          <View style={[styles.tag, styles.tagAccent]}>
+            <Text style={[styles.tagText, styles.tagTextAccent]}>{t.headlineTag}</Text>
+          </View>
+        ) : null}
+        {reasons.map((c) => (
+          <View
+            key={c}
+            style={[styles.tag, c === 'HIGHEST_NET' ? styles.tagGood : styles.tagNeutral]}>
+            <Text
+              style={[
+                styles.tagText,
+                c === 'HIGHEST_NET' && styles.tagTextGood,
+                c === 'NET_NEGATIVE' && styles.tagTextDanger,
+              ]}>
+              {reasonLabel(c)}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.priceRow}>
+        <View>
+          <Text style={styles.meta}>{t.sticker}</Text>
+          <Text style={styles.sticker}>{formatPerKg(o.offer_thb_per_kg)}</Text>
+        </View>
+        <Text style={styles.arrow}>→</Text>
+        <View>
+          <Text style={styles.meta}>{t.netPerKg}</Text>
+          <Text style={styles.netPerKg}>{formatPerKg(o.net_thb_per_kg)}</Text>
+        </View>
+        <View style={styles.netTotal}>
+          <Text style={styles.meta}>{t.netTotal}</Text>
+          <Money
+            amount={o.net_thb}
+            style={o.net_thb < 0 ? { color: colors.danger } : undefined}
+          />
+        </View>
+      </View>
+
+      <BreakdownBar offer={o} />
+    </Card>
   );
 }
 
@@ -84,23 +315,98 @@ const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
   title: { ...typography.title },
   sub: { ...typography.caption },
+  label: { ...typography.caption, color: colors.text, fontWeight: '600' },
+
+  chips: { flexDirection: 'row', gap: spacing.sm },
+  chip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { ...typography.body, color: colors.text },
+  chipTextActive: { color: colors.white, fontWeight: '700' },
+
+  input: {
+    ...typography.subtitle,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.bg,
+  },
+  inputInvalid: { borderColor: colors.danger },
+  helper: { ...typography.caption },
+  helperError: { ...typography.caption, color: colors.danger },
+
   btn: {
     backgroundColor: colors.primary,
     padding: spacing.md,
     borderRadius: radius.md,
     alignItems: 'center',
+    marginTop: spacing.xs,
   },
-  btnText: { color: colors.white, fontWeight: '700' },
-  section: { ...typography.subtitle },
+  btnDisabled: { opacity: 0.5 },
+  btnPressed: { opacity: 0.85 },
+  btnText: { color: colors.white, fontWeight: '700', fontSize: 16 },
+
+  stateBox: { minHeight: 200 },
+
+  callout: {
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
+    borderWidth: 2,
+  },
+  calloutLabel: { ...typography.caption, color: colors.primary, fontWeight: '700' },
+  calloutTitle: { ...typography.subtitle, fontSize: 18, color: colors.text },
+  calloutSub: { ...typography.caption },
   summary: { ...typography.body, color: colors.textMuted },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  cardTitle: { ...typography.subtitle, flex: 1 },
-  best: {
-    color: colors.primary,
-    fontWeight: '700',
-    fontSize: 12,
-    alignSelf: 'center',
+
+  section: { ...typography.subtitle },
+
+  bestCard: { borderColor: colors.primary, borderWidth: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  rank: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
-  meta: { ...typography.caption },
-  codes: { ...typography.caption, color: colors.accent },
+  rankBest: { backgroundColor: colors.primary },
+  rankText: { fontWeight: '700', color: colors.textMuted },
+  rankTextBest: { color: colors.white },
+  cardTitle: { ...typography.subtitle, flex: 1 },
+  bestBadge: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+  },
+  bestBadgeText: { color: colors.white, fontWeight: '700', fontSize: 12 },
+
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tag: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.sm },
+  tagNeutral: { backgroundColor: colors.surface },
+  tagWarning: { backgroundColor: '#F6E7C1' },
+  tagAccent: { backgroundColor: '#F3DFC4' },
+  tagGood: { backgroundColor: colors.primarySoft },
+  tagText: { fontSize: 12, color: colors.textMuted },
+  tagTextWarning: { color: colors.warning, fontWeight: '700' },
+  tagTextAccent: { color: colors.accent, fontWeight: '700' },
+  tagTextGood: { color: colors.primary, fontWeight: '700' },
+  tagTextDanger: { color: colors.danger, fontWeight: '700' },
+
+  priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  meta: { ...typography.caption, fontSize: 12 },
+  sticker: { ...typography.body, color: colors.textMuted },
+  arrow: { ...typography.body, color: colors.textMuted, paddingBottom: 1 },
+  netPerKg: { ...typography.body, fontWeight: '700' },
+  netTotal: { flex: 1, alignItems: 'flex-end' },
 });
