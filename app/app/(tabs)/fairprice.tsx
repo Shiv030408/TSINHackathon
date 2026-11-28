@@ -31,13 +31,21 @@ import {
   touchTarget,
   typography,
 } from '@/src/theme';
-import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
+import type {
+  AnalyseOfferResponse,
+  FairPriceRequest,
+  FairPriceResult,
+  MarketPriceQuote,
+  OfferBreakdown,
+} from '@/src/types';
 
 const CROPS = ['jasmine_rice', 'cassava'] as const;
 type Crop = (typeof CROPS)[number];
 
 const DEFAULT_CROP: Crop = 'jasmine_rice';
 const DEFAULT_QTY_KG = 6000;
+const DEFAULT_OFFER_RICE = '15.50';
+const DEFAULT_OFFER_CASSAVA = '3.85';
 const SLOW_PAYMENT_DAYS = 14;
 
 type FpStrings = Strings['fairprice'];
@@ -102,8 +110,28 @@ export default function FairPriceScreen() {
   const [loading, setLoading] = useState(true);
   const requestId = useRef(0);
 
+  const [quotes, setQuotes] = useState<MarketPriceQuote[]>([]);
+  const [marketDisclaimer, setMarketDisclaimer] = useState('');
+  const [marketLoading, setMarketLoading] = useState(true);
+  const [marketError, setMarketError] = useState(false);
+
+  const [offerText, setOfferText] = useState(DEFAULT_OFFER_RICE);
+  const [transportText, setTransportText] = useState('');
+  const [distanceText, setDistanceText] = useState('20');
+  const [commissionText, setCommissionText] = useState('2');
+  const [qualityText, setQualityText] = useState('1');
+  const [feesText, setFeesText] = useState('500');
+  const [daysText, setDaysText] = useState('7');
+  const [gradeText, setGradeText] = useState('');
+  const [termsText, setTermsText] = useState('');
+  const [analyse, setAnalyse] = useState<AnalyseOfferResponse | null>(null);
+  const [analyseLoading, setAnalyseLoading] = useState(false);
+  const [analyseError, setAnalyseError] = useState(false);
+
   const qty = parseQty(qtyText);
   const qtyValid = qty > 0;
+  const offer = parseQty(offerText);
+  const offerValid = offer > 0;
 
   const compare = useCallback(async (body: FairPriceRequest) => {
     const id = ++requestId.current;
@@ -123,15 +151,85 @@ export default function FairPriceScreen() {
     }
   }, []);
 
-  // Open the demo with results for the defaults.
+  const loadMarket = useCallback(async (c: Crop) => {
+    setMarketLoading(true);
+    setMarketError(false);
+    try {
+      const res = await client.getMarketPrices({ crop: c, limit: 5 });
+      setQuotes(res.quotes ?? []);
+      setMarketDisclaimer(localize(lang, res.disclaimer_en, res.disclaimer_th));
+    } catch {
+      setQuotes([]);
+      setMarketError(true);
+    } finally {
+      setMarketLoading(false);
+    }
+  }, [lang]);
+
   useEffect(() => {
     void compare({ crop: DEFAULT_CROP, quantity_kg: DEFAULT_QTY_KG });
   }, [compare]);
+
+  useEffect(() => {
+    void loadMarket(crop);
+  }, [crop, loadMarket]);
+
+  const onSelectCrop = useCallback((c: Crop) => {
+    setCrop(c);
+    setOfferText(c === 'cassava' ? DEFAULT_OFFER_CASSAVA : DEFAULT_OFFER_RICE);
+    setAnalyse(null);
+  }, []);
 
   const onCompare = useCallback(() => {
     if (!qtyValid) return;
     void compare({ crop, quantity_kg: qty });
   }, [compare, crop, qty, qtyValid]);
+
+  const onAnalyse = useCallback(async () => {
+    if (!qtyValid || !offerValid) return;
+    setAnalyseLoading(true);
+    setAnalyseError(false);
+    try {
+      const transport = parseQty(transportText);
+      const distance = parseQty(distanceText);
+      const body = {
+        crop,
+        quantity_kg: qty,
+        offer_thb_per_kg: offer,
+        ...(Number.isFinite(transport) && transport >= 0
+          ? { transport_thb: transport }
+          : {
+              distance_km: Number.isFinite(distance) && distance >= 0 ? distance : 0,
+            }),
+        commission_pct: Math.max(0, parseQty(commissionText) || 0),
+        quality_deduction_pct: Math.max(0, parseQty(qualityText) || 0),
+        fixed_fees_thb: Math.max(0, parseQty(feesText) || 0),
+        days_to_payment: Math.max(0, Math.round(parseQty(daysText) || 0)),
+        grade_label: gradeText.trim() || undefined,
+        payment_terms: termsText.trim() || undefined,
+      };
+      setAnalyse(await client.analyseOffer(body));
+    } catch {
+      setAnalyse(null);
+      setAnalyseError(true);
+    } finally {
+      setAnalyseLoading(false);
+    }
+  }, [
+    commissionText,
+    crop,
+    daysText,
+    distanceText,
+    feesText,
+    gradeText,
+    offer,
+    offerValid,
+    qty,
+    qtyValid,
+    qualityText,
+    termsText,
+    transportText,
+  ]);
 
   const errorMessage =
     error?.kind === 'noBuyers'
@@ -148,7 +246,21 @@ export default function FairPriceScreen() {
         <BrandHeader title={f.title} />
       </Enter>
 
-      {/* Inputs */}
+      <Enter delayMs={40}>
+        <Text style={styles.section}>{f.marketSection}</Text>
+        {marketLoading ? (
+          <LoadingState bare />
+        ) : marketError ? (
+          <ErrorState bare message={t.common.error} onRetry={() => void loadMarket(crop)} />
+        ) : quotes.length === 0 ? (
+          <Card>
+            <Text style={styles.helper}>{f.marketEmpty}</Text>
+          </Card>
+        ) : (
+          <MarketList quotes={quotes} f={f} lang={lang} disclaimer={marketDisclaimer} />
+        )}
+      </Enter>
+
       <Enter delayMs={70}>
       <Card elevated>
         <Text style={styles.label}>{f.crop}</Text>
@@ -158,7 +270,7 @@ export default function FairPriceScreen() {
             return (
               <Pressable
                 key={c}
-                onPress={() => setCrop(c)}
+                onPress={() => onSelectCrop(c)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 style={[styles.chip, active && styles.chipActive]}>
@@ -170,14 +282,13 @@ export default function FairPriceScreen() {
           })}
         </View>
 
+        <Text style={styles.section}>{f.analyseSection}</Text>
         <Text style={styles.label}>{f.quantity}</Text>
         <TextInput
           value={qtyText}
           onChangeText={setQtyText}
           keyboardType="numeric"
           inputMode="numeric"
-          returnKeyType="done"
-          onSubmitEditing={onCompare}
           style={[styles.input, !qtyValid && styles.inputInvalid]}
           placeholder={String(DEFAULT_QTY_KG)}
           placeholderTextColor={colors.tabInactive}
@@ -188,21 +299,62 @@ export default function FairPriceScreen() {
             : f.invalidQuantity}
         </Text>
 
+        <Field label={f.offerPrice} value={offerText} onChange={setOfferText} />
+        <Field label={f.transportTotal} value={transportText} onChange={setTransportText} />
+        <Field label={f.distanceKm} value={distanceText} onChange={setDistanceText} />
+        <View style={styles.row2}>
+          <View style={styles.half}>
+            <Field label={f.commissionPct} value={commissionText} onChange={setCommissionText} />
+          </View>
+          <View style={styles.half}>
+            <Field label={f.qualityPct} value={qualityText} onChange={setQualityText} />
+          </View>
+        </View>
+        <View style={styles.row2}>
+          <View style={styles.half}>
+            <Field label={f.fixedFees} value={feesText} onChange={setFeesText} />
+          </View>
+          <View style={styles.half}>
+            <Field label={f.daysToPay} value={daysText} onChange={setDaysText} />
+          </View>
+        </View>
+        <Field label={f.grade} value={gradeText} onChange={setGradeText} numeric={false} />
+        <Field label={f.paymentTerms} value={termsText} onChange={setTermsText} numeric={false} />
+
+        <Pressable
+          onPress={() => void onAnalyse()}
+          disabled={!qtyValid || !offerValid || analyseLoading}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.btn,
+            (!qtyValid || !offerValid || analyseLoading) && styles.btnDisabled,
+            pressed && styles.btnPressed,
+          ]}>
+          <Text style={styles.btnText}>
+            {analyseLoading ? f.analysing : f.analyse}
+          </Text>
+        </Pressable>
+
+        {analyseError ? (
+          <Text style={styles.helperError}>{t.common.error}</Text>
+        ) : null}
+        {analyse ? <AnalyseCard result={analyse} f={f} lang={lang} /> : null}
+
+        <Text style={[styles.helper, { marginTop: spacing.md }]}>{f.seedBuyersNote}</Text>
         <Pressable
           onPress={onCompare}
           disabled={!qtyValid || loading}
           accessibilityRole="button"
           style={({ pressed }) => [
-            styles.btn,
+            styles.btnSecondary,
             (!qtyValid || loading) && styles.btnDisabled,
             pressed && styles.btnPressed,
           ]}>
-          <Text style={styles.btnText}>{f.compare}</Text>
+          <Text style={styles.btnSecondaryText}>{f.compare}</Text>
         </Pressable>
       </Card>
       </Enter>
 
-      {/* Results */}
       {loading ? (
         <View style={styles.stateBox}>
           <LoadingState bare />
@@ -216,6 +368,150 @@ export default function FairPriceScreen() {
       )}
     </ScrollView>
     </ScreenBackground>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+  numeric = true,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  numeric?: boolean;
+}) {
+  return (
+    <>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        keyboardType={numeric ? 'numeric' : 'default'}
+        inputMode={numeric ? 'numeric' : 'text'}
+        style={styles.input}
+        placeholderTextColor={colors.tabInactive}
+      />
+    </>
+  );
+}
+
+function MarketList({
+  quotes,
+  f,
+  lang,
+  disclaimer,
+}: {
+  quotes: MarketPriceQuote[];
+  f: FpStrings;
+  lang: Lang;
+  disclaimer: string;
+}) {
+  const latest = quotes[0];
+  return (
+    <Card elevated>
+      {latest ? (
+        <>
+          <Text style={styles.cardTitle}>
+            {localize(lang, latest.product_name_en, latest.product_name_th)}
+          </Text>
+          <Text style={styles.helper}>
+            {localize(lang, latest.market_en, latest.market_th)} ·{' '}
+            {localize(lang, latest.province_en, latest.province_th)}
+          </Text>
+          <Text style={styles.netPerKg}>
+            {latest.price_thb_per_kg != null
+              ? formatPerKg(latest.price_thb_per_kg, f)
+              : '—'}
+          </Text>
+          {latest.low_thb_per_kg != null && latest.high_thb_per_kg != null ? (
+            <Text style={styles.helper}>
+              {fill(f.marketRange, {
+                low: latest.low_thb_per_kg.toFixed(2),
+                high: latest.high_thb_per_kg.toFixed(2),
+              })}
+              {latest.n_markets != null
+                ? ` · ${fill(f.marketMarkets, { n: latest.n_markets })}`
+                : ''}
+            </Text>
+          ) : null}
+          <Text style={styles.meta}>
+            {fill(f.marketSource, { source: latest.source, date: latest.date })}
+          </Text>
+        </>
+      ) : null}
+      {disclaimer ? <Text style={[styles.helper, { marginTop: spacing.sm }]}>{disclaimer}</Text> : null}
+    </Card>
+  );
+}
+
+function AnalyseCard({
+  result,
+  f,
+  lang,
+}: {
+  result: AnalyseOfferResponse;
+  f: FpStrings;
+  lang: Lang;
+}) {
+  const explanation = localize(lang, result.explanation_en, result.explanation_th);
+  const disclaimer = localize(lang, result.disclaimer_en, result.disclaimer_th);
+  const vs = result.vs_reference_net_thb_per_kg;
+  return (
+    <Card style={styles.callout} elevated>
+      <Text style={styles.calloutLabel}>{f.analyseSection}</Text>
+      <View style={styles.priceRow}>
+        <View>
+          <Text style={styles.meta}>{f.sticker}</Text>
+          <Text style={styles.sticker}>{formatPerKg(result.offer_thb_per_kg, f)}</Text>
+        </View>
+        <Text style={styles.arrow}>→</Text>
+        <View>
+          <Text style={styles.meta}>{f.netPerKg}</Text>
+          <Text style={styles.netPerKg}>{formatPerKg(result.net_thb_per_kg, f)}</Text>
+        </View>
+        <View style={styles.netTotal}>
+          <Text style={styles.meta}>{f.netTotal}</Text>
+          <Money amount={result.net_thb} />
+        </View>
+      </View>
+      <BreakdownBar
+        offer={{
+          buyer_id: 'offer',
+          buyer_name: 'offer',
+          offer_thb_per_kg: result.offer_thb_per_kg,
+          gross_thb: result.gross_thb,
+          transport_thb: result.transport_thb,
+          commission_thb: result.commission_thb,
+          fixed_fees_thb: result.fixed_fees_thb,
+          quality_deduction_thb: result.quality_deduction_thb,
+          payment_delay_cost_thb: result.payment_delay_cost_thb,
+          net_thb: result.net_thb,
+          net_thb_per_kg: result.net_thb_per_kg,
+          days_to_payment: result.days_to_payment,
+          rank: 1,
+          reason_codes: [],
+        }}
+      />
+      {result.reference_thb_per_kg != null && result.reference_date ? (
+        <Text style={styles.helper}>
+          {fill(f.reference, {
+            price: result.reference_thb_per_kg.toFixed(2),
+            date: result.reference_date,
+          })}
+        </Text>
+      ) : null}
+      {vs != null ? (
+        <Text style={styles.helper}>
+          {fill(f.vsRef, {
+            diff: `${vs >= 0 ? '+' : ''}฿${vs.toFixed(2)}`,
+          })}
+        </Text>
+      ) : null}
+      {explanation ? <Text style={styles.summary}>{explanation}</Text> : null}
+      <Text style={styles.meta}>{disclaimer}</Text>
+    </Card>
   );
 }
 
@@ -418,9 +714,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: spacing.xs,
   },
+  btnSecondary: {
+    backgroundColor: colors.bgElevated,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    minHeight: touchTarget,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+  },
+  btnSecondaryText: { color: colors.text, fontFamily: fonts.sansBold, fontSize: 16 },
   btnDisabled: { opacity: 0.5 },
   btnPressed: { opacity: 0.85 },
   btnText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
+  row2: { flexDirection: 'row', gap: spacing.sm },
+  half: { flex: 1 },
 
   stateBox: { minHeight: 200 },
 

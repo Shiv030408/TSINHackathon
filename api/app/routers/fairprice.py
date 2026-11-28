@@ -19,7 +19,17 @@ from fastapi import APIRouter, HTTPException
 
 from app import data, llm
 from app.mock_loader import load_mock
-from app.models import FairPriceRequest, FairPriceResult, OfferBreakdown
+from app.models import (
+    AnalyseOfferRequest,
+    AnalyseOfferResponse,
+    FairPriceRequest,
+    FairPriceResult,
+    MarketPriceQuote,
+    MarketPricesResponse,
+    OfferBreakdown,
+)
+from app.services import fairprice as fairprice_engine
+from app.services import nabc
 
 router = APIRouter(tags=["fairprice"])
 
@@ -202,6 +212,106 @@ def _mock_result() -> FairPriceResult:
         )
     if not (result.summary_en or "").strip() and result.offers:
         result.summary_en = _build_summary_en(result)
+    return result
+
+
+@router.get("/fairprice/market-prices", response_model=MarketPricesResponse)
+def market_prices(
+    crop: str | None = None,
+    limit: int = 7,
+    refresh: bool = False,
+) -> MarketPricesResponse:
+    """Published NABC farm-gate quotes (dashboard CSV). Never invents prices."""
+    refreshed = False
+    if refresh:
+        refreshed = nabc.try_refresh_from_network() >= 0
+    lim = max(1, min(limit, 60))
+    raw = nabc.market_quotes(crop, limit=lim)
+    quotes = [MarketPriceQuote.model_validate(r) for r in raw]
+    return MarketPricesResponse(quotes=quotes, refreshed=refreshed)
+
+
+def _reference_for(crop: str) -> dict[str, Any]:
+    point = nabc.latest_point(crop)
+    if point is None or point.price_thb_per_kg is None:
+        return {}
+    q = nabc.quote_dict(point)
+    return {
+        "reference_thb_per_kg": q["price_thb_per_kg"],
+        "reference_date": q["date"],
+        "reference_source": q["source"],
+        "reference_low_thb_per_kg": q.get("low_thb_per_kg"),
+        "reference_high_thb_per_kg": q.get("high_thb_per_kg"),
+    }
+
+
+_ANALYSE_SYSTEM = (
+    "คุณเป็นผู้ช่วยที่พูดกับเกษตรกรไทย ตอบเป็นภาษาไทยแบบภาษาพูดที่เข้าใจง่าย "
+    "ไม่เกิน 2 ประโยคสั้นๆ ใช้เฉพาะตัวเลขที่ได้รับเท่านั้น ห้ามแต่งหรือคำนวณตัวเลขใหม่ "
+    "ย้ำว่าราคาอ้างอิงไม่ใช่การรับประกันข้อเสนอ ตอบเฉพาะข้อความสรุป"
+)
+
+
+def _analyse_explanation(result: AnalyseOfferResponse) -> tuple[str, str]:
+    th_fb, en_fb = fairprice_engine.template_analyse_explanation(
+        fairprice_engine.AnalyseOfferResult.model_validate(result.model_dump())
+    )
+    facts = [
+        f"พืช: {result.crop}",
+        f"ปริมาณ: {result.quantity_kg:,.0f} กก.",
+        f"ราคาเสนอ: ฿{result.offer_thb_per_kg:.2f}/กก.",
+        f"เงินสุทธิ: ฿{result.net_thb:,}",
+        f"สุทธิต่อกก.: ฿{result.net_thb_per_kg:.2f}",
+    ]
+    if result.reference_thb_per_kg is not None:
+        facts.append(
+            f"ราคาอ้างอิง NABC: ฿{result.reference_thb_per_kg:.2f}/กก. "
+            f"วันที่ {result.reference_date}"
+        )
+        if result.vs_reference_net_thb_per_kg is not None:
+            facts.append(
+                f"ส่วนต่างสุทธิต่อกก. กับอ้างอิง: ฿{result.vs_reference_net_thb_per_kg:.2f}"
+            )
+    prompt = "\n".join(facts) + (
+        "\n\nอธิบายผลการวิเคราะห์ข้อเสนอให้เกษตรกรฟังสั้นๆ "
+        "ใช้เฉพาะตัวเลขข้างบน ห้ามแต่งตัวเลข และย้ำว่าอ้างอิง≠รับประกันข้อเสนอ"
+    )
+    try:
+        future = _summary_pool.submit(llm.complete, prompt, system=_ANALYSE_SYSTEM)
+        text = _clean_llm_text(future.result(timeout=SUMMARY_TIMEOUT_S))
+    except Exception:
+        return th_fb, en_fb
+    if not text or len(text) > SUMMARY_MAX_CHARS:
+        return th_fb, en_fb
+    allowed = {
+        float(result.net_thb),
+        float(result.net_thb_per_kg),
+        float(result.offer_thb_per_kg),
+        float(result.quantity_kg),
+        float(round(result.quantity_kg)),
+    }
+    if result.reference_thb_per_kg is not None:
+        allowed.add(float(result.reference_thb_per_kg))
+    if result.vs_reference_net_thb_per_kg is not None:
+        allowed.add(float(result.vs_reference_net_thb_per_kg))
+        allowed.add(float(abs(result.vs_reference_net_thb_per_kg)))
+    if not _numbers_ok(text, allowed):
+        return th_fb, en_fb
+    return text, en_fb
+
+
+@router.post("/fairprice/analyse-offer", response_model=AnalyseOfferResponse)
+def analyse_offer(body: AnalyseOfferRequest) -> AnalyseOfferResponse:
+    """Deterministic buyer-offer net calc + optional NABC reference compare."""
+    ref = _reference_for(body.crop)
+    raw = fairprice_engine.analyse_offer(
+        fairprice_engine.AnalyseOfferInput.model_validate(body.model_dump()),
+        **ref,
+    )
+    result = AnalyseOfferResponse.model_validate(raw.model_dump())
+    th, en = _analyse_explanation(result)
+    result.explanation_th = th
+    result.explanation_en = en
     return result
 
 

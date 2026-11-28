@@ -114,6 +114,86 @@ class FairPriceResult(BaseModel):
     summary_en: str | None = None
 
 
+class MarketPriceQuote(BaseModel):
+    """Published NABC farm-gate / market quote — never invented."""
+
+    crop: str | None = None
+    product: str
+    product_name_th: str
+    product_name_en: str
+    market_th: str
+    market_en: str
+    province_th: str
+    province_en: str
+    price_thb_per_kg: float | None = None
+    low_thb_per_kg: float | None = None
+    high_thb_per_kg: float | None = None
+    price_raw: float
+    unit_raw: str
+    unit: str = "บาท/กก."
+    date: str
+    n_markets: int | None = None
+    source: str
+    source_url: str
+    period: str = "daily"
+
+
+class MarketPricesResponse(BaseModel):
+    quotes: list[MarketPriceQuote]
+    refreshed: bool = False
+    disclaimer_th: str = (
+        "ราคาอ้างอิงจาก NABC ไม่ใช่การรับประกันข้อเสนอจากผู้ซื้อรายใด"
+    )
+    disclaimer_en: str = (
+        "NABC reference prices are not a guaranteed buyer offer."
+    )
+
+
+class AnalyseOfferRequest(BaseModel):
+    crop: str
+    quantity_kg: float = Field(gt=0)
+    offer_thb_per_kg: float = Field(gt=0)
+    transport_thb: float | None = Field(default=None, ge=0)
+    distance_km: float = Field(default=0, ge=0)
+    transport_cost_per_km_thb: float = 12
+    truck_capacity_kg: float = 5000
+    round_trip: bool = True
+    commission_pct: float = Field(default=0, ge=0, le=100)
+    fixed_fees_thb: float = Field(default=0, ge=0)
+    quality_deduction_pct: float = Field(default=0, ge=0, le=100)
+    days_to_payment: int = Field(default=0, ge=0)
+    grade_label: str | None = None
+    payment_terms: str | None = None
+
+
+class AnalyseOfferResponse(BaseModel):
+    crop: str
+    quantity_kg: float
+    offer_thb_per_kg: float
+    gross_thb: int
+    transport_thb: int
+    commission_thb: int
+    fixed_fees_thb: int
+    quality_deduction_thb: int
+    payment_delay_cost_thb: int
+    net_thb: int
+    net_thb_per_kg: float
+    days_to_payment: int
+    grade_label: str | None = None
+    payment_terms: str | None = None
+    reference_thb_per_kg: float | None = None
+    reference_date: str | None = None
+    reference_source: str | None = None
+    reference_low_thb_per_kg: float | None = None
+    reference_high_thb_per_kg: float | None = None
+    vs_reference_thb_per_kg: float | None = None
+    vs_reference_net_thb_per_kg: float | None = None
+    disclaimer_th: str
+    disclaimer_en: str
+    explanation_th: str = ""
+    explanation_en: str = ""
+
+
 class InsightCard(BaseModel):
     id: str
     type: Literal[
