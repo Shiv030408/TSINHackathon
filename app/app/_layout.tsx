@@ -11,6 +11,7 @@ import {
   OnboardingProvider,
   useOnboarding,
 } from '@/src/onboarding/OnboardingContext';
+import { FORCE_ONBOARDING } from '@/src/onboarding/flags';
 import { colors, fonts } from '@/src/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -21,13 +22,6 @@ export const unstable_settings = {
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-/**
- * Testing only — every cold launch opens onboarding (ignore stored completed).
- * Default false (prod / demos). Completing still exits to tabs in-session.
- */
-const FORCE_ONBOARDING =
-  (process.env.EXPO_PUBLIC_FORCE_ONBOARDING ?? 'false').toLowerCase() === 'true';
-
 function RootNavigator() {
   const { fonts: activeFonts } = useAppFonts();
   const { ready, completed, reopening, finishedThisSession } = useOnboarding();
@@ -36,14 +30,14 @@ function RootNavigator() {
   if (!ready) return null;
 
   const inOnboarding = segments[0] === '(onboarding)';
-  // FORCE: cold-start into onboarding; after completeOnboarding this session → tabs.
+  // Demo default FORCE: cold-start into onboarding; after completeOnboarding → tabs.
+  // Back within the onboarding stack stays free (no redirect while inOnboarding).
   const needsOnboarding = FORCE_ONBOARDING
     ? !finishedThisSession
     : !completed;
 
-  // Gate once: first-run → onboarding (lang → photo → parcels → records → confirm),
-  // then existing tabs. Reopen from Home sets reopening so the user can re-enter.
-  // EXPO_PUBLIC_FORCE_ONBOARDING=true forces onboarding each launch until finish.
+  // Gate: cold launch → onboarding; finish this session → tabs.
+  // Reopen from Home sets reopening so the user can re-enter.
   return (
     <>
       {needsOnboarding && !inOnboarding ? <Redirect href="/(onboarding)" /> : null}
