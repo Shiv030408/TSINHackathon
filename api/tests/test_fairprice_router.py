@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app import llm
+from app import data, llm
 from app.main import app
 from app.mock_loader import load_mock
 from app.routers import fairprice as router_mod
@@ -178,6 +178,9 @@ def test_engine_result_and_llm_summary(engine_calls, llm_reply):
         o["buyer_id"] for o in expected["offers"]
     ]
     assert body["offers"][0]["net_thb"] == expected["offers"][0]["net_thb"]
+    assert [o["payment_delay_cost_thb"] for o in body["offers"]] == [
+        o["payment_delay_cost_thb"] for o in expected["offers"]
+    ]
     assert body["summary_th"] == "ขายให้สหกรณ์ดีที่สุดครับ"
 
     inp = engine_calls[0]
@@ -304,3 +307,77 @@ def test_template_when_best_beats_headline():
 def test_template_when_best_is_headline():
     s = router_mod.template_summary("โรงสีกรุงเทพ", 1234567, "โรงสีกรุงเทพ", 0)
     assert s == "โรงสีกรุงเทพ ให้ราคาสูงสุดและได้เงินสุทธิมากที่สุด ฿1,234,567"
+
+
+def test_template_en_when_best_beats_headline():
+    s = router_mod.template_summary_en(
+        "Ubon Agricultural Coop", 79264, "Bangkok Charoen Mill", 11352
+    )
+    assert s == (
+        "Sell to Ubon Agricultural Coop for ฿79,264 net — ฿11,352 more than "
+        "Bangkok Charoen Mill, which has the highest price per kg, because "
+        "transport, fees and payment wait cost less."
+    )
+
+
+def test_template_en_when_best_is_headline():
+    s = router_mod.template_summary_en("Bangkok Charoen Mill", 1234567, "Bangkok Charoen Mill", 0)
+    assert s == "Bangkok Charoen Mill offers the highest price and the best net: ฿1,234,567."
+
+
+# --- English names + summary_en ---------------------------------------------
+
+
+def _seed_buyers_with(extra_rows: list[dict], overrides: dict[str, dict]) -> list[dict]:
+    rows = [{**b, **overrides.get(b["id"], {})} for b in data.get_buyers("jasmine_rice")]
+    return rows + extra_rows
+
+
+def test_engine_fills_buyer_name_en(engine_calls, llm_reply, monkeypatch):
+    unknown = {
+        "id": "buyer-new-somewhere",
+        "name": "ผู้ซื้อใหม่",
+        "crop": "jasmine_rice",
+        "distance_km": 5,
+        "offer_thb_per_kg": 10.0,
+        "days_to_payment": 2,
+    }
+    rows = _seed_buyers_with(
+        [unknown], {"buyer-mill-korat": {"name_en": "Korat Gold Rice Mill"}}
+    )
+    monkeypatch.setattr(data, "get_buyers", lambda crop=None: rows)
+
+    body = client.post("/fairprice/compare", json=REQ).json()
+    names = {o["buyer_id"]: o["buyer_name_en"] for o in body["offers"]}
+    assert names["buyer-coop-ubon"] == "Ubon Agricultural Coop"
+    assert names["buyer-middle-local"] == "Ban Don middleman"
+    assert names["buyer-mill-bangkok"] == "Bangkok Charoen Mill"
+    assert names["buyer-mill-korat"] == "Korat Gold Rice Mill"  # seed name_en wins
+    assert names["buyer-new-somewhere"] is None
+
+
+def test_engine_summary_en_matches_template(engine_calls, llm_reply):
+    llm_reply["reply"] = "ขายให้สหกรณ์ดีที่สุดครับ"
+    body = client.post("/fairprice/compare", json=REQ).json()
+    best = next(o for o in body["offers"] if o["buyer_id"] == body["best_buyer_id"])
+    headline = max(body["offers"], key=lambda o: o["offer_thb_per_kg"])
+    assert body["summary_en"] == router_mod.template_summary_en(
+        best["buyer_name_en"] or best["buyer_name"],
+        best["net_thb"],
+        headline["buyer_name_en"] or headline["buyer_name"],
+        body["extra_vs_highest_headline_thb"],
+    )
+    assert best["buyer_name_en"] in body["summary_en"]
+    assert f"฿{best['net_thb']:,}" in body["summary_en"]
+    assert body["summary_th"] == "ขายให้สหกรณ์ดีที่สุดครับ"  # Thai LLM path unchanged
+    assert len(llm_reply["prompts"]) == 1  # no extra LLM call for English
+
+
+def test_engine_missing_keeps_mock_english(monkeypatch, llm_reply):
+    monkeypatch.setitem(sys.modules, ENGINE, None)
+    body = client.post("/fairprice/compare", json=REQ).json()
+    mock = load_mock("fairprice.json")
+    assert body["summary_en"] == mock["summary_en"]
+    assert [o["buyer_name_en"] for o in body["offers"]] == [
+        o["buyer_name_en"] for o in mock["offers"]
+    ]

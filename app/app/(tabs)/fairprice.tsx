@@ -15,7 +15,8 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import type { Lang, Strings } from '@/src/i18n';
-import { localize } from '@/src/i18n';
+import { containsThai, localize } from '@/src/i18n';
+import { buyerDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
@@ -56,7 +57,7 @@ function cropLabel(crop: string, f: FpStrings): string {
 }
 
 function buyerLabel(o: OfferBreakdown, lang: Lang): string {
-  return localize(lang, o.buyer_name_en, o.buyer_name);
+  return buyerDisplayName(o, lang);
 }
 
 function parseQty(text: string): number {
@@ -215,6 +216,7 @@ function Results({
   const extra = Math.round(result.extra_vs_highest_headline_thb ?? 0);
   const showExtra = extra > 0 && headline && headline.buyer_id !== best.buyer_id;
   const summary = localize(lang, result.summary_en, result.summary_th);
+  const showSummary = Boolean(summary) && !(lang === 'en' && containsThai(summary));
 
   return (
     <>
@@ -242,7 +244,7 @@ function Results({
             </Text>
           </>
         )}
-        {summary ? <Text style={styles.summary}>{summary}</Text> : null}
+        {showSummary ? <Text style={styles.summary}>{summary}</Text> : null}
       </Card>
 
       <Text style={styles.section}>{f.ranking}</Text>
@@ -295,7 +297,9 @@ function OfferCard({
       <View style={styles.tags}>
         <View style={[styles.tag, slow ? styles.tagWarning : styles.tagNeutral]}>
           <Text style={[styles.tagText, slow && styles.tagTextWarning]}>
-            {fill(f.paymentDays, { days: o.days_to_payment })}
+            {o.days_to_payment === 1
+              ? f.paymentDaysOne
+              : fill(f.paymentDays, { days: o.days_to_payment })}
           </Text>
         </View>
         {isHeadline ? (

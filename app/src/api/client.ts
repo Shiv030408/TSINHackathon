@@ -17,7 +17,7 @@ import type {
 } from '../types';
 
 const USE_MOCKS =
-  (process.env.EXPO_PUBLIC_USE_MOCKS ?? 'true').toLowerCase() === 'true';
+  (process.env.EXPO_PUBLIC_USE_MOCKS ?? 'false').toLowerCase() === 'true';
 
 const API_URL = (
   process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000'
@@ -37,6 +37,37 @@ const mocks = {
   voice: require('../../../shared/mock/agent-voice.json') as AgentVoiceResponse,
 };
 
+export class ApiError extends Error {
+  status: number;
+  path: string;
+
+  constructor(status: number, path: string, detail?: string) {
+    super(detail?.trim() || `API ${status}: ${path}`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.path = path;
+  }
+}
+
+async function readErrorDetail(res: Response): Promise<string | undefined> {
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    if (typeof body.detail === 'string') return body.detail;
+    if (Array.isArray(body.detail)) {
+      return body.detail
+        .map((item) =>
+          typeof item === 'object' && item && 'msg' in item
+            ? String((item as { msg: unknown }).msg)
+            : String(item),
+        )
+        .join('; ');
+    }
+  } catch {
+    // ignore non-JSON error bodies
+  }
+  return undefined;
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
@@ -47,7 +78,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
-    throw new Error(`API ${res.status}: ${path}`);
+    throw new ApiError(res.status, path, await readErrorDetail(res));
   }
   return (await res.json()) as T;
 }
@@ -106,21 +137,30 @@ export const client = {
   async agentChat(
     farmerId: string,
     message: string,
+    preferLang?: 'en' | 'th',
   ): Promise<AgentChatResponse> {
     if (USE_MOCKS) return mocks.chat;
     return apiFetch('/agent/chat', {
       method: 'POST',
-      body: JSON.stringify({ farmer_id: farmerId, message }),
+      body: JSON.stringify({
+        farmer_id: farmerId,
+        message,
+        ...(preferLang ? { prefer_lang: preferLang } : {}),
+      }),
     });
   },
 
   async agentVoice(
     audio: Blob | ArrayBuffer | { uri: string; name?: string; type?: string },
     farmerId = 'demo-somchai',
+    preferLang?: 'en' | 'th',
   ): Promise<AgentVoiceResponse> {
     if (USE_MOCKS) return mocks.voice;
     const form = new FormData();
     form.append('farmer_id', farmerId);
+    if (preferLang) {
+      form.append('prefer_lang', preferLang);
+    }
     if (audio && typeof audio === 'object' && 'uri' in audio) {
       // React Native / Expo file upload shape
       form.append('audio', {
@@ -135,7 +175,9 @@ export const client = {
       method: 'POST',
       body: form,
     });
-    if (!res.ok) throw new Error(`API ${res.status}: /agent/voice`);
+    if (!res.ok) {
+      throw new ApiError(res.status, '/agent/voice', await readErrorDetail(res));
+    }
     return (await res.json()) as AgentVoiceResponse;
   },
 };

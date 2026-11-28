@@ -18,7 +18,7 @@ import {
 import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { client } from '@/src/api/client';
+import { ApiError, client } from '@/src/api/client';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { localize } from '@/src/i18n';
 import type { Lang } from '@/src/i18n';
@@ -26,14 +26,35 @@ import { colors, radius, spacing, typography } from '@/src/theme';
 
 type Bubble = {
   id: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'error';
   text: string;
 };
+
+function agentErrorText(
+  err: unknown,
+  t: {
+    llmUnavailable: string;
+    errorReply: string;
+    micUnavailable: string;
+  },
+  fallbackToMic = false,
+): string {
+  if (err instanceof ApiError && err.status === 503) {
+    return err.message.includes('OPENAI_API_KEY')
+      ? t.llmUnavailable
+      : err.message || t.llmUnavailable;
+  }
+  if (err instanceof Error && /503|OPENAI_API_KEY|LLM/i.test(err.message)) {
+    return t.llmUnavailable;
+  }
+  return fallbackToMic ? t.micUnavailable : t.errorReply;
+}
 
 function speakReply(text: string, lang: Lang) {
   Speech.stop();
   Speech.speak(text, {
-    language: lang === 'en' ? 'en-US' : 'th-TH',
+    // Match UI language: English STT/TTS uses "en"; Thai uses th-TH
+    language: lang === 'en' ? 'en' : 'th-TH',
     rate: 0.92,
   });
 }
@@ -95,22 +116,36 @@ export default function VoiceScreen() {
       pushBubble({ role: 'user', text: trimmed });
       setDraft('');
       try {
-        const res = await client.agentChat('demo-somchai', trimmed);
+        const res = await client.agentChat('demo-somchai', trimmed, lang);
+        if (res.source === 'fallback') {
+          pushBubble({ role: 'error', text: t.voice.fallbackNotice });
+        }
+        // Prefer reply matching UI language (reply_en primary when lang=en)
         const reply = localize(lang, res.reply_en, res.reply_th);
         pushBubble({ role: 'assistant', text: reply });
         setStatus(t.voice.speaking);
         speakReply(reply, lang);
-      } catch {
+      } catch (err) {
         pushBubble({
-          role: 'assistant',
-          text: t.voice.errorReply,
+          role: 'error',
+          text: agentErrorText(err, t.voice),
         });
       } finally {
         setBusy(false);
         setStatus(null);
       }
     },
-    [busy, lang, pushBubble, t.voice.errorReply, t.voice.speaking, t.voice.thinking],
+    [
+      busy,
+      lang,
+      pushBubble,
+      t.voice,
+      t.voice.errorReply,
+      t.voice.fallbackNotice,
+      t.voice.llmUnavailable,
+      t.voice.speaking,
+      t.voice.thinking,
+    ],
   );
 
   const startHold = useCallback(async () => {
@@ -154,23 +189,33 @@ export default function VoiceScreen() {
         // Recording unavailable — text agent with the main demo question
         const message = t.voice.chips.sellOrWait;
         pushBubble({ role: 'user', text: message });
-        const chat = await client.agentChat('demo-somchai', message);
+        const chat = await client.agentChat('demo-somchai', message, lang);
+        if (chat.source === 'fallback') {
+          pushBubble({ role: 'error', text: t.voice.fallbackNotice });
+        }
         reply = localize(lang, chat.reply_en, chat.reply_th);
       } else {
         pushBubble({ role: 'user', text: '🎤 …' });
-        const voice = await client.agentVoice({
-          uri,
-          name: 'clip.m4a',
-          type: 'audio/mp4',
-        });
+        const voice = await client.agentVoice(
+          {
+            uri,
+            name: 'clip.m4a',
+            type: 'audio/mp4',
+          },
+          'demo-somchai',
+          lang,
+        );
+        if (voice.source === 'fallback') {
+          pushBubble({ role: 'error', text: t.voice.fallbackNotice });
+        }
         setBubbles((prev) => {
           const copy = [...prev];
           for (let i = copy.length - 1; i >= 0; i -= 1) {
             if (copy[i].role === 'user' && copy[i].text === '🎤 …') {
-              // Voice transcript is Thai-only from the API today.
+              // transcript_th holds STT text in the spoken/preferred language
               copy[i] = {
                 ...copy[i],
-                text: lang === 'en' ? '🎤' : voice.transcript_th,
+                text: voice.transcript_th || '🎤',
               };
               break;
             }
@@ -183,10 +228,10 @@ export default function VoiceScreen() {
       pushBubble({ role: 'assistant', text: reply });
       setStatus(t.voice.speaking);
       speakReply(reply, lang);
-    } catch {
+    } catch (err) {
       pushBubble({
-        role: 'assistant',
-        text: t.voice.micUnavailable,
+        role: 'error',
+        text: agentErrorText(err, t.voice, true),
       });
     } finally {
       setBusy(false);
@@ -196,7 +241,10 @@ export default function VoiceScreen() {
     lang,
     pushBubble,
     recorder,
+    t.voice,
     t.voice.chips.sellOrWait,
+    t.voice.fallbackNotice,
+    t.voice.llmUnavailable,
     t.voice.micUnavailable,
     t.voice.speaking,
     t.voice.thinking,
@@ -238,15 +286,24 @@ export default function VoiceScreen() {
           <View
             style={[
               styles.bubble,
-              item.role === 'user' ? styles.bubbleUser : styles.bubbleAssistant,
+              item.role === 'user'
+                ? styles.bubbleUser
+                : item.role === 'error'
+                  ? styles.bubbleError
+                  : styles.bubbleAssistant,
             ]}>
             <Text style={styles.bubbleRole}>
-              {item.role === 'user' ? t.voice.you : t.voice.assistant}
+              {item.role === 'user'
+                ? t.voice.you
+                : item.role === 'error'
+                  ? t.common.error
+                  : t.voice.assistant}
             </Text>
             <Text
               style={[
                 styles.bubbleText,
                 item.role === 'user' && styles.bubbleTextUser,
+                item.role === 'error' && styles.bubbleTextError,
               ]}>
               {item.text}
             </Text>
@@ -342,6 +399,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  bubbleError: {
+    alignSelf: 'stretch',
+    backgroundColor: '#FCE8E6',
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
   bubbleRole: {
     ...typography.caption,
     marginBottom: 2,
@@ -349,6 +412,7 @@ const styles = StyleSheet.create({
   },
   bubbleText: { ...typography.body },
   bubbleTextUser: { color: colors.white },
+  bubbleTextError: { color: colors.danger, fontWeight: '600' },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',

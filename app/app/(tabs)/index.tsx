@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { client } from '@/src/api/client';
 import { Card } from '@/src/components/Card';
@@ -7,10 +15,28 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { StatTile } from '@/src/components/StatTile';
+import { containsThai, localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { localize } from '@/src/i18n';
-import { colors, spacing, typography } from '@/src/theme';
-import type { AssetOverview, FarmerSummary, InsightsResponse } from '@/src/types';
+import { colors, radius, spacing, typography } from '@/src/theme';
+import type {
+  AffordabilityResult,
+  AssetOverview,
+  FarmerSummary,
+  InsightsResponse,
+} from '@/src/types';
+
+const DEFAULT_AFFORD_ITEM_EN = 'Walk-behind tractor';
+const DEFAULT_AFFORD_ITEM_TH = 'รถไถเดินตาม';
+
+const formatMonth = (month: string, lang: 'en' | 'th') => {
+  const [year, number] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { month: 'short' }).format(
+    new Date(year, number - 1, 1),
+  );
+};
+
+const fetchHomeData = () =>
+  Promise.all([client.getSummary(), client.getAssets(), client.getInsights()]);
 
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
@@ -19,19 +45,29 @@ export default function HomeScreen() {
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [item, setItem] = useState(DEFAULT_AFFORD_ITEM_EN);
+  const [cost, setCost] = useState('45000');
+  const [afford, setAfford] = useState<AffordabilityResult | null>(null);
+  const [affordError, setAffordError] = useState<string | null>(null);
+  const [checkingAfford, setCheckingAfford] = useState(false);
+
+  // Keep the demo afford item aligned with the active language until the user edits it.
+  useEffect(() => {
+    setItem((prev) => {
+      if (prev === DEFAULT_AFFORD_ITEM_EN || prev === DEFAULT_AFFORD_ITEM_TH) {
+        return lang === 'en' ? DEFAULT_AFFORD_ITEM_EN : DEFAULT_AFFORD_ITEM_TH;
+      }
+      return prev;
+    });
+  }, [lang]);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
     try {
-      const [s, a, i] = await Promise.all([
-        client.getSummary(),
-        client.getAssets(),
-        client.getInsights(),
-      ]);
-      setSummary(s);
-      setAssets(a);
-      setInsights(i);
+      const [farmer, overview, result] = await fetchHomeData();
+      setSummary(farmer);
+      setAssets(overview);
+      setInsights(result);
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : t.common.error);
     } finally {
@@ -39,20 +75,67 @@ export default function HomeScreen() {
     }
   }, [t.common.error]);
 
-  useEffect(() => {
+  const retryLoad = useCallback(() => {
+    setLoading(true);
+    setError(null);
     void load();
   }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    fetchHomeData()
+      .then(([farmer, overview, result]) => {
+        if (!active) return;
+        setSummary(farmer);
+        setAssets(overview);
+        setInsights(result);
+        setError(null);
+      })
+      .catch((e: unknown) => {
+        if (active) setError(e instanceof Error ? e.message : t.common.error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [t.common.error]);
+
+  const maxFlow = useMemo(() => {
+    if (!insights?.cashflow_6m.length) return 1;
+    return Math.max(
+      1,
+      ...insights.cashflow_6m.flatMap((month) => [month.income_thb, month.expenses_thb]),
+    );
+  }, [insights]);
+
+  const submitAfford = async () => {
+    const amount = Number(cost.replace(/[^\d]/g, ''));
+    if (!item.trim() || !Number.isFinite(amount) || amount <= 0) {
+      setAffordError(t.home.affordInvalid);
+      setAfford(null);
+      return;
+    }
+    setCheckingAfford(true);
+    setAffordError(null);
+    try {
+      setAfford(await client.checkAfford('demo-somchai', item.trim(), amount));
+    } catch (e) {
+      setAffordError(e instanceof Error ? e.message : t.common.error);
+    } finally {
+      setCheckingAfford(false);
+    }
+  };
+
   if (loading) return <LoadingState />;
   if (error || !summary || !assets || !insights) {
-    return <ErrorState message={error ?? undefined} onRetry={load} />;
+    return <ErrorState message={error ?? undefined} onRetry={retryLoad} />;
   }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {client.useMocks ? (
-        <Text style={styles.badge}>{t.common.mockBadge}</Text>
-      ) : null}
+      {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
       <Text style={styles.title}>{t.home.greeting}</Text>
       <Text style={styles.sub}>{t.home.subtitle}</Text>
 
@@ -61,20 +144,145 @@ export default function HomeScreen() {
         <StatTile label={t.home.cash} amount={summary.cash_on_hand_thb} />
       </View>
 
-      <Text style={styles.section}>{t.home.insights}</Text>
-      {insights.cards.map((card) => {
-        const title = localize(lang, card.title_en, card.title_th);
-        const body = localize(lang, card.body_en, card.body_th);
-        const action = localize(lang, card.action_en, card.action_th);
-        return (
-          <Card key={card.id}>
-            <Text style={styles.cardTitle}>{title}</Text>
-            <Text style={styles.cardBody}>{body}</Text>
-            {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
-            {action ? <Text style={styles.action}>{action}</Text> : null}
-          </Card>
-        );
-      })}
+      <Card style={styles.chartCard}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{t.home.cashflowTitle}</Text>
+          <Text style={styles.source}>
+            {insights.source === 'llm' ? t.home.updated : t.home.backupData}
+          </Text>
+        </View>
+        <View style={styles.legend}>
+          <View style={styles.legendItem}>
+            <View style={styles.incomeDot} />
+            <Text style={styles.legendText}>{t.home.income}</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={styles.expenseDot} />
+            <Text style={styles.legendText}>{t.home.expenses}</Text>
+          </View>
+        </View>
+        <View style={styles.chart}>
+          {insights.cashflow_6m.map((month) => (
+            <View key={month.month} style={styles.monthColumn}>
+              <View style={styles.bars}>
+                <View
+                  accessibilityLabel={`${t.home.income} ${month.income_thb} ${t.home.baht}`}
+                  style={[
+                    styles.bar,
+                    styles.incomeBar,
+                    { height: Math.max(3, (month.income_thb / maxFlow) * 72) },
+                  ]}
+                />
+                <View
+                  accessibilityLabel={`${t.home.expenses} ${month.expenses_thb} ${t.home.baht}`}
+                  style={[
+                    styles.bar,
+                    styles.expenseBar,
+                    { height: Math.max(3, (month.expenses_thb / maxFlow) * 72) },
+                  ]}
+                />
+              </View>
+              <Text style={styles.monthLabel}>{formatMonth(month.month, lang)}</Text>
+              <Text style={styles.balanceLabel}>฿{Math.round(month.balance_thb / 1000)}k</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={styles.chartHint}>{t.home.balanceCaption}</Text>
+      </Card>
+
+      <Text style={styles.sectionTitle}>{t.home.insights}</Text>
+      {insights.cards
+        .slice()
+        .sort((a, b) => a.priority - b.priority)
+        .map((card) => {
+          const title = localize(lang, card.title_en, card.title_th);
+          const body = localize(lang, card.body_en, card.body_th);
+          const action = localize(lang, card.action_en, card.action_th);
+          const showAction = Boolean(action) && !(lang === 'en' && containsThai(action));
+          return (
+            <Card key={card.id}>
+              <View style={styles.cardHeading}>
+                <View style={[styles.priorityDot, card.priority === 1 && styles.priorityHigh]} />
+                <Text style={styles.cardTitle}>
+                  {title || (lang === 'en' ? card.type.replace(/_/g, ' ') : card.title_th)}
+                </Text>
+              </View>
+              <Text style={styles.cardBody}>{body}</Text>
+              {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
+              {showAction ? <Text style={styles.action}>{action}</Text> : null}
+            </Card>
+          );
+        })}
+
+      <Card>
+        <Text style={styles.sectionTitle}>{t.home.affordTitle}</Text>
+        <Text style={styles.cardBody}>{t.home.affordSubtitle}</Text>
+        <TextInput
+          accessibilityLabel={t.home.affordItemLabel}
+          value={item}
+          onChangeText={setItem}
+          placeholder={t.home.affordPlaceholder}
+          style={styles.input}
+          returnKeyType="next"
+        />
+        <View style={styles.costRow}>
+          <Text style={styles.currencyPrefix}>฿</Text>
+          <TextInput
+            accessibilityLabel={t.home.affordCostLabel}
+            value={cost}
+            onChangeText={setCost}
+            placeholder="45000"
+            keyboardType="number-pad"
+            style={[styles.input, styles.costInput]}
+          />
+          <Text style={styles.bahtLabel}>{t.home.baht}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void submitAfford()}
+          disabled={checkingAfford}
+          style={({ pressed }) => [
+            styles.button,
+            pressed && styles.buttonPressed,
+            checkingAfford && styles.buttonDisabled,
+          ]}
+        >
+          {checkingAfford ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.buttonText}>{t.home.affordButton}</Text>
+          )}
+        </Pressable>
+        {affordError ? (
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            {affordError}
+          </Text>
+        ) : null}
+        {afford ? (
+          <View
+            style={[
+              styles.verdict,
+              afford.verdict === 'yes'
+                ? styles.verdictYes
+                : afford.verdict === 'no'
+                  ? styles.verdictNo
+                  : styles.verdictWait,
+            ]}
+          >
+            <Text style={styles.verdictTitle}>
+              {afford.verdict === 'yes'
+                ? t.home.verdictYes
+                : afford.verdict === 'wait'
+                  ? `${t.home.verdictWait} ${afford.best_month_to_buy ?? ''}`
+                  : t.home.verdictNo}
+            </Text>
+            <Text style={styles.cardBody}>
+              {localize(lang, afford.reasoning_en, afford.reasoning_th) ||
+                (lang === 'en' ? afford.reasoning_en : afford.reasoning_th)}
+            </Text>
+          </View>
+        ) : null}
+      </Card>
     </ScrollView>
   );
 }
@@ -95,8 +303,64 @@ const styles = StyleSheet.create({
   title: { ...typography.title },
   sub: { ...typography.caption },
   row: { flexDirection: 'row', gap: spacing.sm },
-  section: { ...typography.subtitle, marginTop: spacing.sm },
-  cardTitle: { ...typography.subtitle },
+  sectionTitle: { ...typography.subtitle },
+  chartCard: { gap: spacing.md },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  source: { ...typography.caption, fontSize: 11 },
+  legend: { flexDirection: 'row', gap: spacing.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendText: { ...typography.caption, fontSize: 12 },
+  incomeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary },
+  expenseDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
+  chart: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    paddingTop: spacing.sm,
+  },
+  monthColumn: { flex: 1, alignItems: 'center', gap: 5 },
+  bars: { height: 76, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  bar: { width: 11, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  incomeBar: { backgroundColor: colors.primary },
+  expenseBar: { backgroundColor: colors.accent },
+  monthLabel: { ...typography.caption, fontSize: 11 },
+  balanceLabel: { color: colors.text, fontSize: 10, fontWeight: '600' },
+  chartHint: { ...typography.caption, fontSize: 11 },
+  cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  priorityDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.warning },
+  priorityHigh: { backgroundColor: colors.danger },
+  cardTitle: { ...typography.subtitle, flex: 1 },
   cardBody: { ...typography.body, color: colors.textMuted },
-  action: { ...typography.caption, color: colors.accent, fontWeight: '600' },
+  action: { ...typography.caption, color: colors.primary, fontWeight: '600' },
+  input: {
+    minHeight: 46,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    color: colors.text,
+    backgroundColor: colors.white,
+    fontSize: 15,
+  },
+  costRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  currencyPrefix: { ...typography.subtitle, color: colors.textMuted },
+  costInput: { flex: 1 },
+  bahtLabel: { ...typography.caption },
+  button: {
+    minHeight: 46,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.md,
+  },
+  buttonPressed: { opacity: 0.82 },
+  buttonDisabled: { opacity: 0.65 },
+  buttonText: { color: colors.white, fontWeight: '700', fontSize: 15 },
+  errorText: { color: colors.danger, fontSize: 13 },
+  verdict: { borderRadius: radius.sm, padding: spacing.md, gap: spacing.xs },
+  verdictYes: { backgroundColor: colors.primarySoft },
+  verdictWait: { backgroundColor: '#FFF1D8' },
+  verdictNo: { backgroundColor: '#FBE7E4' },
+  verdictTitle: { ...typography.subtitle },
 });

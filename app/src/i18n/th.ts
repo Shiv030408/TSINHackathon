@@ -15,6 +15,22 @@ export const th = {
     cash: 'เงินสด',
     insights: 'คำแนะนำ',
     affordPlaceholder: 'ถามได้ไหม เช่น รถไถ ฿45,000',
+    cashflowTitle: 'กระแสเงินสด 6 เดือน',
+    updated: 'คำแนะนำล่าสุด',
+    backupData: 'คำแนะนำสำรอง',
+    income: 'รายรับ',
+    expenses: 'รายจ่าย',
+    balanceCaption: 'ยอดใต้กราฟคือเงินคงเหลือสะสมปลายเดือน',
+    affordTitle: 'ซื้อของชิ้นนี้ไหวไหม?',
+    affordSubtitle: 'เช็กจากเงินสด ค่าใช้จ่าย และรายรับที่คาดการณ์',
+    affordItemLabel: 'ชื่อสิ่งของ',
+    affordCostLabel: 'ราคา',
+    baht: 'บาท',
+    affordButton: 'ตรวจสอบความพร้อม',
+    affordInvalid: 'กรอกชื่อสิ่งของและราคาที่มากกว่า 0 บาท',
+    verdictYes: 'ซื้อได้',
+    verdictWait: 'ควรรอถึง',
+    verdictNo: 'ยังไม่แนะนำให้ซื้อ',
   },
   harvest: {
     title: 'คาดการณ์ผลผลิต',
@@ -52,6 +68,7 @@ export const th = {
     perKg: '/กก.',
     netTotal: 'เงินสุทธิที่ได้',
     paymentDays: 'รับเงินใน {days} วัน',
+    paymentDaysOne: 'รับเงินใน 1 วัน',
     breakdown: {
       net: 'สุทธิ',
       transport: 'ค่าขนส่ง',
@@ -94,6 +111,10 @@ export const th = {
     emptyHint: 'กดค้างไมค์ พิมพ์คำถาม หรือแตะคำถามแนะนำ',
     openMic: 'เปิดผู้ช่วยเสียง',
     errorReply: 'ขออภัย ตอบไม่ได้ในตอนนี้ ลองพิมพ์อีกครั้งนะครับ',
+    llmUnavailable:
+      'ยังไม่ได้ตั้งค่า OPENAI_API_KEY — ใส่ใน api/.env แล้วรีสตาร์ท API (หรือตั้ง USE_AGENT_FALLBACK=true สำหรับโหมดเดโม)',
+    fallbackNotice:
+      'กำลังใช้คำตอบสำรอง (ไม่ได้เรียก OpenAI) — ตรวจ OPENAI_API_KEY และรีสตาร์ท API',
     micUnavailable: 'ไมโครโฟนใช้ไม่ได้ — พิมพ์คำถามหรือแตะคำถามแนะนำได้ครับ',
     chips: {
       sellOrWait: 'ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?',

@@ -15,6 +15,22 @@ export const en = {
     cash: 'Cash on hand',
     insights: 'Insights',
     affordPlaceholder: 'Ask e.g. tractor ฿45,000',
+    cashflowTitle: 'Six-month cash flow',
+    updated: 'Updated insights',
+    backupData: 'Fallback insights',
+    income: 'Income',
+    expenses: 'Expenses',
+    balanceCaption: 'Labels below show projected cash at month end',
+    affordTitle: 'Can I afford this purchase?',
+    affordSubtitle: 'Based on cash, expenses, and projected income',
+    affordItemLabel: 'Item name',
+    affordCostLabel: 'Price',
+    baht: 'THB',
+    affordButton: 'Check affordability',
+    affordInvalid: 'Enter an item and a price greater than zero',
+    verdictYes: 'You can buy it now',
+    verdictWait: 'Wait until',
+    verdictNo: 'Not recommended yet',
   },
   harvest: {
     title: 'Harvest forecast',
@@ -52,6 +68,7 @@ export const en = {
     perKg: '/kg',
     netTotal: 'Net you receive',
     paymentDays: 'Paid in {days} days',
+    paymentDaysOne: 'Paid in 1 day',
     breakdown: {
       net: 'Net',
       transport: 'Transport',
@@ -94,6 +111,10 @@ export const en = {
     emptyHint: 'Hold the mic, type a question, or tap a suggestion',
     openMic: 'Open voice assistant',
     errorReply: 'Sorry, I could not answer just now. Please try again.',
+    llmUnavailable:
+      'OPENAI_API_KEY is not configured — set it in api/.env and restart the API (or set USE_AGENT_FALLBACK=true for demo mode).',
+    fallbackNotice:
+      'Using a canned fallback reply (OpenAI was not used) — check OPENAI_API_KEY and restart the API.',
     micUnavailable: 'Mic unavailable — type a question or tap a suggestion chip.',
     chips: {
       sellOrWait: 'Sell rice now, or wait a month?',

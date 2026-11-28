@@ -102,11 +102,16 @@ harvestlens/
 LLM_PROVIDER=openai            # or gemini
 OPENAI_API_KEY=
 GEMINI_API_KEY=
+USE_AGENT_FALLBACK=false       # true = canned /agent replies without a key (demo only)
 SUPABASE_URL=
 SUPABASE_SERVICE_KEY=
 USE_SEED_JSON=false            # true = skip Supabase and read app/seed.json (offline fallback)
 ```
 `app/.env`: `EXPO_PUBLIC_API_URL=https://<render-url>` and `EXPO_PUBLIC_USE_MOCKS=false`
+
+`api/app/llm.py` loads `api/.env` then repo-root `.env` via absolute paths (cwd-independent).
+Without `OPENAI_API_KEY`, `/agent/chat` and `/agent/voice` return **HTTP 503** unless `USE_AGENT_FALLBACK=true`.
+`GET /health` includes `llm_configured: boolean` (never the secret).
 
 ---
 
@@ -168,6 +173,7 @@ type OfferBreakdown = {
   offer_thb_per_kg: number;
   gross_thb: number; transport_thb: number; commission_thb: number;
   fixed_fees_thb: number; quality_deduction_thb: number;
+  payment_delay_cost_thb: number;
   net_thb: number; net_thb_per_kg: number;
   days_to_payment: number; rank: number;
   reason_codes: string[];   // e.g. ["HIGHEST_NET", "FAR_DISTANCE", "SLOW_PAYMENT"]

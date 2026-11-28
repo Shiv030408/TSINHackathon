@@ -20,7 +20,18 @@ type LanguageContextValue = {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
+/** Hackathon-safe English default when a screen renders outside the provider. */
+function englishFallback(): LanguageContextValue {
+  return {
+    lang: 'en',
+    setLang: () => {},
+    toggleLang: () => {},
+    t: getStrings('en'),
+  };
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
+  // English is the product default; Thai only after an explicit toggle.
   const [lang, setLang] = useState<Lang>('en');
 
   const toggleLang = useCallback(() => {
@@ -44,10 +55,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
 export function useLanguage(): LanguageContextValue {
   const ctx = useContext(LanguageContext);
-  if (!ctx) {
-    throw new Error('useLanguage must be used within LanguageProvider');
-  }
-  return ctx;
+  // Prefer the real provider; never crash tabs/screens if a layout bypasses it.
+  return ctx ?? englishFallback();
 }
 
 /** Compact EN ↔ TH control for headers / settings areas. */
@@ -64,7 +73,7 @@ export function LanguageToggle() {
           accessibilityLabel="Switch to English"
           onPress={() => setLang('en')}
           style={[styles.chip, lang === 'en' && styles.chipActive]}>
-          <Text style={[styles.label, lang === 'en' && styles.labelActive]}>EN</Text>
+          <Text style={[styles.label, lang === 'en' && styles.labelActive]}>English</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -72,7 +81,7 @@ export function LanguageToggle() {
           accessibilityLabel="Switch to Thai"
           onPress={() => setLang('th')}
           style={[styles.chip, lang === 'th' && styles.chipActive]}>
-          <Text style={[styles.label, lang === 'th' && styles.labelActive]}>TH</Text>
+          <Text style={[styles.label, lang === 'th' && styles.labelActive]}>ไทย</Text>
         </Pressable>
       </View>
     </View>
@@ -103,16 +112,16 @@ const styles = StyleSheet.create({
   },
   chip: {
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: radius.sm,
-    minWidth: 40,
+    minWidth: 52,
     alignItems: 'center',
   },
   chipActive: {
     backgroundColor: colors.primary,
   },
   label: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
     color: colors.primary,
   },

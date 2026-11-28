@@ -49,7 +49,7 @@ export type OfferBreakdown = {
   commission_thb: number;
   fixed_fees_thb: number;
   quality_deduction_thb: number;
-  payment_delay_cost_thb?: number;
+  payment_delay_cost_thb: number;
   net_thb: number;
   net_thb_per_kg: number;
   days_to_payment: number;
@@ -121,12 +121,14 @@ export type AgentChatResponse = {
   reply_th: string;
   reply_en: string;
   used_tools: string[];
+  source?: 'llm' | 'fallback';
 };
 
 export type AgentVoiceResponse = {
   transcript_th: string;
   reply_th: string;
   reply_en: string;
+  source?: 'llm' | 'fallback';
 };
 
-export type HealthResponse = { ok: boolean };
+export type HealthResponse = { ok: boolean; llm_configured?: boolean };

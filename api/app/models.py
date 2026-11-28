@@ -9,6 +9,14 @@ from pydantic import BaseModel, Field
 
 class HealthResponse(BaseModel):
     ok: bool = True
+    # True when OPENAI_API_KEY / GEMINI_API_KEY is set for the active provider (no secret).
+    llm_configured: bool = False
+
+
+class AgentStatusResponse(BaseModel):
+    ok: bool = True
+    llm_configured: bool = False
+    provider: str = "openai"
 
 
 class FarmerSummary(BaseModel):
@@ -87,7 +95,7 @@ class OfferBreakdown(BaseModel):
     commission_thb: int
     fixed_fees_thb: int
     quality_deduction_thb: int
-    payment_delay_cost_thb: int = 0
+    payment_delay_cost_thb: int
     net_thb: int
     net_thb_per_kg: float
     days_to_payment: int
@@ -155,15 +163,23 @@ class AffordabilityResult(BaseModel):
 class AgentChatRequest(BaseModel):
     farmer_id: str
     message: str
+    # App LanguageContext / UI toggle. When set, agent replies in this language
+    # as primary (still always returns both reply_th and reply_en).
+    prefer_lang: Literal["en", "th"] | None = None
 
 
 class AgentChatResponse(BaseModel):
     reply_th: str
     reply_en: str
     used_tools: list[str]
+    # "llm" when complete() produced the reply; "fallback" for template/canned.
+    source: Literal["llm", "fallback"] = "fallback"
 
 
 class AgentVoiceResponse(BaseModel):
+    # Field name kept for contract stability; value is the STT transcript
+    # in whatever language was spoken / preferred.
     transcript_th: str
     reply_th: str
     reply_en: str
+    source: Literal["llm", "fallback"] = "fallback"
