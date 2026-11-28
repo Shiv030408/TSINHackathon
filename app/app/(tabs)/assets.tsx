@@ -586,6 +586,32 @@ export default function AssetsScreen() {
     [cashflow, history?.total_expenses_thb],
   );
 
+  /** MoM % from the last two cashflow months (honest vs hardcoded demo %). */
+  const mom = useMemo(() => {
+    const a = cashflow[cashflow.length - 1];
+    const b = cashflow[cashflow.length - 2];
+    const pct = (curr: number, prev: number) => {
+      if (!prev || !Number.isFinite(prev)) {
+        return { label: '—', up: curr >= prev };
+      }
+      const d = ((curr - prev) / Math.abs(prev)) * 100;
+      return {
+        label: `${Math.abs(Math.round(d))}%`,
+        up: d >= 0,
+      };
+    };
+    if (!a || !b) {
+      return {
+        income: { label: '—', up: true },
+        expense: { label: '—', up: false },
+      };
+    }
+    return {
+      income: pct(a.income_thb, b.income_thb),
+      expense: pct(a.expenses_thb, b.expenses_thb),
+    };
+  }, [cashflow]);
+
   const onCoverGap = () => {
     const amt = shortfall?.suggested_monthly_saving_thb ?? 4500;
     Alert.alert(
@@ -662,23 +688,23 @@ export default function AssetsScreen() {
             <MetricCard
               label={L[lang].income}
               amount={periodIncome}
-              deltaPct="12%"
-              up
+              deltaPct={mom.income.label}
+              up={mom.income.up}
               compare={L[lang].vsLast}
               accent={FIN.mintSoft}
             />
             <MetricCard
               label={L[lang].expense}
               amount={periodExpense}
-              deltaPct="4%"
-              up={false}
+              deltaPct={mom.expense.label}
+              up={mom.expense.up}
               compare={L[lang].vsLast}
               accent="#FFE8E6"
             />
             <MetricCard
               label={L[lang].savings}
               amount={shortfall?.savings_thb ?? 0}
-              deltaPct="8%"
+              deltaPct="—"
               up
               compare={L[lang].vsLast}
               accent={FIN.sageMuted}
@@ -686,7 +712,7 @@ export default function AssetsScreen() {
             <MetricCard
               label={L[lang].debt}
               amount={shortfall?.debt_thb ?? history?.total_debt_thb ?? 0}
-              deltaPct="2%"
+              deltaPct="—"
               up={false}
               compare={L[lang].vsLast}
               accent="#FFF1DB"

@@ -64,6 +64,13 @@ function RootNavigator() {
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
+          name="my-farm"
+          options={{
+            // BrandHeader + ScreenTopBar inside My Farm — avoid double chrome.
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen
           name="voice"
           options={{
             presentation: 'modal',

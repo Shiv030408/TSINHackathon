@@ -274,6 +274,8 @@ export const client = {
     return apiFetch('/fairprice/compare', {
       method: 'POST',
       body: JSON.stringify(body),
+      // LLM summary can need more than the 6s home read timeout.
+      timeoutMs: ACTION_TIMEOUT_MS,
     });
   },
 

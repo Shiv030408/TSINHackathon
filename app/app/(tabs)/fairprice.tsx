@@ -7,30 +7,39 @@ import {
   View,
 } from 'react-native';
 
-import { client } from '@/src/api/client';
+import { ApiError, client } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
+import { BreakdownBar } from '@/src/components/BreakdownBar';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
-import { Enter } from '@/src/components/motion';
+import { Enter, StaggerIn } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { ScreenScroll } from '@/src/components/ScreenScroll';
 import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import type { Lang, Strings } from '@/src/i18n';
-import { localize } from '@/src/i18n';
+import { containsThai, localize } from '@/src/i18n';
+import { buyerDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { primaryFairPriceDefaults } from '@/src/onboarding/storage';
 import {
   colors,
   fonts,
+  formatThb,
   radius,
   spacing,
   touchTarget,
   typography,
 } from '@/src/theme';
-import type { AnalyseOfferResponse, MarketPriceQuote } from '@/src/types';
+import type {
+  AnalyseOfferResponse,
+  FairPriceRequest,
+  FairPriceResult,
+  MarketPriceQuote,
+  OfferBreakdown,
+} from '@/src/types';
 
 const CROPS = [
   'jasmine_rice',
@@ -46,6 +55,7 @@ type Crop = (typeof CROPS)[number];
 const DEFAULT_CROP: Crop = 'jasmine_rice';
 const DEFAULT_QTY_KG = 6000;
 const DEFAULT_TRANSPORT = '1200';
+const SLOW_PAYMENT_DAYS = 14;
 
 /** Default offer THB/kg per crop (near NABC / demo levels). */
 const DEFAULT_OFFERS: Record<Crop, string> = {
@@ -63,6 +73,7 @@ const AROUND_BAND_THB = 0.5;
 
 type FpStrings = Strings['fairprice'];
 type AdviceBand = 'below' | 'around' | 'above';
+type CompareError = { kind: 'noBuyers'; crop: string } | { kind: 'generic' };
 
 /** Demo quotes when NABC API is empty/unreachable — always labelled Sample. */
 const SAMPLE_QUOTES: MarketPriceQuote[] = [
@@ -234,6 +245,34 @@ function isCrop(value: string): value is Crop {
   return (CROPS as readonly string[]).includes(value);
 }
 
+function isNoBuyersError(e: unknown): boolean {
+  if (e instanceof ApiError) {
+    if (e.status === 404) return true;
+    return /NO_BUYERS_FOR_CROP/i.test(e.message);
+  }
+  const msg = e instanceof Error ? e.message : String(e);
+  return /NO_BUYERS_FOR_CROP/i.test(msg) || /\b404\b/.test(msg);
+}
+
+function reasonLabel(code: string, f: FpStrings): string {
+  return (f.reasons as Record<string, string>)[code] ?? code.replace(/_/g, ' ');
+}
+
+function buyerLabel(o: OfferBreakdown, lang: Lang): string {
+  return buyerDisplayName(o, lang);
+}
+
+/** Buyer flagged HIGHEST_HEADLINE_PRICE, else the max sticker price. */
+function findHeadlineBuyer(offers: OfferBreakdown[]): OfferBreakdown | undefined {
+  return (
+    offers.find((o) => o.reason_codes.includes('HIGHEST_HEADLINE_PRICE')) ??
+    offers.reduce<OfferBreakdown | undefined>(
+      (best, o) => (!best || o.offer_thb_per_kg > best.offer_thb_per_kg ? o : best),
+      undefined,
+    )
+  );
+}
+
 /** One newest quote per crop, stable crop order. */
 function latestPerCrop(quotes: MarketPriceQuote[]): MarketPriceQuote[] {
   const byCrop = new Map<string, MarketPriceQuote>();
@@ -302,6 +341,10 @@ export default function FairPriceScreen() {
   const [marketDisclaimer, setMarketDisclaimer] = useState('');
   const [marketLoading, setMarketLoading] = useState(true);
 
+  const [compareResult, setCompareResult] = useState<FairPriceResult | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+  const [compareError, setCompareError] = useState<CompareError | null>(null);
+
   const [analyse, setAnalyse] = useState<AnalyseOfferResponse | null>(null);
   const [analyseLoading, setAnalyseLoading] = useState(false);
   const [analyseError, setAnalyseError] = useState(false);
@@ -323,7 +366,6 @@ export default function FairPriceScreen() {
   const loadMarket = useCallback(async () => {
     setMarketLoading(true);
     try {
-      // No crop filter → one latest quote per NABC-mapped crop.
       const res = await client.getMarketPrices({ limit: 1 });
       const list = res.quotes ?? [];
       if (list.length === 0) {
@@ -345,9 +387,44 @@ export default function FairPriceScreen() {
     }
   }, [lang]);
 
+  const runCompare = useCallback(
+    async (body: FairPriceRequest) => {
+      setCompareLoading(true);
+      setCompareError(null);
+      try {
+        const res = await client.compareFairPrice(body);
+        if (!res.offers?.length) {
+          setCompareResult(null);
+          setCompareError({ kind: 'noBuyers', crop: body.crop });
+          return;
+        }
+        setCompareResult(res);
+      } catch (e) {
+        setCompareResult(null);
+        setCompareError(
+          isNoBuyersError(e)
+            ? { kind: 'noBuyers', crop: body.crop }
+            : { kind: 'generic' },
+        );
+      } finally {
+        setCompareLoading(false);
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     void loadMarket();
   }, [loadMarket]);
+
+  // Demo path: auto-rank buyers when crop changes (rice wow on first paint).
+  // Qty edits use the Compare button so we don't hammer the API while typing.
+  useEffect(() => {
+    if (!qtyValid) return;
+    void runCompare({ crop, quantity_kg: qty });
+    // qty intentionally omitted — captured from latest render when crop changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crop, runCompare]);
 
   const onSelectCrop = useCallback((c: Crop) => {
     setCrop(c);
@@ -376,10 +453,22 @@ export default function FairPriceScreen() {
     }
   }, [crop, offer, offerValid, qty, qtyValid, transport, transportValid]);
 
+  const onCompareTap = useCallback(() => {
+    if (!qtyValid) return;
+    void runCompare({ crop, quantity_kg: qty });
+  }, [crop, qty, qtyValid, runCompare]);
+
   const band = analyse ? adviceBand(analyse, marketRef) : null;
   const totalSale = analyse?.gross_thb ?? null;
   const afterTransport =
     analyse != null ? analyse.gross_thb - analyse.transport_thb : null;
+
+  const compareErrorMessage =
+    compareError?.kind === 'noBuyers'
+      ? fill(f.noBuyers, { crop: f.crops[crop] ?? compareError.crop })
+      : compareError
+        ? t.common.error
+        : null;
 
   return (
     <ScreenBackground>
@@ -389,7 +478,7 @@ export default function FairPriceScreen() {
           <BrandHeader title={f.title} />
         </Enter>
 
-        {/* 1 — Market Prices: one clean list (crop · price/kg · market) */}
+        {/* 1 — Market Prices */}
         <Enter delayMs={40}>
           <Text style={styles.section}>{f.marketSection}</Text>
           {usingSample ? (
@@ -426,9 +515,9 @@ export default function FairPriceScreen() {
           )}
         </Enter>
 
-        {/* 2 — Analyse an Offer */}
-        <Enter delayMs={70}>
-          <Text style={styles.section}>{f.analyseSection}</Text>
+        {/* 2 — Compare buyers (demo wow: co-op nets more than Bangkok mill) */}
+        <Enter delayMs={60}>
+          <Text style={styles.section}>{f.ranking}</Text>
           <Card elevated>
             <Text style={styles.label}>{f.crop}</Text>
             <View style={styles.chips}>
@@ -461,6 +550,36 @@ export default function FairPriceScreen() {
                 : f.invalidQuantity}
             </Text>
 
+            <Pressable
+              onPress={onCompareTap}
+              disabled={!qtyValid || compareLoading}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.btn,
+                (!qtyValid || compareLoading) && styles.btnDisabled,
+                pressed && styles.btnPressed,
+              ]}>
+              <Text style={styles.btnText}>
+                {compareLoading ? f.comparing : f.compare}
+              </Text>
+            </Pressable>
+          </Card>
+        </Enter>
+
+        {compareErrorMessage ? (
+          <Enter delayMs={70}>
+            <ErrorState bare message={compareErrorMessage} onRetry={onCompareTap} />
+          </Enter>
+        ) : null}
+
+        {compareResult ? (
+          <CompareResults result={compareResult} f={f} lang={lang} />
+        ) : null}
+
+        {/* 3 — Analyse an Offer */}
+        <Enter delayMs={90}>
+          <Text style={styles.section}>{f.analyseSection}</Text>
+          <Card elevated>
             <Field
               label={f.offerPrice}
               value={offerText}
@@ -523,15 +642,160 @@ export default function FairPriceScreen() {
           </Card>
         </Enter>
 
-        {/* 3 — AI Advice */}
+        {/* 4 — AI Advice */}
         {analyse ? (
-          <Enter delayMs={100}>
+          <Enter delayMs={110}>
             <Text style={styles.section}>{f.adviceSection}</Text>
             <AdviceCard result={analyse} band={band} f={f} lang={lang} />
           </Enter>
         ) : null}
       </ScreenScroll>
     </ScreenBackground>
+  );
+}
+
+function CompareResults({
+  result,
+  f,
+  lang,
+}: {
+  result: FairPriceResult;
+  f: FpStrings;
+  lang: Lang;
+}) {
+  const best =
+    result.offers.find((o) => o.buyer_id === result.best_buyer_id) ?? result.offers[0];
+  const headline = findHeadlineBuyer(result.offers);
+  const extra = Math.round(result.extra_vs_highest_headline_thb ?? 0);
+  const showExtra = extra > 0 && headline && headline.buyer_id !== best.buyer_id;
+  const summary = localize(lang, result.summary_en, result.summary_th);
+  const showSummary = Boolean(summary) && !(lang === 'en' && containsThai(summary));
+
+  return (
+    <>
+      <StaggerIn index={0}>
+        <Card style={styles.callout} elevated>
+          <Text style={styles.calloutLabel}>{f.bestDeal}</Text>
+          {showExtra ? (
+            <>
+              <Text style={styles.calloutTitle}>
+                {fill(f.calloutExtra, {
+                  buyer: buyerLabel(best, lang),
+                  amount: formatThb(extra, lang),
+                })}
+              </Text>
+              <Text style={styles.calloutSub}>
+                {fill(f.calloutVsHeadline, { buyer: buyerLabel(headline, lang) })}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.calloutTitle}>
+                {fill(f.calloutSimple, { buyer: buyerLabel(best, lang) })}
+              </Text>
+              <Text style={styles.calloutSub}>
+                {fill(f.calloutNet, { amount: formatThb(best.net_thb, lang) })}
+              </Text>
+            </>
+          )}
+          {showSummary ? <Text style={styles.summary}>{summary}</Text> : null}
+        </Card>
+      </StaggerIn>
+
+      {result.offers.map((o, index) => (
+        <StaggerIn key={o.buyer_id} index={index + 1}>
+          <OfferCard
+            offer={o}
+            f={f}
+            lang={lang}
+            isBest={o.buyer_id === best.buyer_id}
+            isHeadline={o.buyer_id === headline?.buyer_id}
+          />
+        </StaggerIn>
+      ))}
+    </>
+  );
+}
+
+function OfferCard({
+  offer: o,
+  f,
+  lang,
+  isBest,
+  isHeadline,
+}: {
+  offer: OfferBreakdown;
+  f: FpStrings;
+  lang: Lang;
+  isBest: boolean;
+  isHeadline: boolean;
+}) {
+  const slow = o.days_to_payment > SLOW_PAYMENT_DAYS;
+  const reasons = o.reason_codes.filter((c) => c !== 'HIGHEST_HEADLINE_PRICE');
+
+  return (
+    <Card style={isBest ? styles.bestCard : undefined}>
+      <View style={styles.row}>
+        <View style={[styles.rank, isBest && styles.rankBest]}>
+          <Text style={[styles.rankText, isBest && styles.rankTextBest]}>{o.rank}</Text>
+        </View>
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {buyerLabel(o, lang)}
+        </Text>
+        {isBest ? (
+          <View style={styles.bestBadge}>
+            <Text style={styles.bestBadgeText}>{f.bestBadge}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.tags}>
+        <View style={[styles.tag, slow ? styles.tagWarning : styles.tagNeutral]}>
+          <Text style={[styles.tagText, slow && styles.tagTextWarning]}>
+            {o.days_to_payment === 1
+              ? f.paymentDaysOne
+              : fill(f.paymentDays, { days: o.days_to_payment })}
+          </Text>
+        </View>
+        {isHeadline ? (
+          <View style={[styles.tag, styles.tagAccent]}>
+            <Text style={[styles.tagText, styles.tagTextAccent]}>{f.headlineTag}</Text>
+          </View>
+        ) : null}
+        {reasons.map((c) => (
+          <View
+            key={c}
+            style={[styles.tag, c === 'HIGHEST_NET' ? styles.tagGood : styles.tagNeutral]}>
+            <Text
+              style={[
+                styles.tagText,
+                c === 'HIGHEST_NET' && styles.tagTextGood,
+                c === 'NET_NEGATIVE' && styles.tagTextDanger,
+              ]}>
+              {reasonLabel(c, f)}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={styles.priceRow}>
+        <View>
+          <Text style={styles.meta}>{f.sticker}</Text>
+          <Text style={styles.sticker}>{formatPerKg(o.offer_thb_per_kg, f)}</Text>
+        </View>
+        <Text style={styles.arrow}>→</Text>
+        <View>
+          <Text style={styles.meta}>{f.netPerKg}</Text>
+          <Text style={styles.netPerKg}>{formatPerKg(o.net_thb_per_kg, f)}</Text>
+        </View>
+        <View style={styles.netTotal}>
+          <Text style={styles.meta}>{f.netTotal}</Text>
+          <Money amount={o.net_thb} />
+        </View>
+      </View>
+
+      <BreakdownBar offer={o} />
+    </Card>
   );
 }
 
@@ -643,6 +907,13 @@ const styles = StyleSheet.create({
   helper: { ...typography.caption },
   helperError: { ...typography.caption, color: colors.danger },
   meta: { ...typography.caption, fontSize: 12, color: colors.textSecondary },
+  summary: {
+    ...typography.body,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
+  },
 
   tableHeader: {
     flexDirection: 'row',
@@ -733,6 +1004,106 @@ const styles = StyleSheet.create({
   btnDisabled: { opacity: 0.5 },
   btnPressed: { opacity: 0.85 },
   btnText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
+
+  callout: {
+    backgroundColor: colors.primarySoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSoft,
+    gap: spacing.xs,
+  },
+  calloutLabel: { ...typography.label, color: colors.primary },
+  calloutTitle: {
+    fontFamily: fonts.displayBold,
+    fontSize: 22,
+    lineHeight: 28,
+    color: colors.text,
+  },
+  calloutSub: { ...typography.caption, color: colors.textSecondary, fontSize: 14 },
+
+  bestCard: {
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  rank: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceMuted,
+  },
+  rankBest: { backgroundColor: colors.primary },
+  rankText: { fontFamily: fonts.sansBold, color: colors.textSecondary },
+  rankTextBest: { color: colors.textOnPrimary },
+  cardTitle: {
+    flex: 1,
+    ...typography.subtitle,
+    fontSize: 16,
+  },
+  bestBadge: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+  },
+  bestBadgeText: {
+    color: colors.textOnPrimary,
+    fontFamily: fonts.sansSemi,
+    fontSize: 12,
+  },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  tag: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
+  },
+  tagNeutral: {},
+  tagWarning: { backgroundColor: colors.warningSoft },
+  tagAccent: { backgroundColor: colors.accentSoft },
+  tagGood: { backgroundColor: colors.successSoft },
+  tagText: {
+    ...typography.caption,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  tagTextWarning: { color: colors.accentDeep },
+  tagTextAccent: { color: colors.accentDeep },
+  tagTextGood: { color: colors.primary },
+  tagTextDanger: { color: colors.danger },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  sticker: {
+    fontFamily: fonts.money,
+    fontSize: 16,
+    color: colors.textSecondary,
+  },
+  netPerKg: {
+    fontFamily: fonts.money,
+    fontSize: 16,
+    color: colors.primary,
+  },
+  arrow: {
+    ...typography.caption,
+    color: colors.textMuted,
+    marginBottom: 2,
+  },
+  netTotal: { marginLeft: 'auto', alignItems: 'flex-end' },
 
   resultBlock: {
     gap: spacing.sm,
