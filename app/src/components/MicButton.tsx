@@ -1,31 +1,34 @@
 import { useState } from 'react';
 import { Link } from 'expo-router';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLanguage } from '../i18n/LanguageContext';
-import { colors, continuous, layout, shadows, touchTarget } from '../theme';
+import {
+  colors,
+  continuous,
+  FAB_SIZE,
+  fabBottomForInset,
+  shadows,
+  touchTarget,
+} from '../theme';
 import { AppIcon } from './AppIcon';
 import { PressScale } from './motion';
-
-function fabBottom(): number {
-  if (Platform.OS === 'ios') return layout.fabBottomIos;
-  if (Platform.OS === 'web') return layout.fabBottomWeb;
-  return layout.fabBottomAndroid;
-}
 
 /**
  * Floating mic that opens the voice modal.
  * Position lives on a wrapper View — not on the Link/Pressable — so expo-router
  * `asChild` Slot cannot drop `bottom` and park the FAB on the Assets tab.
+ * Bottom offset tracks the live tab bar (content + safe-area + gap).
  */
 export function MicButton() {
   const { t } = useLanguage();
+  const insets = useSafeAreaInsets();
   const [pressed, setPressed] = useState(false);
+  const bottom = fabBottomForInset(insets.bottom);
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.anchor, { bottom: fabBottom() }]}>
+    <View pointerEvents="box-none" style={[styles.anchor, { bottom }]}>
       <Link href="/voice" asChild>
         <Pressable
           style={styles.fab}
@@ -43,6 +46,8 @@ export function MicButton() {
   );
 }
 
+const fabSide = Math.max(FAB_SIZE, touchTarget + 12);
+
 const styles = StyleSheet.create({
   anchor: {
     position: 'absolute',
@@ -51,8 +56,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   fab: {
-    width: Math.max(56, touchTarget + 12),
-    height: Math.max(56, touchTarget + 12),
+    width: fabSide,
+    height: fabSide,
     borderRadius: 999,
     ...continuous,
     backgroundColor: colors.mic,
