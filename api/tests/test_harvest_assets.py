@@ -126,29 +126,47 @@ def test_overview_uses_crop_rows_when_no_plots():
     assert crop["value_thb"] == 999999
 
 
-# ---------- routers ----------
+# ---------- demo date ----------
 
-def test_routers_return_contract_shapes(monkeypatch):
-    from fastapi import FastAPI
+def test_demo_today_from_price_history(monkeypatch):
+    monkeypatch.delenv("DEMO_TODAY", raising=False)
+    prices = [{"crop": "x", "date": "2025-08-31", "price_thb_per_kg": 1}]
+    assert harvest.demo_today(prices) == date(2025, 11, 28)  # 90th day of history
+    monkeypatch.setenv("DEMO_TODAY", "2026-01-01")
+    assert harvest.demo_today(prices) == date(2026, 1, 1)
+
+
+# ---------- endpoints against T1 app + seed.json ----------
+
+@pytest.fixture
+def client(monkeypatch):
     from fastapi.testclient import TestClient
 
-    from app.routers import assets as assets_router
-    from app.routers import harvest as harvest_router
+    from app.main import app
 
-    real_predict = harvest.predict
-    monkeypatch.setattr(harvest, "predict", lambda fid, **kw: real_predict(
-        fid, plots=PLOTS, market_prices=PRICES, today=TODAY))
-    real_overview = assets.overview
-    monkeypatch.setattr(assets, "overview", lambda fid, **kw: real_overview(
-        fid, farmer=FARMER, assets=ASSETS, today=TODAY))
+    monkeypatch.setenv("USE_SEED_JSON", "true")
+    monkeypatch.delenv("DEMO_TODAY", raising=False)
+    return TestClient(app)
 
-    api = FastAPI()
-    api.include_router(harvest_router.router)
-    api.include_router(assets_router.router)
-    c = TestClient(api)
 
-    h = c.get(f"/harvest/{FID}").json()
-    assert set(h[0]) == {"plot_id", "crop", "area_rai", "expected_harvest_date", "yield_kg",
-                         "forecast_price_thb_per_kg", "income_thb", "explanation_th"}
-    a = c.get(f"/assets/{FID}").json()
-    assert set(a) == {"total_value_thb", "by_type", "items", "net_worth_thb"}
+def test_harvest_endpoint_uses_seed(client):
+    body = client.get(f"/harvest/{FID}").json()
+    assert [p["plot_id"] for p in body] == ["plot-rice-1", "plot-cassava-1"]
+    rice = body[0]
+    assert rice["expected_harvest_date"] == "2026-01-15"  # 2025-09-17 + 120d
+    assert rice["yield_kg"]["expected"] == 6600           # 15 rai * 400 * 1.1
+    assert "อีก 48 วัน" in rice["explanation_th"]          # demo today = 2025-11-28
+
+
+def test_assets_endpoint_uses_seed(client):
+    body = client.get(f"/assets/{FID}").json()
+    by_type = {b["type"]: b["value_thb"] for b in body["by_type"]}
+    assert by_type["land"] == 920_000
+    assert by_type["livestock"] == 48_000
+    assert "asset-crop-1" not in [i["id"] for i in body["items"]]  # replaced by plots
+    assert body["net_worth_thb"] == body["total_value_thb"] + 8200 + 15000 - 45000
+
+
+def test_unknown_farmer_404(client):
+    assert client.get("/harvest/nobody").status_code == 404
+    assert client.get("/assets/nobody").status_code == 404

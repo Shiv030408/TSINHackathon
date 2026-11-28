@@ -94,7 +94,7 @@ def overview(
     harvest: list[dict] | None = None,
     today: date | None = None,
 ) -> dict:
-    today = today or date.today()
+    today = today or harvest_service.demo_today()
     if farmer is None or assets is None:
         from app import data  # T1's data access layer
 

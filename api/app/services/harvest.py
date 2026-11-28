@@ -12,6 +12,12 @@ Deterministic, no LLM. For each plot:
 Public API (imported by T2 insights and T5 agent):
 
     predict(farmer_id, *, plots=None, market_prices=None, today=None) -> list[dict]
+    demo_today(market_prices=None) -> date
+
+"Today" for the demo: the seed data is anchored to a fixed date (90 days of price
+history, then 60 days of forecast), so we never use the real clock by default.
+demo_today() = DEMO_TODAY env var if set, else first market_prices date + 89 days
+(the last day of history), else date.today().
 
 Each dict matches `HarvestPrediction` in shared/contracts.md. If `plots` /
 `market_prices` are not passed they are loaded through `app.data`.
@@ -19,6 +25,7 @@ Each dict matches `HarvestPrediction` in shared/contracts.md. If `plots` /
 
 from __future__ import annotations
 
+import os
 from datetime import date, timedelta
 from typing import Any, Iterable
 
@@ -48,6 +55,7 @@ FALLBACK_PRICE_THB_PER_KG: dict[str, float] = {
 }
 
 YIELD_SPREAD = 0.15
+PRICE_HISTORY_DAYS = 90
 
 CROP_NAME_TH: dict[str, str] = {
     "jasmine_rice": "ข้าวหอมมะลิ",
@@ -75,6 +83,21 @@ def _to_date(value: Any) -> date:
 def thai_date(d: date) -> str:
     """e.g. 2026-12-15 -> '15 ธ.ค. 2569' (Buddhist Era year)."""
     return f"{d.day} {THAI_MONTHS_SHORT[d.month - 1]} {d.year + 543}"
+
+
+def demo_today(market_prices: Iterable[dict] | None = None) -> date:
+    """Reference "today" for the demo (see module docstring). T2 should use this too."""
+    env = os.getenv("DEMO_TODAY")
+    if env:
+        return _to_date(env)
+    if market_prices is None:
+        from app import data
+
+        market_prices = data.get_market_prices()
+    dates = [_to_date(r["date"]) for r in market_prices]
+    if not dates:
+        return date.today()
+    return min(dates) + timedelta(days=PRICE_HISTORY_DAYS - 1)
 
 
 def harvest_date(crop: str, planted_on: Any) -> date:
@@ -168,7 +191,7 @@ def predict(
         if market_prices is None:
             market_prices = data.get_market_prices()
 
-    today = today or date.today()
+    today = today or demo_today(market_prices)
     plots = [p for p in plots if p.get("farmer_id", farmer_id) == farmer_id]
     preds = [predict_plot(p, market_prices, today) for p in plots]
     preds.sort(key=lambda p: (p["expected_harvest_date"], p["plot_id"]))
