@@ -181,11 +181,30 @@ def _tool_compare_prices(
                     CompareInput(crop=crop, quantity_kg=quantity_kg, buyers=buyers)
                 )
                 if hasattr(result, "model_dump"):
-                    return result.model_dump()
+                    result = result.model_dump()
+                _fill_buyer_names_en(result, buyers_raw)
                 return result
         except Exception:
             pass
     return load_mock("fairprice.json")
+
+
+def _fill_buyer_names_en(result: Any, buyers_raw: list[dict[str, Any]]) -> None:
+    """Add ``buyer_name_en`` to engine offers (seed ``name_en``, else router map)."""
+    if not isinstance(result, dict):
+        return
+    seed_names = {b.get("id"): b.get("name_en") for b in buyers_raw or []}
+    try:
+        from app.routers.fairprice import BUYER_NAMES_EN
+    except Exception:
+        BUYER_NAMES_EN = {}
+    for offer in result.get("offers") or []:
+        if not isinstance(offer, dict) or offer.get("buyer_name_en"):
+            continue
+        bid = offer.get("buyer_id")
+        name_en = seed_names.get(bid) or BUYER_NAMES_EN.get(bid)
+        if name_en:
+            offer["buyer_name_en"] = name_en
 
 
 def _tool_get_insights(farmer_id: str, **_: Any) -> Any:
@@ -403,6 +422,16 @@ def _run_tools(
     return used, results
 
 
+_ITEM_NAMES_EN: dict[str, str] = {"รถไถเดินตาม": "walk-behind tractor"}
+
+
+def _item_name_en(item: str) -> str:
+    """English item name for reply_en (never Thai script; ฿ is not a letter)."""
+    if not re.search(r"[฀-฾เ-๿]", item or ""):
+        return item or "this item"
+    return _ITEM_NAMES_EN.get(item.strip(), "this item")
+
+
 def _template_reply(
     message: str, used_tools: list[str], results: dict[str, Any]
 ) -> tuple[str, str]:
@@ -412,6 +441,7 @@ def _template_reply(
     if "check_affordability" in used_tools:
         afford = results.get("check_affordability") or {}
         item = afford.get("item", "รายการนี้")
+        item_en = _item_name_en(item)
         cost = afford.get("cost_thb", 0)
         verdict = afford.get("verdict", "wait")
         month = afford.get("best_month_to_buy")
@@ -419,17 +449,17 @@ def _template_reply(
         reason_en = afford.get("reasoning_en") or ""
         if verdict == "yes":
             th = f"ซื้อ{item} ฿{cost:,} ได้ครับ {reason_th}".strip()
-            en = f"Yes, you can buy {item} for ฿{cost:,}. {reason_en}".strip()
+            en = f"Yes, you can buy {item_en} for ฿{cost:,}. {reason_en}".strip()
         elif verdict == "wait":
             when = f" รอถึง {month}" if month else ""
             th = f"ยังไม่ควรซื้อ{item} ตอนนี้ครับ{when}. {reason_th}".strip()
             en = (
-                f"Wait on the {item} (฿{cost:,})"
+                f"Wait on {'' if item_en == 'this item' else 'the '}{item_en} (฿{cost:,})"
                 f"{(' until ' + month) if month else ''}. {reason_en}"
             ).strip()
         else:
             th = f"ตอนนี้ซื้อ{item}ไม่ได้ครับ. {reason_th}".strip()
-            en = f"Not affordable for {item} (฿{cost:,}) right now. {reason_en}".strip()
+            en = f"Not affordable for {item_en} (฿{cost:,}) right now. {reason_en}".strip()
         return th, en
 
     if "compare_prices" in used_tools and "get_harvest" not in used_tools:
