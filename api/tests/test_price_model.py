@@ -1,0 +1,130 @@
+import json
+from datetime import date, timedelta
+
+import pytest
+
+from app.services import nabc, price_model
+
+
+# ---------- NABC parser ----------
+
+def _encode(value):
+    """Tiny devalue encoder: every value is stored once and referenced by index,
+    like Nuxt's __NUXT_DATA__ (including a ShallowReactive wrapper)."""
+    payload = []
+
+    def put(v):
+        payload.append(None)
+        i = len(payload) - 1
+        if isinstance(v, dict):
+            payload[i] = {k: put(x) for k, x in v.items()}
+        elif isinstance(v, list):
+            payload[i] = [put(x) for x in v]
+        else:
+            payload[i] = v
+        return i
+
+    payload.append(["ShallowReactive", 1])
+    put(value)
+    return payload
+
+
+def _page(products):
+    data = {"page": {"farm-prices-detail": {"products": products}}}
+    return ('<html><script id="__NUXT_DATA__" type="application/json">'
+            f"{json.dumps(_encode(data))}</script></html>")
+
+
+def test_parse_dashboard_converts_units_and_skips_bad_points():
+    html = _page([
+        {"key": "rice_hommali", "unit_en": "THB/tonne", "series": [
+            {"d": "2026-11-25", "med": 15500, "lo": 13000, "hi": 16500, "n": 6},
+            {"d": "bad-date", "med": 1},
+            {"d": "2026-11-26", "med": 0},
+        ]},
+        {"key": "cassava25", "unit_en": "THB/kg", "series": [
+            {"d": "2026-11-26", "med": 3.85, "lo": 3.65, "hi": 4.05, "n": 3},
+        ]},
+        {"key": "egg", "unit_en": "THB/100 eggs", "series": [{"d": "2026-11-26", "med": 370}]},
+    ])
+    pts = nabc.parse_dashboard(html)
+    rice = [p for p in pts if p.crop == "jasmine_rice"]
+    assert len(rice) == 1 and rice[0].price_thb_per_kg == 15.5   # tonne -> kg
+    assert [p.price_thb_per_kg for p in pts if p.crop == "cassava"] == [3.85]
+    assert any(p.product == "egg" and p.price_thb_per_kg is None for p in pts)
+
+
+def test_parse_dashboard_rejects_unit_change_and_missing_data():
+    with pytest.raises(nabc.NabcFormatError):
+        nabc.parse_dashboard(_page([{"key": "rice_hommali", "unit_en": "THB/kg",
+                                     "series": [{"d": "2026-11-26", "med": 15.5}]}]))
+    with pytest.raises(nabc.NabcFormatError):
+        nabc.parse_dashboard("<html>no data</html>")
+
+
+# ---------- models / backtest ----------
+
+def _series(start: date, values):
+    return [(start + timedelta(days=i), v) for i, v in enumerate(values)]
+
+
+def test_backtest_has_no_lookahead():
+    # Flat history, then a jump on the last day only: no origin may see the jump.
+    s = _series(date(2026, 1, 1), [10.0] * 120 + [20.0])
+    scores = price_model.backtest("cassava", s, horizons=(30,))
+    naive = next(x for x in scores if x.model == "naive")
+    assert naive.mape_pct < 50  # the jump is only scored as an actual, never used as input
+
+
+def test_drift_follows_trend_and_naive_does_not():
+    s = _series(date(2026, 1, 1), [2.0 + 0.01 * i for i in range(200)])
+    origin, target = s[-1][0], s[-1][0] + timedelta(days=30)
+    assert price_model.naive(s, origin, target, "cassava") == pytest.approx(3.99)
+    assert price_model.drift(s, origin, target, "cassava") > 3.99
+
+
+def test_drift_needs_history_and_is_capped():
+    short = _series(date(2026, 1, 1), [2.30, 2.10, 2.20, 2.25])     # 4 days of noise
+    o = short[-1][0]
+    assert price_model.drift(short, o, o + timedelta(days=200), "cassava") == 2.25
+    steep = _series(date(2026, 1, 1), [1.0 + 0.05 * i for i in range(90)])
+    o = steep[-1][0]
+    assert price_model.drift(steep, o, o + timedelta(days=365), "cassava") == pytest.approx(
+        steep[-1][1] * 1.25)
+
+
+def test_best_model_requires_real_gain(monkeypatch):
+    fake = [price_model.Score("cassava", "naive", 30, 5.0, 10),
+            price_model.Score("cassava", "drift", 30, 4.8, 10)]
+    monkeypatch.setattr(price_model, "backtest", lambda crop: fake)
+    price_model.best_model.cache_clear()
+    assert price_model.best_model("cassava", 30)[0] == "naive"   # 0.2 pt gain is noise
+    fake[1] = price_model.Score("cassava", "drift", 30, 3.0, 10)
+    price_model.best_model.cache_clear()
+    assert price_model.best_model("cassava", 30) == ("drift", 3.0)
+    price_model.best_model.cache_clear()
+
+
+def test_seasonal_is_never_auto_selected(monkeypatch):
+    fake = [price_model.Score("jasmine_rice", "naive", 90, 6.5, 10),
+            price_model.Score("jasmine_rice", "seasonal_k2", 90, 1.0, 10)]
+    monkeypatch.setattr(price_model, "backtest", lambda crop: fake)
+    price_model.best_model.cache_clear()
+    assert price_model.best_model("jasmine_rice", 90)[0] == "naive"
+    price_model.best_model.cache_clear()
+
+
+# ---------- real data shipped in app/datasets ----------
+
+def test_real_datasets_load_and_forecast_has_a_range():
+    assert len(price_model.daily("jasmine_rice")) > 200
+    assert len(price_model.daily("cassava")) > 200
+    assert len(price_model.worldbank_monthly()) > 700
+    idx = price_model.seasonal_index()
+    assert set(idx) == set(range(1, 13)) and abs(sum(idx.values()) / 12 - 1) < 1e-9
+
+    last = price_model.daily("jasmine_rice")[-1][0]
+    f = price_model.forecast("jasmine_rice", last + timedelta(days=60))
+    assert f is not None and f.low < f.price_thb_per_kg < f.high
+    assert 8 < f.price_thb_per_kg < 30            # sane THB/kg for Hom Mali paddy
+    assert price_model.forecast("durian", last) is None
