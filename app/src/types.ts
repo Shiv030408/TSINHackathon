@@ -249,7 +249,7 @@ export type AgentVoiceResponse = {
 export type AgentTtsResponse = {
   audio_base64: string;
   content_type: string;
-  source: 'elevenlabs' | 'none';
+  source: 'elevenlabs' | 'openai' | 'none';
 };
 
 export type HealthResponse = { ok: boolean; llm_configured?: boolean };

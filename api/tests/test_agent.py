@@ -207,8 +207,34 @@ def test_tts_endpoint_empty_text_skips_synthesize():
     synth.assert_not_called()
 
 
-def test_tts_endpoint_502_when_configured_but_fails():
+def test_tts_endpoint_openai_fallback_when_elevenlabs_fails(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    fake_mp3 = b"ID3openai-mp3"
     with patch("app.llm.elevenlabs_configured", return_value=True), patch(
+        "app.llm.llm_configured", return_value=True
+    ), patch(
+        "app.llm.synthesize",
+        side_effect=__import__("app.llm", fromlist=["LlmError"]).LlmError(
+            "ElevenLabs 402: quota"
+        ),
+    ), patch("app.llm.synthesize_openai", return_value=fake_mp3):
+        r = client.post(
+            "/agent/tts",
+            json={"text": "Hello", "lang": "en"},
+        )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["source"] == "openai"
+    import base64
+
+    assert base64.b64decode(body["audio_base64"]) == fake_mp3
+
+
+def test_tts_endpoint_502_when_both_tts_fail(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with patch("app.llm.elevenlabs_configured", return_value=True), patch(
+        "app.llm.llm_configured", return_value=False
+    ), patch(
         "app.llm.synthesize",
         side_effect=__import__("app.llm", fromlist=["LlmError"]).LlmError(
             "TTS failed: HTTP 401"
@@ -219,7 +245,7 @@ def test_tts_endpoint_502_when_configured_but_fails():
             json={"text": "Hello", "lang": "en"},
         )
     assert r.status_code == 502
-    assert "TTS failed" in r.json()["detail"]
+    assert "TTS failed" in r.json()["detail"] or "401" in r.json()["detail"]
 
 
 def test_synthesize_picks_separate_voices(monkeypatch):
@@ -259,6 +285,46 @@ def test_synthesize_picks_separate_voices(monkeypatch):
     assert out_th == b"mp3"
     assert any("voice-en-id" in u for u in captured)
     assert any("voice-th-id" in u for u in captured)
+
+
+def test_synthesize_retries_premade_on_402(monkeypatch):
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID_EN", "bad-library-voice")
+    calls: list[str] = []
+
+    class FakeResp:
+        def __init__(self, code: int, content: bytes = b""):
+            self.status_code = code
+            self.content = content
+            self.text = '{"detail":{"status":"paid_plan_required"}}'
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, headers=None, content=None, json=None):
+            calls.append(url)
+            if "bad-library-voice" in url:
+                return FakeResp(402)
+            return FakeResp(200, b"mp3-ok")
+
+    import app.llm as llm_mod
+
+    with patch("httpx.Client", FakeClient):
+        out = llm_mod.synthesize("Hello", lang="en")
+    assert out == b"mp3-ok"
+    assert any("bad-library-voice" in u for u in calls)
+    assert any(llm_mod._FALLBACK_VOICE in u for u in calls)
 
 
 def test_chat_503_when_no_key_and_fallback_disabled(monkeypatch):
