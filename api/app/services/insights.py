@@ -15,6 +15,8 @@ from app.mock_loader import load_mock
 MONTHS = 6
 CACHE_PATH = Path(__file__).resolve().parents[1] / "cache" / "insights.json"
 _MEMORY_CACHE: dict[str, InsightsResponse] = {}
+# Bump when card logic changes so cached cards from older code are not served.
+CACHE_VERSION = 3  # 3: harvest in Dec, NSO living costs (old cards said "short ฿600")
 
 
 def _month_key(value: date) -> str:
@@ -57,6 +59,40 @@ def _harvest_predictions(farmer_id: str) -> list[dict[str, Any]]:
         return [row.model_dump() if hasattr(row, "model_dump") else dict(row) for row in rows]
     except (ImportError, AttributeError, TypeError):
         return list(load_mock("harvest.json"))
+
+
+# Crops whose harvest can be stored for weeks: rice paddy, dried maize, rubber sheet.
+# Fresh cassava root, cane, oil palm bunches and pineapple must be sold in days.
+_STORABLE = {"jasmine_rice", "maize", "rubber"}
+
+
+def _harvest_sale_facts(farmer_id: str) -> list[dict[str, Any]]:
+    """Per planted crop: when it can be sold and at what price (T3 forecast).
+
+    Sell timing only looks at months from the harvest onwards: advice to sell a
+    crop before it exists is meaningless. Prices come from T3's harvest service,
+    which uses the real-data price model (app.services.price_model).
+    """
+    try:
+        from app.services.harvest import CROP_NAME_EN, CROP_NAME_TH
+    except ImportError:
+        CROP_NAME_EN, CROP_NAME_TH = {}, {}
+    sales = []
+    for p in _harvest_predictions(farmer_id):
+        crop = str(p.get("crop", ""))
+        income = p.get("income_thb") or {}
+        sales.append({
+            "crop": crop,
+            "name_th": CROP_NAME_TH.get(crop, crop),
+            "name_en": CROP_NAME_EN.get(crop, crop.replace("_", " ")),
+            "harvest_date": str(p.get("expected_harvest_date", "")),
+            "price_thb_per_kg": float(p.get("forecast_price_thb_per_kg", 0)),
+            "income_expected_thb": int(income.get("expected", 0)),
+            "income_low_thb": int(income.get("low", 0)),
+            "income_high_thb": int(income.get("high", 0)),
+            "storable": crop in _STORABLE,
+        })
+    return sales
 
 
 def project_cashflow(
@@ -154,15 +190,7 @@ def _facts(farmer_id: str, cashflow: list[CashflowMonth]) -> dict[str, Any]:
     else:
         saving = max(0, math.ceil(buffer * 0.1))
 
-    prices_by_crop: dict[str, list[dict[str, Any]]] = {}
-    for price in data.get_market_prices():
-        prices_by_crop.setdefault(str(price.get("crop", "")), []).append(price)
-    best_sell_month: dict[str, dict[str, Any]] = {}
-    for crop, rows in prices_by_crop.items():
-        forecast = [r for r in rows if str(r.get("date", ""))[:7] in {m.month for m in cashflow}]
-        if forecast:
-            best = max(forecast, key=lambda r: float(r.get("price_thb_per_kg", 0)))
-            best_sell_month[crop] = {"month": str(best["date"])[:7], "price_thb_per_kg": float(best["price_thb_per_kg"])}
+    harvest_sales = _harvest_sale_facts(farmer_id)
 
     return {
         "cashflow_6m": [month.model_dump() for month in cashflow],
@@ -172,7 +200,7 @@ def _facts(farmer_id: str, cashflow: list[CashflowMonth]) -> dict[str, Any]:
         "next_large_expense": big_expense,
         "monthly_buffer_thb": buffer,
         "suggested_monthly_saving_thb": saving,
-        "best_sell_month_by_crop": best_sell_month,
+        "harvest_sales": harvest_sales,
     }
 
 
@@ -194,15 +222,27 @@ def _template_cards(facts: dict[str, Any]) -> list[InsightCard]:
         ))
     low_month = facts["lowest_balance_month"]
     low_amount = int(facts["lowest_balance_thb"])
-    cards.append(InsightCard(
-        id="cashflow-low", type="cashflow_warning", priority=1,
-        title_th=f"เงินคงเหลือต่ำสุดในเดือน {low_month}",
-        body_th=f"คาดว่าเงินสดสะสมจะเหลือประมาณ ฿{low_amount:,} ในเดือนนี้ ควรชะลอรายจ่ายที่ไม่จำเป็น",
-        title_en=f"Lowest projected cash is in {low_month}",
-        body_en=f"Projected cash falls to about ฿{low_amount:,}. Delay non-essential spending.",
-        amount_thb=max(0, low_amount), action_th="ตรวจเงินคงเหลือก่อนซื้อของชิ้นใหญ่",
-        action_en="Check your balance before a large purchase.",
-    ))
+    if low_amount < 0:
+        short = -low_amount
+        cards.append(InsightCard(
+            id="cashflow-low", type="cashflow_warning", priority=1,
+            title_th=f"เงินสดไม่พอ ฿{short:,} ในเดือน {low_month}",
+            body_th=f"คาดว่าเงินสดจะติดลบประมาณ ฿{short:,} ในเดือนนี้ ควรชะลอรายจ่ายที่ไม่จำเป็นหรือใช้เงินออม",
+            title_en=f"Cash short by ฿{short:,} in {low_month}",
+            body_en=f"Projected cash falls about ฿{short:,} below zero. Delay non-essential spending or use savings.",
+            amount_thb=short, action_th="ตรวจเงินคงเหลือก่อนซื้อของชิ้นใหญ่",
+            action_en="Check your balance before a large purchase.",
+        ))
+    else:
+        cards.append(InsightCard(
+            id="cashflow-low", type="cashflow_warning", priority=1,
+            title_th=f"เงินคงเหลือต่ำสุดในเดือน {low_month}",
+            body_th=f"คาดว่าเงินสดสะสมจะเหลือประมาณ ฿{low_amount:,} ในเดือนนี้ ควรชะลอรายจ่ายที่ไม่จำเป็น",
+            title_en=f"Lowest projected cash is in {low_month}",
+            body_en=f"Projected cash falls to about ฿{low_amount:,}. Delay non-essential spending.",
+            amount_thb=low_amount, action_th="ตรวจเงินคงเหลือก่อนซื้อของชิ้นใหญ่",
+            action_en="Check your balance before a large purchase.",
+        ))
     saving = int(facts["suggested_monthly_saving_thb"])
     cards.append(InsightCard(
         id="monthly-saving", type="savings", priority=2,
@@ -213,17 +253,31 @@ def _template_cards(facts: dict[str, Any]) -> list[InsightCard]:
         amount_thb=saving, action_th="แบ่งเงินออมทันทีเมื่อมีรายรับ",
         action_en="Set aside savings as soon as income arrives.",
     ))
-    for crop, estimate in facts.get("best_sell_month_by_crop", {}).items():
-        month = estimate["month"]
-        price = estimate["price_thb_per_kg"]
+    for sale in facts.get("harvest_sales", []):
+        price = sale["price_thb_per_kg"]
+        month = sale["harvest_date"][:7]
+        lo, hi = sale["income_low_thb"], sale["income_high_thb"]
+        if sale["storable"]:
+            body_th = (f"คาดว่าเก็บเกี่ยวเดือน {month} ราคาประมาณ ฿{price:.2f}/กก. รายได้ราว ฿{lo:,}–฿{hi:,} "
+                       "จากข้อมูลราคาจริงปีที่ผ่านมา การเก็บไว้รอขายไม่ได้ให้ราคาดีขึ้นอย่างแน่นอน "
+                       "เทียบข้อเสนอผู้ซื้อก่อนขาย")
+            body_en = (f"Harvest expected in {month} at about ฿{price:.2f}/kg, income ฿{lo:,}–฿{hi:,}. "
+                       "Real farm-gate prices show no reliable gain from storing to sell later, "
+                       "so compare buyer offers at harvest.")
+            action_th, action_en = "เปิด FairPrice เทียบผู้ซื้อตอนเก็บเกี่ยว", "Compare buyers in FairPrice at harvest."
+        else:
+            body_th = (f"คาดว่าเก็บเกี่ยวเดือน {month} ราคาประมาณ ฿{price:.2f}/กก. รายได้ราว ฿{lo:,}–฿{hi:,} "
+                       "หัวมันสดเสียเร็ว ควรนัดผู้ซื้อไว้ก่อนขุดและขายภายในไม่กี่วัน")
+            body_en = (f"Harvest expected in {month} at about ฿{price:.2f}/kg, income ฿{lo:,}–฿{hi:,}. "
+                       "Fresh roots spoil within days, so line up a buyer before digging.")
+            action_th, action_en = "นัดผู้ซื้อก่อนเก็บเกี่ยว", "Book a buyer before harvest."
         cards.append(InsightCard(
-            id=f"sell-{crop}", type="sell_timing", priority=2,
-            title_th=f"ช่วงราคาดีของ {crop} อยู่ที่ {month}",
-            body_th=f"จากราคาคาดการณ์ในข้อมูล ช่วงนี้อยู่ที่ประมาณ ฿{price:.2f}/กก. ตรวจสอบราคาจริงก่อนตัดสินใจขาย",
-            title_en=f"Better observed price window for {crop}: {month}",
-            body_en=f"The available forecast is about ฿{price:.2f}/kg. Check the live offer before selling.",
-            amount_thb=_round_baht(price), action_th="เปรียบเทียบราคาผู้ซื้อก่อนขาย",
-            action_en="Compare buyer offers before selling.",
+            id=f"sell-{sale['crop']}", type="sell_timing", priority=2,
+            title_th=f"ขาย{sale['name_th']}ช่วงเก็บเกี่ยว {month}",
+            body_th=body_th,
+            title_en=f"Sell {sale['name_en'].lower()} at harvest ({month})",
+            body_en=body_en,
+            amount_thb=sale["income_expected_thb"], action_th=action_th, action_en=action_en,
         ))
     if len(cards) < 3:
         recurring_expenses = max((row["expenses_thb"] for row in facts["cashflow_6m"]), default=0)
@@ -248,7 +302,7 @@ def _read_cache(farmer_id: str, facts: dict[str, Any]) -> InsightsResponse | Non
             return candidate
     try:
         raw = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
-        if raw.get("farmer_id") != farmer_id:
+        if raw.get("farmer_id") != farmer_id or raw.get("cache_version") != CACHE_VERSION:
             return None
         raw["source"] = "cached"
         candidate = InsightsResponse.model_validate(raw)
@@ -276,6 +330,7 @@ def _write_cache(farmer_id: str, result: InsightsResponse) -> None:
         CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
         payload = result.model_dump(mode="json")
         payload["farmer_id"] = farmer_id
+        payload["cache_version"] = CACHE_VERSION
         CACHE_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     except OSError:
         # An unwritable cache must not block the dashboard.

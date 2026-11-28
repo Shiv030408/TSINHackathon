@@ -1,59 +1,77 @@
-/** HarvestLens visual tokens — premium Thai farm finance (rice-green + straw gold). */
+/**
+ * HarvestLens visual tokens — Apple HIG-inspired (iOS finance calm).
+ *
+ * Semantic roles mirror UIKit dynamic colors (grouped backgrounds, label
+ * hierarchy) while keeping HarvestLens rice-green as the single accent.
+ * See apple-design-skill: color.md › System colors, typography.md › iOS,
+ * layout.md › Guides and safe areas, buttons.md › 44×44.
+ */
 import { Platform } from 'react-native';
 
 export const colors = {
-  /** Soft field mist — 60% surface */
-  bg: '#E8F0E4',
-  bgElevated: '#F7FBF5',
-  surface: '#D8E6D2',
-  surfaceMuted: '#C5D6BE',
-  border: '#B4C8AC',
-  borderSoft: 'rgba(27, 77, 46, 0.10)',
+  /** Grouped system background — content layer (60%) */
+  bg: '#F2F2F7',
+  bgElevated: '#FFFFFF',
+  /** secondarySystemGroupedBackground */
+  surface: '#FFFFFF',
+  surfaceMuted: '#E5E5EA',
+  /** Separators */
+  border: '#C6C6C8',
+  borderSoft: 'rgba(60, 60, 67, 0.12)',
+  separator: 'rgba(60, 60, 67, 0.29)',
 
-  /** Deep rice / ink — 30% */
-  text: '#13281A',
-  textSecondary: 'rgba(19, 40, 26, 0.78)',
-  /** Stronger muted ink for WCAG-ish captions on light surfaces */
-  textMuted: 'rgba(19, 40, 26, 0.78)',
-  textOnPrimary: '#F7FBF5',
-  textOnPrimaryMuted: 'rgba(247, 251, 245, 0.88)',
+  /** Label hierarchy (label / secondary / tertiary) */
+  text: '#000000',
+  textSecondary: 'rgba(60, 60, 67, 0.72)',
+  textMuted: 'rgba(60, 60, 67, 0.48)',
+  textOnPrimary: '#FFFFFF',
+  textOnPrimaryMuted: 'rgba(255, 255, 255, 0.78)',
   textOnAccent: '#1A1408',
 
   /** Asset-type accents (land stays brand green) */
-  assetLand: '#1B4D2E',
-  assetEquipment: '#3D6B8C',
-  assetLivestock: '#8B5E3C',
-  assetCrop: '#C49A3C',
+  assetLand: '#1B4332',
+  assetEquipment: '#3A5F78',
+  assetLivestock: '#7A5234',
+  assetCrop: '#A8842E',
 
-  /** Brand green — 10% accent moments */
-  primary: '#1B4D2E',
-  primaryMid: '#2A6B40',
-  primarySoft: '#D4E8D6',
-  primaryGhost: 'rgba(27, 77, 46, 0.06)',
+  /** Brand tint — reserved for primary actions + selected tab (10%) */
+  primary: '#1B4332',
+  primaryMid: '#2D6A4F',
+  primarySoft: '#E8F0EC',
+  primaryGhost: 'rgba(27, 67, 50, 0.06)',
 
-  /** Warm straw / harvest gold */
-  accent: '#C49A3C',
-  accentSoft: '#F3E6C4',
-  accentDeep: '#8F6A1C',
+  /** Warm harvest gold — secondary signal only */
+  accent: '#B08D2E',
+  accentSoft: '#F5F0E0',
+  accentDeep: '#6B5414',
 
-  danger: '#A33A2C',
-  dangerSoft: '#F8E4E0',
-  warning: '#A67C12',
-  warningSoft: '#F6EBD0',
-  success: '#1B4D2E',
-  successSoft: '#D4E8D6',
+  danger: '#FF3B30',
+  dangerSoft: '#FFE5E3',
+  warning: '#FF9500',
+  warningSoft: '#FFF1DB',
+  success: '#1B4332',
+  successSoft: '#E8F0EC',
 
-  mic: '#163F26',
-  tabInactive: '#6B7D68',
+  mic: '#1B4332',
+  tabInactive: 'rgba(60, 60, 67, 0.48)',
   white: '#FFFFFF',
-  black: '#0A120C',
+  black: '#000000',
 
-  /** Atmospheric gradient stops */
-  atmosphereTop: '#DDEDD6',
-  atmosphereMid: '#E8F0E4',
-  atmosphereBottom: '#F4F7F0',
-  heroGreen: '#1B4D2E',
-  heroGreenDeep: '#0F3320',
+  /** Soft field atmosphere under content */
+  atmosphereTop: '#E8EEE9',
+  atmosphereMid: '#F2F2F7',
+  atmosphereBottom: '#F7F7FA',
+  heroGreen: '#1B4332',
+  heroGreenDeep: '#0F2B20',
+
+  /**
+   * Liquid-glass / frosted dock (functional layer only).
+   * Regular-ish fill (~72% white) + highlight rim; Android uses elevated opaque.
+   */
+  glassFill: 'rgba(255, 255, 255, 0.72)',
+  glassFillAndroid: 'rgba(255, 255, 255, 0.94)',
+  glassBorder: 'rgba(255, 255, 255, 0.65)',
+  glassHighlight: 'rgba(255, 255, 255, 0.9)',
 } as const;
 
 /** 8-point grid (also allows 4pt half-steps). */
@@ -68,18 +86,26 @@ export const spacing = {
   section: 32,
 } as const;
 
+/**
+ * Continuous corner radii — iOS-like (larger than Material).
+ * Cards use xl; chips/inputs use lg; pills stay full.
+ */
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 22,
   pill: 999,
 } as const;
 
+/** iOS continuous corners — use on cards, chips, FABs. */
+export const continuous = { borderCurve: 'continuous' as const };
+
 /**
- * Always-available platform fonts. Custom Google fonts are applied at render time
- * via `useAppFonts()` when load succeeds — never bake unloaded PostScript names
- * into StyleSheets (iOS renders those as invisible text → blank white UI).
+ * Always-available platform fonts. Prefer system (SF Pro on iOS) so first
+ * paint is never blank. Custom Google fonts are applied at render time via
+ * `useAppFonts()` when load succeeds — never bake unloaded PostScript names
+ * into StyleSheets.
  */
 const systemSans = Platform.select({
   ios: 'System',
@@ -99,19 +125,17 @@ const systemSansBold = Platform.select({
   default: 'system-ui',
 }) as string;
 
-const systemSerif = Platform.select({
-  ios: 'Georgia',
-  android: 'serif',
-  default: 'Georgia',
-}) as string;
+/** Display uses system sans for Apple HIG familiarity (brand via color/weight). */
+const systemDisplay = systemSans;
+const systemDisplayBold = systemSansBold;
 
 export const systemFonts = {
   sans: systemSans,
   sansMedium: systemSansMedium,
   sansSemi: systemSansBold,
   sansBold: systemSansBold,
-  display: systemSerif,
-  displayBold: systemSerif,
+  display: systemDisplay,
+  displayBold: systemDisplayBold,
   money: systemSansBold,
 } as const;
 
@@ -121,8 +145,8 @@ export const customFonts = {
   sansMedium: 'DMSans_500Medium',
   sansSemi: 'DMSans_600SemiBold',
   sansBold: 'DMSans_700Bold',
-  display: 'Fraunces_600SemiBold',
-  displayBold: 'Fraunces_700Bold',
+  display: 'DMSans_700Bold',
+  displayBold: 'DMSans_700Bold',
   money: 'DMSans_700Bold',
 } as const;
 
@@ -136,32 +160,40 @@ export const fonts: FontPack = { ...systemFonts };
 
 export const shadows = {
   card: {
-    shadowColor: '#13281A',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    shadowColor: '#000000',
+    shadowOpacity: 0.06,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
   },
   fab: {
-    shadowColor: '#0F3320',
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    shadowColor: '#0F2B20',
+    shadowOpacity: 0.32,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
   soft: {
-    shadowColor: '#1B4D2E',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    shadowColor: '#000000',
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+  /** Floating glass tab dock — soft lift + edge definition. */
+  dock: {
+    shadowColor: '#0F2B20',
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
   },
 } as const;
 
 export const motion = {
-  screenEnterMs: 420,
-  cardStaggerMs: 70,
-  pressMs: 160,
+  screenEnterMs: 380,
+  cardStaggerMs: 56,
+  pressMs: 140,
 } as const;
 
 export const hitSlop = {
@@ -169,57 +201,94 @@ export const hitSlop = {
   md: { top: 12, bottom: 12, left: 12, right: 12 },
 } as const;
 
-/** Minimum touch target (iOS HIG / skill). */
+/** Minimum touch target (iOS HIG / buttons.md). */
 export const touchTarget = 44;
 
-/** Tab bar heights — keep in sync with `app/(tabs)/_layout.tsx`. */
+/**
+ * Floating tab dock geometry — keep in sync with `app/(tabs)/_layout.tsx`.
+ * Occupied height = contentHeight + floatMargin + max(safe-area bottom, minBottomInset).
+ * Fallbacks assume a typical home-indicator (~34) / gesture inset.
+ */
 export const tabBarLayout = {
-  heightIos: 88,
-  heightAndroid: 64,
-  /** Web uses the android-sized bar in our tabs layout. */
-  heightWeb: 64,
+  /** Icon + label row inside the floating pill (not including float margin / safe area). */
+  contentHeight: 56,
+  /** Floor when safe-area reports 0 (web / some Android). */
+  minBottomInset: 8,
+  /** Gap between dock bottom edge and the safe-area / home indicator. */
+  floatMargin: 12,
+  /** Horizontal inset from screen edges — clear side margins so the pill floats. */
+  floatInset: 20,
+  /** Fallback totals (content + inset + float margin) when insets are unavailable. */
+  heightIos: 56 + 34 + 12,
+  heightAndroid: 56 + 12 + 12,
+  heightWeb: 56 + 8 + 12,
 } as const;
 
-/** Clear air between tab bar top and FAB bottom edge. */
-const FAB_TAB_GAP = 24;
+/** Clear air between dock top and FAB bottom edge (Assets must stay tappable). */
+export const FAB_TAB_GAP = 36;
+
+/** Mic FAB diameter — used for scroll clearance math. */
+export const FAB_SIZE = 56;
 
 /** Shared layout — web readability + FAB/tab clearance. */
 export const layout = {
-  contentMaxWidth: 720,
-  /** Scroll padding so last cards clear FAB + tab bar */
-  scrollBottomClearance: 168,
+  contentMaxWidth: 680,
+  /** Screen body padding (HIG content margins ~16–20). Symmetric L/R — never add FAB gutter. */
+  screenPadding: spacing.md,
   /**
-   * FAB `bottom` offset = tab bar height + gap.
-   * Must clear tab icons/labels (esp. Assets on the right). Safe-area is
-   * already baked into the iOS tab bar height; MicButton does not add insets.
+   * Scroll padding so last cards clear FAB + floating dock.
+   * = fabBottom fallback + FAB_SIZE + small cushion.
+   */
+  scrollBottomClearance: tabBarLayout.heightIos + FAB_TAB_GAP + FAB_SIZE + 8,
+  /**
+   * FAB `bottom` fallbacks = dock occupied height + gap.
+   * Prefer `fabBottomForInset(safeAreaBottom)` in MicButton so clearance
+   * tracks the live dock on every device.
    */
   fabBottomIos: tabBarLayout.heightIos + FAB_TAB_GAP,
   fabBottomAndroid: tabBarLayout.heightAndroid + FAB_TAB_GAP,
   fabBottomWeb: tabBarLayout.heightWeb + FAB_TAB_GAP,
 } as const;
 
+/** Screen-bottom → dock top (content + float margin + safe-area). */
+export function tabBarOccupiedHeight(safeAreaBottom: number): number {
+  const bottomInset = Math.max(safeAreaBottom, tabBarLayout.minBottomInset);
+  return tabBarLayout.contentHeight + tabBarLayout.floatMargin + bottomInset;
+}
+
+/** Live FAB offset: floating dock top + gap above the bar. */
+export function fabBottomForInset(safeAreaBottom: number): number {
+  return tabBarOccupiedHeight(safeAreaBottom) + FAB_TAB_GAP;
+}
+
+/**
+ * Typography — aligned to iOS Dynamic Type Large (default) where practical.
+ * Body 17, Title 2 ~22, Large Title ~34; min readable 11.
+ */
 export const typography = {
   brand: {
     fontFamily: fonts.displayBold,
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 34,
+    lineHeight: 41,
+    letterSpacing: 0.37,
     color: colors.text,
   },
   title: {
     fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: 0.36,
     color: colors.text,
   },
   subtitle: {
     fontFamily: fonts.sansSemi,
-    fontSize: 16,
+    fontSize: 17,
     lineHeight: 22,
     color: colors.text,
   },
   body: {
     fontFamily: fonts.sans,
-    fontSize: 15,
+    fontSize: 17,
     lineHeight: 22,
     color: colors.text,
   },
@@ -238,18 +307,24 @@ export const typography = {
   },
   moneyHero: {
     fontFamily: fonts.money,
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 34,
+    lineHeight: 41,
     color: colors.textOnPrimary,
     fontVariant: ['tabular-nums'] as const,
   },
   label: {
     fontFamily: fonts.sansSemi,
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 0.4,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: -0.08,
     color: colors.textSecondary,
     textTransform: 'uppercase' as const,
+  },
+  footnote: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
   },
 };
 

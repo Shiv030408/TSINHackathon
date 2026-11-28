@@ -4,7 +4,7 @@ AI financial copilot for small-scale Thai farmers.
 
 ## Pitch
 
-Thai smallholders often sell at the wrong time to the wrong buyer and have no clear view of their finances. HarvestLens gives demo farmer Somchai (fictional; 15 rai jasmine rice + 8 rai cassava in Ubon Ratchathani, Isan) a bilingual Thai/English copilot: a 6-month cashflow with insight cards, harvest and income forecasts, an asset/net-worth overview, **FairPrice Lens**, which ranks buyers by real net income after transport, commission, fees, quality deductions and payment delay, and a Thai voice assistant grounded in his own numbers. Selling 6,000 kg of rice, the mill with the highest sticker price (฿15.8/kg, Bangkok Charoen Mill) ranks last; the Ubon co-op (฿14.2/kg) pays **฿14,802 more net** (฿81,461 vs ฿66,659).
+Thai smallholders often sell at the wrong time to the wrong buyer and have no clear view of their finances. HarvestLens gives demo farmer Somchai (fictional; 15 rai jasmine rice + 8 rai cassava in Ubon Ratchathani, Isan) a bilingual Thai/English copilot: a 6-month cashflow with insight cards, harvest and income forecasts, an asset/net-worth overview, **FairPrice Lens**, which ranks buyers by real net income after transport, commission, fees, quality deductions and payment delay, and a Thai voice assistant grounded in his own numbers. Selling 6,000 kg of rice, the mill with the highest sticker price (฿15.8/kg, Bangkok Charoen Mill) ranks last; the Ubon co-op (฿14.2/kg) pays **฿14,031 more net** (฿81,540 vs ฿67,509).
 
 ## Screenshots
 
@@ -18,7 +18,7 @@ Thai smallholders often sell at the wrong time to the wrong buyer and have no cl
 ## Features
 
 - **Home insights** (T2): 6-month cashflow and insight cards, e.g. cash is tight against February school fees.
-- **Harvest prediction and assets** (T3): yield and income forecast per plot, plus an asset and net-worth overview.
+- **Harvest prediction and assets** (T3): yield and income forecast per plot, plus an asset and net-worth overview. Seven crops, Thailand's most-planted by area (FAOSTAT 2024): jasmine rice, rubber, sugarcane, cassava, oil palm, maize and pineapple. Prices come from NABC daily farm-gate data and 15 years of FAOSTAT monthly prices; yields from FAOSTAT.
 - **FairPrice Lens** (T4, calculator engine by Codex T4.1): buyers ranked by net income, with a per-buyer cost breakdown.
 - **Voice/chat agent** (T5): hold-to-talk Thai assistant that answers from Somchai's own data.
 - **EN/TH toggle**: the whole UI and the AI summaries switch between English and Thai.
@@ -45,6 +45,14 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 Check <http://localhost:8000/health> (returns `{"ok":true,"llm_configured":...}`). Run the tests with `python -m pytest -q`.
 
 ### App (Expo)
+
+**iOS Simulator looks stale / missing Welcome + Apple chrome?** Use the hard-reset script (pulls `origin/main`, writes Render `app/.env`, clears `.expo`, `npx expo start -c` — then press `i`):
+
+```bash
+./scripts/run-ios-sim.sh
+```
+
+Verify checklist: [`docs/ios-sim-checklist.md`](./docs/ios-sim-checklist.md) (Welcome **"Let's set up your farm."**, Apple `#F2F2F7` chrome). Do **not** open `tj/HarvestLens.xcodeproj` for the Expo UI.
 
 ```powershell
 cd app

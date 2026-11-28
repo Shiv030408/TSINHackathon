@@ -1,0 +1,91 @@
+{
+  "farmer_id": "demo-somchai",
+  "display_name": "Somchai Jaidee",
+  "display_name_th": "สมชาย ใจดี",
+  "province": "อุบลราชธานี",
+  "satellite_asset": "demo-analysed-farm",
+  "parcels": [
+    {
+      "id": "plot-rice-1",
+      "crop": "jasmine_rice",
+      "area_rai": 15,
+      "planted_on": "2025-09-17",
+      "harvest_on": "2025-12-01",
+      "qty_kg": 6600,
+      "costs_thb": 45000,
+      "income_thb": 102300,
+      "box": { "x": 0.08, "y": 0.12, "width": 0.38, "height": 0.32 },
+      "label": "Jasmine rice"
+    },
+    {
+      "id": "plot-cassava-1",
+      "crop": "cassava",
+      "area_rai": 8,
+      "planted_on": "2025-08-24",
+      "harvest_on": "2026-06-20",
+      "qty_kg": 26400,
+      "costs_thb": 28000,
+      "income_thb": 59400,
+      "box": { "x": 0.52, "y": 0.18, "width": 0.36, "height": 0.28 },
+      "label": "Cassava"
+    }
+  ],
+  "records": [
+    {
+      "id": "rec-sale-cassava",
+      "kind": "sale",
+      "date": "2025-06-25",
+      "crop": "cassava",
+      "quantity_kg": 32000,
+      "price_thb_per_kg": 2.25,
+      "amount_thb": 72000,
+      "counterparty": "ท้องถิ่น · Local buyer",
+      "notes": "Cassava sale (seed)",
+      "verified": false
+    },
+    {
+      "id": "rec-offer-rice",
+      "kind": "buyer_offer",
+      "date": "2025-11-20",
+      "crop": "jasmine_rice",
+      "quantity_kg": 6000,
+      "price_thb_per_kg": 14.2,
+      "amount_thb": 85200,
+      "counterparty": "สหกรณ์อุบล · Ubon co-op",
+      "notes": "Standing offer",
+      "verified": false
+    },
+    {
+      "id": "rec-exp-fert",
+      "kind": "expense",
+      "date": "2025-10-12",
+      "amount_thb": 4500,
+      "counterparty": "ร้านปุ๋ย",
+      "notes": "Harvest fertilizer",
+      "verified": false
+    },
+    {
+      "id": "rec-exp-fuel",
+      "kind": "expense",
+      "date": "2025-11-05",
+      "amount_thb": 1800,
+      "notes": "Fuel",
+      "verified": false
+    },
+    {
+      "id": "rec-loan-baac",
+      "kind": "loan",
+      "date": "2025-05-01",
+      "amount_thb": 45000,
+      "debt_thb": 45000,
+      "counterparty": "ธ.ก.ส. · BAAC",
+      "repayment_terms": "฿2,500 / month",
+      "notes": "Outstanding farm loan",
+      "verified": false
+    }
+  ],
+  "detect_disclaimer_th": "ฟาร์มตัวอย่างสมชาย — วิเคราะห์ไว้แล้ว",
+  "detect_disclaimer_en": "Demo Somchai — fields pre-analysed.",
+  "extract_disclaimer_th": "จำลองจากเอกสารตัวอย่าง — ยังไม่ยืนยัน จนกว่าคุณจะตรวจและยืนยัน",
+  "extract_disclaimer_en": "Demo extract from sample records — unverified until you confirm."
+}

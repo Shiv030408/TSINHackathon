@@ -1,122 +1,226 @@
+import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppIcon, type AppIconName } from '@/src/components/AppIcon';
 import { MicButton } from '@/src/components/MicButton';
-import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, fonts, spacing, tabBarLayout, touchTarget } from '@/src/theme';
+import { useLanguage } from '@/src/i18n/LanguageContext';
+import {
+  colors,
+  continuous,
+  fonts,
+  radius,
+  shadows,
+  spacing,
+  tabBarLayout,
+  touchTarget,
+} from '@/src/theme';
+
+/** True when native BlurView is usable (iOS / Expo Go); else translucent fill. */
+const useNativeBlur = Platform.OS === 'ios';
 
 function tabColor(color: unknown) {
   return typeof color === 'string' ? color : colors.tabInactive;
 }
 
-function TabLabel({ label, color }: { label: string; color: unknown }) {
+function TabLabel({
+  label,
+  color,
+  focused,
+}: {
+  label: string;
+  color: unknown;
+  focused: boolean;
+}) {
   return (
     <Text
+      numberOfLines={1}
       style={{
         color: tabColor(color),
-        fontSize: 11,
-        fontFamily: fonts.sansSemi,
+        fontSize: 10,
+        lineHeight: 12,
+        fontFamily: focused ? fonts.sansSemi : fonts.sansMedium,
         marginTop: 2,
+        letterSpacing: focused ? -0.2 : 0.05,
       }}>
       {label}
     </Text>
   );
 }
 
-function TabIcon({ emoji, color }: { emoji: string; color: unknown }) {
+/**
+ * Filled SF Symbols (HIG tab-bars) + soft pill when selected so the active
+ * tab reads clearly on the floating dock.
+ */
+function TabIcon({
+  name,
+  color,
+  focused,
+}: {
+  name: AppIconName;
+  color: unknown;
+  focused: boolean;
+}) {
   return (
-    <Text style={{ color: tabColor(color), fontSize: 18, lineHeight: 22 }}>{emoji}</Text>
+    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+      <AppIcon name={name} color={tabColor(color)} size={22} />
+    </View>
   );
 }
 
+function GlassDockBackground() {
+  const radiusPx = radius.xl + 6;
+  if (useNativeBlur) {
+    return (
+      <View style={[styles.glassClip, { borderRadius: radiusPx }]}>
+        <BlurView intensity={48} tint="light" style={StyleSheet.absoluteFill} />
+        <View
+          pointerEvents="none"
+          style={[styles.glassSheen, { borderRadius: radiusPx }]}
+        />
+      </View>
+    );
+  }
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.glassFallback,
+        {
+          borderRadius: radiusPx,
+          backgroundColor:
+            Platform.OS === 'android'
+              ? colors.glassFillAndroid
+              : colors.glassFill,
+        },
+      ]}
+    />
+  );
+}
+
+/**
+ * Floating pill tab dock — truly centered (layout width, not window alone),
+ * liquid-glass fill (BlurView when available), side insets kept.
+ * Mic FAB clearance tracks `tabBarOccupiedHeight` via `fabBottomForInset`.
+ */
 function TabNavigator() {
-  // Safe even if a parent layout briefly mounts tabs outside LanguageProvider.
   const { t } = useLanguage();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const [shellWidth, setShellWidth] = useState(windowWidth);
+  const bottomInset = Math.max(insets.bottom, tabBarLayout.minBottomInset);
+  const dockBottom = bottomInset + tabBarLayout.floatMargin;
+  // Measure the tab shell so the pill centers in the real container (web
+  // max-width / nested views can diverge from windowWidth).
+  const dockWidth = Math.max(0, shellWidth - tabBarLayout.floatInset * 2);
+  const dockLeft = Math.max(
+    0,
+    Math.round((shellWidth - dockWidth) / 2),
+  );
+
+  const onShellLayout = useCallback((e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0) setShellWidth(w);
+  }, []);
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={onShellLayout}>
       <Tabs
+        // Zero all insets — we own float margin + horizontal centering.
+        safeAreaInsets={{ top: 0, right: 0, bottom: 0, left: 0 }}
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.tabInactive,
-          headerStyle: {
-            backgroundColor: colors.atmosphereTop,
-            shadowColor: 'transparent',
-            elevation: 0,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: colors.borderSoft,
-          },
-          headerTitleStyle: {
-            color: colors.text,
-            fontFamily: fonts.display,
-            fontSize: 18,
-          },
-          headerTitleContainerStyle: {
-            // Leave room for the compact language chips on the right.
-            maxWidth: '58%',
-          },
-          headerRight: () => <LanguageToggle />,
+          tabBarLabelPosition: 'below-icon',
+          tabBarHideOnKeyboard: true,
+          // BrandHeader + ScreenTopBar live in each screen — nav header
+          // double-pads with safe area and leaves an empty band under the title.
+          headerShown: false,
+          tabBarBackground: () => <GlassDockBackground />,
           tabBarStyle: {
-            backgroundColor: colors.bgElevated,
-            borderTopColor: colors.borderSoft,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            height:
-              Platform.OS === 'ios'
-                ? tabBarLayout.heightIos
-                : tabBarLayout.heightAndroid,
+            position: 'absolute',
+            // Center via left = (shell − width) / 2 — equal side insets.
+            left: dockLeft,
+            right: 'auto' as const,
+            width: dockWidth,
+            bottom: dockBottom,
+            height: tabBarLayout.contentHeight,
             paddingTop: spacing.xs,
-            paddingBottom: Platform.OS === 'ios' ? spacing.lg : spacing.sm,
-            ...Platform.select({
-              ios: {
-                shadowColor: colors.primary,
-                shadowOpacity: 0.06,
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: -2 },
-              },
-              android: { elevation: 8 },
-              default: {},
-            }),
+            paddingBottom: spacing.xs,
+            borderRadius: radius.xl + 6,
+            ...continuous,
+            overflow: 'hidden',
+            borderTopWidth: 0,
+            borderWidth: StyleSheet.hairlineWidth * 2,
+            borderColor: colors.glassBorder,
+            // Transparent so BlurView / glass fill shows through.
+            backgroundColor: 'transparent',
+            ...shadows.dock,
           },
           tabBarItemStyle: {
             minHeight: touchTarget,
+            paddingTop: 0,
           },
         }}>
         <Tabs.Screen
           name="index"
           options={{
             title: t.tabs.home,
-            tabBarLabel: ({ color }) => <TabLabel label={t.tabs.home} color={color} />,
-            tabBarIcon: ({ color }) => <TabIcon emoji="🏠" color={color} />,
+            tabBarLabel: ({ color, focused }) => (
+              <TabLabel label={t.tabs.home} color={color} focused={focused} />
+            ),
+            tabBarIcon: ({ color, focused }) => (
+              <TabIcon name="home" color={color} focused={focused} />
+            ),
           }}
         />
         <Tabs.Screen
           name="harvest"
           options={{
             title: t.tabs.harvest,
-            tabBarLabel: ({ color }) => (
-              <TabLabel label={t.tabs.harvest} color={color} />
+            tabBarLabel: ({ color, focused }) => (
+              <TabLabel label={t.tabs.harvest} color={color} focused={focused} />
             ),
-            tabBarIcon: ({ color }) => <TabIcon emoji="🌾" color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <TabIcon name="harvest" color={color} focused={focused} />
+            ),
           }}
         />
         <Tabs.Screen
           name="fairprice"
           options={{
             title: t.tabs.fairprice,
-            tabBarLabel: ({ color }) => (
-              <TabLabel label={t.tabs.fairprice} color={color} />
+            tabBarLabel: ({ color, focused }) => (
+              <TabLabel
+                label={t.tabs.fairprice}
+                color={color}
+                focused={focused}
+              />
             ),
-            tabBarIcon: ({ color }) => <TabIcon emoji="⚖️" color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <TabIcon name="fairprice" color={color} focused={focused} />
+            ),
           }}
         />
         <Tabs.Screen
           name="assets"
           options={{
             title: t.tabs.assets,
-            tabBarLabel: ({ color }) => (
-              <TabLabel label={t.tabs.assets} color={color} />
+            tabBarLabel: ({ color, focused }) => (
+              <TabLabel label={t.tabs.assets} color={color} focused={focused} />
             ),
-            tabBarIcon: ({ color }) => <TabIcon emoji="📦" color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <TabIcon name="assets" color={color} focused={focused} />
+            ),
           }}
         />
       </Tabs>
@@ -131,4 +235,31 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  glassClip: {
+    ...StyleSheet.absoluteFill,
+    overflow: 'hidden',
+    backgroundColor: colors.glassFill,
+  },
+  glassSheen: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassHighlight,
+    backgroundColor: 'transparent',
+  },
+  glassFallback: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassHighlight,
+  },
+  iconWrap: {
+    minWidth: 48,
+    height: 26,
+    paddingHorizontal: 10,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconWrapActive: {
+    backgroundColor: colors.primarySoft,
+  },
 });

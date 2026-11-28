@@ -3,24 +3,49 @@
  * bundled via require so screens work offline before the API is up.
  */
 
+import {
+  demoDetectParcelsResponse,
+  demoExtractRecordsResponse,
+} from '../onboarding/demoFarm';
 import type {
   AffordabilityResult,
   AgentChatResponse,
   AgentVoiceResponse,
+  AnalyseOfferRequest,
+  AnalyseOfferResponse,
   AssetOverview,
+  CashShortfallResponse,
+  DetectParcelsResponse,
+  ExtractedRecordItem,
+  ExtractRecordsResponse,
   FairPriceRequest,
   FairPriceResult,
   FarmerSummary,
+  HarvestIncomeRequest,
+  HarvestIncomeResponse,
   HarvestPrediction,
   HealthResponse,
   InsightsResponse,
+  MarketPricesResponse,
+  OrganiseHistoryResponse,
 } from '../types';
 
 const USE_MOCKS =
   (process.env.EXPO_PUBLIC_USE_MOCKS ?? 'false').toLowerCase() === 'true';
 
+/**
+ * Demo extract theatre — satellite/records “AI” returns the Somchai fixture
+ * (shared/mock/demo-farm-onboarding.json), not live OCR. Default on for demos.
+ * Set EXPO_PUBLIC_DEMO_FIXTURE=false to call the real API endpoints.
+ */
+const USE_DEMO_FIXTURE =
+  (process.env.EXPO_PUBLIC_DEMO_FIXTURE ?? 'true').toLowerCase() !== 'false';
+
+/** Public Render API — used when EXPO_PUBLIC_API_URL is unset. */
+const DEFAULT_API_URL = 'https://harvestlens-api-3rqn.onrender.com';
+
 const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000'
+  process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL
 ).replace(/\/$/, '');
 
 // Metro can require JSON from outside app/ if watched — keep copies under src/api/mocks
@@ -36,6 +61,41 @@ const mocks = {
   chat: require('../../../shared/mock/agent-chat.json') as AgentChatResponse,
   voice: require('../../../shared/mock/agent-voice.json') as AgentVoiceResponse,
 };
+
+/** Bundled demo seed — paint Home instantly; never wait on Render cold start. */
+const seedShortfall: CashShortfallResponse = {
+  cash_on_hand_thb: mocks.summary.cash_on_hand_thb,
+  savings_thb: mocks.summary.savings_thb,
+  debt_thb: mocks.summary.debt_thb,
+  liquid_thb: mocks.summary.cash_on_hand_thb + mocks.summary.savings_thb,
+  next_expense: {
+    due_date: '2026-02-15',
+    label_th: 'ค่าเทอม',
+    label_en: 'School fees',
+    amount_thb: 18000,
+  },
+  shortfall_vs_next_expense_thb: 0,
+  lowest_balance_month: '2025-12',
+  lowest_balance_thb: 5000,
+  projected_shortfall_thb: 0,
+  suggested_monthly_saving_thb: mocks.insights.suggested_monthly_saving_thb,
+  summary_th: 'เงินสดสภาพคล่อง ฿23,200 — ค่าเทอม ก.พ. ฿18,000 ยังพอจ่ายได้',
+  summary_en:
+    'Liquid now ฿23,200 — February school fees ฿18,000 are covered from cash + savings.',
+  source_note_th: 'จาก seed / mock',
+  source_note_en: 'From local seed / mock',
+};
+
+export const seedData = {
+  summary: mocks.summary,
+  assets: mocks.assets,
+  insights: { ...mocks.insights, source: 'cached' as const },
+  shortfall: seedShortfall,
+  harvest: mocks.harvest,
+};
+
+/** Home / dashboard fetches abort after this so a cold Render never hangs the UI. */
+export const HOME_FETCH_TIMEOUT_MS = 6_000;
 
 export class ApiError extends Error {
   status: number;
@@ -68,19 +128,39 @@ async function readErrorDetail(res: Response): Promise<string | undefined> {
   return undefined;
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    throw new ApiError(res.status, path, await readErrorDetail(res));
+type FetchOpts = RequestInit & { timeoutMs?: number };
+
+async function apiFetch<T>(path: string, init?: FetchOpts): Promise<T> {
+  const timeoutMs = init?.timeoutMs ?? HOME_FETCH_TIMEOUT_MS;
+  const { timeoutMs: _drop, signal: outerSignal, ...rest } = init ?? {};
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const onOuterAbort = () => ctrl.abort();
+  outerSignal?.addEventListener('abort', onOuterAbort);
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      ...rest,
+      signal: ctrl.signal,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(rest.headers ?? {}),
+      },
+    });
+    if (!res.ok) {
+      throw new ApiError(res.status, path, await readErrorDetail(res));
+    }
+    return (await res.json()) as T;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new ApiError(504, path, 'Request timed out');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    outerSignal?.removeEventListener('abort', onOuterAbort);
   }
-  return (await res.json()) as T;
 }
 
 export const client = {
@@ -102,14 +182,54 @@ export const client = {
     return apiFetch(`/harvest/${farmerId}`);
   },
 
+  async calcHarvestIncome(body: HarvestIncomeRequest): Promise<HarvestIncomeResponse> {
+    return apiFetch('/harvest/income-calc', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
   async getAssets(farmerId = 'demo-somchai'): Promise<AssetOverview> {
     if (USE_MOCKS) return mocks.assets;
     return apiFetch(`/assets/${farmerId}`);
   },
 
+  async getShortfall(farmerId = 'demo-somchai'): Promise<CashShortfallResponse> {
+    if (USE_MOCKS) return seedData.shortfall;
+    return apiFetch(`/assets/${farmerId}/shortfall`);
+  },
+
   async compareFairPrice(body: FairPriceRequest): Promise<FairPriceResult> {
     if (USE_MOCKS) return mocks.fairprice;
     return apiFetch('/fairprice/compare', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  async getMarketPrices(opts?: {
+    crop?: string;
+    limit?: number;
+    refresh?: boolean;
+  }): Promise<MarketPricesResponse> {
+    if (USE_MOCKS) {
+      return {
+        quotes: [],
+        refreshed: false,
+        disclaimer_th: 'ราคาอ้างอิงจาก NABC ไม่ใช่การรับประกันข้อเสนอจากผู้ซื้อรายใด',
+        disclaimer_en: 'NABC reference prices are not a guaranteed buyer offer.',
+      };
+    }
+    const q = new URLSearchParams();
+    if (opts?.crop) q.set('crop', opts.crop);
+    if (opts?.limit != null) q.set('limit', String(opts.limit));
+    if (opts?.refresh) q.set('refresh', 'true');
+    const qs = q.toString();
+    return apiFetch(`/fairprice/market-prices${qs ? `?${qs}` : ''}`);
+  },
+
+  async analyseOffer(body: AnalyseOfferRequest): Promise<AnalyseOfferResponse> {
+    return apiFetch('/fairprice/analyse-offer', {
       method: 'POST',
       body: JSON.stringify(body),
     });
@@ -180,6 +300,77 @@ export const client = {
     }
     return (await res.json()) as AgentVoiceResponse;
   },
+
+  /** Satellite field boxes — demo fixture by default (Somchai); optional live Gemini. */
+  async detectParcels(file: {
+    uri: string;
+    name?: string;
+    type?: string;
+  }): Promise<DetectParcelsResponse> {
+    if (USE_MOCKS || USE_DEMO_FIXTURE) {
+      return demoDetectParcelsResponse();
+    }
+    try {
+      const form = new FormData();
+      form.append('file', {
+        uri: file.uri,
+        name: file.name ?? 'satellite.jpg',
+        type: file.type ?? 'image/jpeg',
+      } as unknown as Blob);
+      const res = await fetch(`${API_URL}/onboarding/detect-parcels`, {
+        method: 'POST',
+        body: form,
+      });
+      if (!res.ok) {
+        // Never hard-fail the demo path — canned Somchai parcels.
+        return demoDetectParcelsResponse();
+      }
+      return (await res.json()) as DetectParcelsResponse;
+    } catch {
+      return demoDetectParcelsResponse();
+    }
+  },
+
+  /** Record extract — demo fixture by default; always verified:false until confirm. */
+  async extractRecords(
+    files: { uri: string; name?: string; type?: string }[],
+    hint?: string,
+  ): Promise<ExtractRecordsResponse> {
+    if (USE_MOCKS || USE_DEMO_FIXTURE) {
+      return demoExtractRecordsResponse();
+    }
+    try {
+      const form = new FormData();
+      if (hint) form.append('hint', hint);
+      for (const f of files) {
+        form.append('files', {
+          uri: f.uri,
+          name: f.name ?? 'record.jpg',
+          type: f.type ?? 'image/jpeg',
+        } as unknown as Blob);
+      }
+      const res = await fetch(`${API_URL}/onboarding/extract-records`, {
+        method: 'POST',
+        body: form,
+      });
+      if (!res.ok) {
+        // Never hard-fail the demo path — Somchai sales/expenses/loans fixture.
+        return demoExtractRecordsResponse();
+      }
+      return (await res.json()) as ExtractRecordsResponse;
+    } catch {
+      return demoExtractRecordsResponse();
+    }
+  },
+
+  async organiseHistory(
+    records: ExtractedRecordItem[],
+  ): Promise<OrganiseHistoryResponse> {
+    return apiFetch('/onboarding/organise-history', {
+      method: 'POST',
+      body: JSON.stringify({ records }),
+    });
+  },
 };
 
-export { USE_MOCKS, API_URL };
+export { USE_MOCKS, USE_DEMO_FIXTURE, API_URL };

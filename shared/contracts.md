@@ -7,7 +7,7 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | Table | Key fields |
 |---|---|
 | `farmers` | id, name, province, household_size, cash_on_hand_thb, savings_thb, debt_thb |
-| `plots` | id, farmer_id, crop (`jasmine_rice` \| `cassava` \| `sugarcane`), area_rai, planted_on, condition (`good` \| `average` \| `poor`) |
+| `plots` | id, farmer_id, crop (`jasmine_rice` \| `cassava` \| `sugarcane` \| `maize` \| `rubber` \| `oil_palm` \| `pineapple`), area_rai, planted_on, condition (`good` \| `average` \| `poor`) |
 | `assets` | id, farmer_id, type (`land` \| `equipment` \| `livestock` \| `crop`), name, quantity, unit_value_thb, purchase_year, useful_life_years |
 | `transactions` | id, farmer_id, date, kind (`income` \| `expense`), category, amount_thb, recurring (`none` \| `monthly` \| `yearly`) |
 | `market_prices` | crop, date, price_thb_per_kg (90 days of history + 60 days of mocked forecast) |
@@ -22,12 +22,19 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number }` |
 | `GET /farmers/{id}/summary` | T1 | farmer profile + cash, savings, debt |
 | `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
+| `POST /harvest/income-calc` | T3 | `HarvestIncomeResponse` — farmer-entered qty × price (optional NABC price) |
 | `GET /assets/{id}` | T3 | `AssetOverview` |
+| `GET /assets/{id}/shortfall` | T3 | `CashShortfallResponse` — deterministic liquid vs expenses |
 | `POST /fairprice/compare` | T4 | `FairPriceResult` |
+| `GET /fairprice/market-prices` | T4 | `MarketPricesResponse` — NABC farm-gate quotes (`?crop=&limit=&refresh=`) |
+| `POST /fairprice/analyse-offer` | T4 | `AnalyseOfferResponse` — deterministic single-offer net + NABC reference |
 | `GET /insights/{id}` | T2 | `InsightsResponse` |
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
 | `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing / empty reply, 504 on timeout) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
 | `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — same LLM key rules as chat |
+| `POST /onboarding/detect-parcels` | T1 | Multipart `file` (satellite image) → `DetectParcelsResponse` via Gemini vision (`GEMINI_API_KEY`). Normalized 0–1 boxes only; farmer labels crops in-app. Template boxes when key missing / failure. |
+| `POST /onboarding/extract-records` | T1 | Multipart `files` (images) + optional `hint` → `ExtractRecordsResponse` via Gemini vision (`GEMINI_API_KEY`). Always `verified: false`. Empty template fallback when key missing. |
+| `POST /onboarding/organise-history` | T1 | `{ records: ExtractedRecordItem[] }` → rolled-up `FinancialHistorySummary` (sums only; no invented prices) |
 
 ## User data (write) endpoints
 
@@ -79,6 +86,28 @@ type AssetOverview = {
   net_worth_thb: number;  // total assets + cash + savings - debt
 };
 
+type HarvestIncomeRequest = {
+  crop: string; quantity_kg: number; price_thb_per_kg?: number;
+};
+
+type HarvestIncomeResponse = {
+  crop: string; quantity_kg: number; price_thb_per_kg: number; income_thb: number;
+  price_source: "farmer" | "nabc";
+  price_date?: string;
+  reference_low_thb_per_kg?: number; reference_high_thb_per_kg?: number;
+  disclaimer_th: string; disclaimer_en: string;
+};
+
+type CashShortfallResponse = {
+  cash_on_hand_thb: number; savings_thb: number; debt_thb: number; liquid_thb: number;
+  next_expense?: { due_date: string; label_th: string; label_en: string; amount_thb: number };
+  shortfall_vs_next_expense_thb: number;
+  lowest_balance_month?: string; lowest_balance_thb?: number;
+  projected_shortfall_thb: number; suggested_monthly_saving_thb: number;
+  summary_th: string; summary_en: string;
+  source_note_th: string; source_note_en: string;
+};
+
 type FairPriceRequest = {
   crop: string; quantity_kg: number;
   transport_cost_per_km_thb?: number;   // default 12
@@ -106,6 +135,49 @@ type FairPriceResult = {
   summary_en?: string;                    // UI prefers this when lang=en
 };
 
+/** Published NABC farm-gate / market quote — never invented. */
+type MarketPriceQuote = {
+  crop?: string;
+  product: string;
+  product_name_th: string; product_name_en: string;
+  market_th: string; market_en: string;
+  province_th: string; province_en: string;
+  price_thb_per_kg?: number;
+  low_thb_per_kg?: number; high_thb_per_kg?: number;
+  price_raw: number; unit_raw: string; unit: string;
+  date: string;  // YYYY-MM-DD
+  n_markets?: number;
+  source: string; source_url: string;
+  period: string;  // daily | weekly | monthly
+};
+
+type MarketPricesResponse = {
+  quotes: MarketPriceQuote[];
+  refreshed: boolean;
+  disclaimer_th: string; disclaimer_en: string;
+};
+
+type AnalyseOfferRequest = {
+  crop: string; quantity_kg: number; offer_thb_per_kg: number;
+  transport_thb?: number; distance_km?: number;
+  transport_cost_per_km_thb?: number; truck_capacity_kg?: number; round_trip?: boolean;
+  commission_pct?: number; fixed_fees_thb?: number; quality_deduction_pct?: number;
+  days_to_payment?: number; grade_label?: string; payment_terms?: string;
+};
+
+type AnalyseOfferResponse = {
+  crop: string; quantity_kg: number; offer_thb_per_kg: number;
+  gross_thb: number; transport_thb: number; commission_thb: number;
+  fixed_fees_thb: number; quality_deduction_thb: number; payment_delay_cost_thb: number;
+  net_thb: number; net_thb_per_kg: number; days_to_payment: number;
+  grade_label?: string; payment_terms?: string;
+  reference_thb_per_kg?: number; reference_date?: string; reference_source?: string;
+  reference_low_thb_per_kg?: number; reference_high_thb_per_kg?: number;
+  vs_reference_thb_per_kg?: number; vs_reference_net_thb_per_kg?: number;
+  disclaimer_th: string; disclaimer_en: string;
+  explanation_th: string; explanation_en: string;
+};
+
 type InsightCard = {
   id: string;
   type: "sell_timing" | "savings" | "affordability" | "upcoming_expense" | "cashflow_warning";
@@ -130,5 +202,61 @@ type AffordabilityResult = {
   verdict: "yes" | "wait" | "no";
   best_month_to_buy?: string;
   reasoning_th: string; reasoning_en: string;
+};
+
+type ExtractedRecordItem = {
+  id: string;
+  kind: "sale" | "buyer_offer" | "expense" | "loan";
+  date?: string;            // YYYY-MM-DD
+  crop?: string;
+  quantity_kg?: number;
+  price_thb_per_kg?: number;
+  amount_thb?: number;      // integer THB
+  counterparty?: string;
+  repayment_terms?: string;
+  debt_thb?: number;
+  notes?: string;
+  verified: boolean;        // false until farmer confirms — never treat as fact
+  source_image?: string;
+};
+
+type FinancialHistorySummary = {
+  total_sales_thb: number;
+  total_expenses_thb: number;
+  total_debt_thb: number;
+  sale_count: number;
+  expense_count: number;
+  loan_count: number;
+  offer_count: number;
+};
+
+type ExtractRecordsResponse = {
+  records: ExtractedRecordItem[];
+  history: FinancialHistorySummary;
+  source: "gemini" | "fallback";
+  verified: false;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
+/** Normalized 0–1 box on the satellite image (top-left origin). */
+type ParcelBoxNorm = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+type DetectedParcel = {
+  id: string;
+  box: ParcelBoxNorm;
+  confidence?: number | null;
+};
+
+type DetectParcelsResponse = {
+  parcels: DetectedParcel[];
+  source: "gemini" | "fallback";
+  disclaimer_th: string;
+  disclaimer_en: string;
 };
 ```

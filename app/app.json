@@ -9,7 +9,11 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "HarvestLens needs the microphone so you can ask questions by voice.",
+        "NSPhotoLibraryUsageDescription": "HarvestLens needs Photos to upload your satellite farm screenshot and receipts."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -32,13 +36,19 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#E8F0E4"
+          "backgroundColor": "#F1F4EF"
         }
       ],
       [
         "expo-audio",
         {
           "microphonePermission": "HarvestLens needs the microphone so you can ask questions by voice."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "HarvestLens needs Photos to upload your satellite farm screenshot and receipts."
         }
       ]
     ],

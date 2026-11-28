@@ -21,7 +21,10 @@ from app.models import FarmerSummary
 router = APIRouter(tags=["userdata"])
 
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-Crop = Literal["jasmine_rice", "cassava", "sugarcane"]
+# Every crop the harvest service can forecast (services/harvest.py KNOWN_CROPS).
+Crop = Literal[
+    "jasmine_rice", "cassava", "sugarcane", "maize", "pineapple", "rubber", "oil_palm"
+]
 
 
 # --- request models -------------------------------------------------------

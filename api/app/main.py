@@ -7,7 +7,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import llm
 from app.models import HealthResponse
-from app.routers import assets, fairprice, farmers, harvest, insights, userdata, voice
+from app.routers import (
+    assets,
+    fairprice,
+    farmers,
+    harvest,
+    insights,
+    onboarding,
+    userdata,
+    voice,
+)
 
 app = FastAPI(title="HarvestLens API", version="0.1.0")
 
@@ -25,6 +34,7 @@ app.include_router(harvest.router)
 app.include_router(assets.router)
 app.include_router(fairprice.router)
 app.include_router(insights.router)
+app.include_router(onboarding.router)
 app.include_router(voice.router)
 app.include_router(userdata.router)
 

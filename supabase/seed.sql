@@ -24,22 +24,24 @@ insert into assets (id, farmer_id, type, name, quantity, unit_value_thb, purchas
 insert into assets (id, farmer_id, type, name, quantity, unit_value_thb, purchase_year, useful_life_years) values ('asset-crop-1', 'demo-somchai', 'crop', 'ข้าวในนา (คาดการณ์)', 6000, 12, 2025, 1);
 
 -- transactions
-insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-0', 'demo-somchai', '2025-06-05', 'expense', 'household', 4500, 'monthly');
+-- household (12,344/month) = NSO Household Socio-Economic Survey 2024, Northeast:
+-- consumption 15,667 minus transport & communication 3,323 (fuel is its own line).
+insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-0', 'demo-somchai', '2025-06-05', 'expense', 'household', 12344, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-fuel-0', 'demo-somchai', '2025-06-12', 'expense', 'fuel', 1800, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-loan-0', 'demo-somchai', '2025-06-20', 'expense', 'loan_repayment', 2500, 'monthly');
-insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-1', 'demo-somchai', '2025-07-05', 'expense', 'household', 4500, 'monthly');
+insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-1', 'demo-somchai', '2025-07-05', 'expense', 'household', 12344, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-fuel-1', 'demo-somchai', '2025-07-12', 'expense', 'fuel', 1800, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-loan-1', 'demo-somchai', '2025-07-20', 'expense', 'loan_repayment', 2500, 'monthly');
-insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-2', 'demo-somchai', '2025-08-05', 'expense', 'household', 4500, 'monthly');
+insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-2', 'demo-somchai', '2025-08-05', 'expense', 'household', 12344, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-fuel-2', 'demo-somchai', '2025-08-12', 'expense', 'fuel', 1800, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-loan-2', 'demo-somchai', '2025-08-20', 'expense', 'loan_repayment', 2500, 'monthly');
-insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-3', 'demo-somchai', '2025-09-05', 'expense', 'household', 4500, 'monthly');
+insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-3', 'demo-somchai', '2025-09-05', 'expense', 'household', 12344, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-fuel-3', 'demo-somchai', '2025-09-12', 'expense', 'fuel', 1800, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-loan-3', 'demo-somchai', '2025-09-20', 'expense', 'loan_repayment', 2500, 'monthly');
-insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-4', 'demo-somchai', '2025-10-05', 'expense', 'household', 4500, 'monthly');
+insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-4', 'demo-somchai', '2025-10-05', 'expense', 'household', 12344, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-fuel-4', 'demo-somchai', '2025-10-12', 'expense', 'fuel', 1800, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-loan-4', 'demo-somchai', '2025-10-20', 'expense', 'loan_repayment', 2500, 'monthly');
-insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-5', 'demo-somchai', '2025-11-05', 'expense', 'household', 4500, 'monthly');
+insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-food-5', 'demo-somchai', '2025-11-05', 'expense', 'household', 12344, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-fuel-5', 'demo-somchai', '2025-11-12', 'expense', 'fuel', 1800, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-loan-5', 'demo-somchai', '2025-11-20', 'expense', 'loan_repayment', 2500, 'monthly');
 insert into transactions (id, farmer_id, date, kind, category, amount_thb, recurring) values ('txn-fert-1', 'demo-somchai', '2025-09-20', 'expense', 'fertiliser', 12000, 'none');

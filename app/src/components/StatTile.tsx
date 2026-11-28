@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, radius, shadows, spacing, typography } from '../theme';
+import { colors, continuous, fonts, radius, shadows, spacing, typography } from '../theme';
 import { Money } from './Money';
 
 type Props = {
@@ -8,11 +8,12 @@ type Props = {
   amount: number;
 };
 
+/** Compact finance tile — large tabular money, quiet label. */
 export function StatTile({ label, amount }: Props) {
   return (
     <View style={styles.tile} accessibilityRole="summary">
       <Text style={styles.label}>{label}</Text>
-      <Money amount={amount} style={styles.amount} />
+      <Money amount={amount} fit style={styles.amount} />
     </View>
   );
 }
@@ -20,23 +21,32 @@ export function StatTile({ label, amount }: Props) {
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
+    minWidth: 0,
     minHeight: 88,
     backgroundColor: colors.bgElevated,
-    borderRadius: radius.lg,
-    padding: spacing.md,
+    borderRadius: radius.xl,
+    ...continuous,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
     gap: spacing.xs,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
+    justifyContent: 'space-between',
+    overflow: 'hidden',
     ...shadows.soft,
   },
   label: {
-    ...typography.label,
-    color: colors.text,
-    opacity: 0.72,
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontSize: 13,
+    letterSpacing: -0.08,
+    textTransform: 'none',
   },
   amount: {
     fontFamily: fonts.money,
     fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.2,
     color: colors.primary,
   },
 });

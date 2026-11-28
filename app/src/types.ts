@@ -12,6 +12,25 @@ export type HarvestPrediction = {
   explanation_en?: string;
 };
 
+export type HarvestIncomeRequest = {
+  crop: string;
+  quantity_kg: number;
+  price_thb_per_kg?: number;
+};
+
+export type HarvestIncomeResponse = {
+  crop: string;
+  quantity_kg: number;
+  price_thb_per_kg: number;
+  income_thb: number;
+  price_source: 'farmer' | 'nabc';
+  price_date?: string;
+  reference_low_thb_per_kg?: number;
+  reference_high_thb_per_kg?: number;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
 export type AssetOverview = {
   total_value_thb: number;
   by_type: {
@@ -29,6 +48,28 @@ export type AssetOverview = {
     note_en?: string;
   }[];
   net_worth_thb: number;
+};
+
+export type CashShortfallResponse = {
+  cash_on_hand_thb: number;
+  savings_thb: number;
+  debt_thb: number;
+  liquid_thb: number;
+  next_expense?: {
+    due_date: string;
+    label_th: string;
+    label_en: string;
+    amount_thb: number;
+  };
+  shortfall_vs_next_expense_thb: number;
+  lowest_balance_month?: string;
+  lowest_balance_thb?: number;
+  projected_shortfall_thb: number;
+  suggested_monthly_saving_thb: number;
+  summary_th: string;
+  summary_en: string;
+  source_note_th: string;
+  source_note_en: string;
 };
 
 export type FairPriceRequest = {
@@ -64,6 +105,80 @@ export type FairPriceResult = {
   extra_vs_highest_headline_thb: number;
   summary_th: string;
   summary_en?: string;
+};
+
+export type MarketPriceQuote = {
+  crop?: string;
+  product: string;
+  product_name_th: string;
+  product_name_en: string;
+  market_th: string;
+  market_en: string;
+  province_th: string;
+  province_en: string;
+  price_thb_per_kg?: number;
+  low_thb_per_kg?: number;
+  high_thb_per_kg?: number;
+  price_raw: number;
+  unit_raw: string;
+  unit: string;
+  date: string;
+  n_markets?: number;
+  source: string;
+  source_url: string;
+  period: string;
+};
+
+export type MarketPricesResponse = {
+  quotes: MarketPriceQuote[];
+  refreshed: boolean;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
+export type AnalyseOfferRequest = {
+  crop: string;
+  quantity_kg: number;
+  offer_thb_per_kg: number;
+  transport_thb?: number;
+  distance_km?: number;
+  transport_cost_per_km_thb?: number;
+  truck_capacity_kg?: number;
+  round_trip?: boolean;
+  commission_pct?: number;
+  fixed_fees_thb?: number;
+  quality_deduction_pct?: number;
+  days_to_payment?: number;
+  grade_label?: string;
+  payment_terms?: string;
+};
+
+export type AnalyseOfferResponse = {
+  crop: string;
+  quantity_kg: number;
+  offer_thb_per_kg: number;
+  gross_thb: number;
+  transport_thb: number;
+  commission_thb: number;
+  fixed_fees_thb: number;
+  quality_deduction_thb: number;
+  payment_delay_cost_thb: number;
+  net_thb: number;
+  net_thb_per_kg: number;
+  days_to_payment: number;
+  grade_label?: string;
+  payment_terms?: string;
+  reference_thb_per_kg?: number;
+  reference_date?: string;
+  reference_source?: string;
+  reference_low_thb_per_kg?: number;
+  reference_high_thb_per_kg?: number;
+  vs_reference_thb_per_kg?: number;
+  vs_reference_net_thb_per_kg?: number;
+  disclaimer_th: string;
+  disclaimer_en: string;
+  explanation_th: string;
+  explanation_en: string;
 };
 
 export type InsightCard = {
@@ -132,3 +247,66 @@ export type AgentVoiceResponse = {
 };
 
 export type HealthResponse = { ok: boolean; llm_configured?: boolean };
+
+export type ExtractedRecordItem = {
+  id: string;
+  kind: 'sale' | 'buyer_offer' | 'expense' | 'loan';
+  date?: string | null;
+  crop?: string | null;
+  quantity_kg?: number | null;
+  price_thb_per_kg?: number | null;
+  amount_thb?: number | null;
+  counterparty?: string | null;
+  repayment_terms?: string | null;
+  debt_thb?: number | null;
+  notes?: string | null;
+  verified: boolean;
+  source_image?: string | null;
+};
+
+export type FinancialHistorySummary = {
+  total_sales_thb: number;
+  total_expenses_thb: number;
+  total_debt_thb: number;
+  sale_count: number;
+  expense_count: number;
+  loan_count: number;
+  offer_count: number;
+};
+
+export type ExtractRecordsResponse = {
+  records: ExtractedRecordItem[];
+  history: FinancialHistorySummary;
+  source: 'gemini' | 'fallback';
+  verified: boolean;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
+export type OrganiseHistoryResponse = {
+  history: FinancialHistorySummary;
+  verified: boolean;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
+/** Normalized 0–1 box on the satellite image (top-left origin). */
+export type ParcelBoxNorm = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type DetectedParcel = {
+  id: string;
+  box: ParcelBoxNorm;
+  confidence?: number | null;
+};
+
+export type DetectParcelsResponse = {
+  parcels: DetectedParcel[];
+  source: 'gemini' | 'fallback';
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
