@@ -64,9 +64,14 @@ export const colors = {
   heroGreen: '#1B4332',
   heroGreenDeep: '#0F2B20',
 
-  /** Liquid-glass approximation for bars (iOS) */
-  glassFill: 'rgba(255, 255, 255, 0.82)',
-  glassBorder: 'rgba(255, 255, 255, 0.55)',
+  /**
+   * Liquid-glass / frosted dock (functional layer only).
+   * Regular-ish fill (~72% white) + highlight rim; Android uses elevated opaque.
+   */
+  glassFill: 'rgba(255, 255, 255, 0.72)',
+  glassFillAndroid: 'rgba(255, 255, 255, 0.94)',
+  glassBorder: 'rgba(255, 255, 255, 0.65)',
+  glassHighlight: 'rgba(255, 255, 255, 0.9)',
 } as const;
 
 /** 8-point grid (also allows 4pt half-steps). */
@@ -175,13 +180,13 @@ export const shadows = {
     shadowOffset: { width: 0, height: 3 },
     elevation: 1,
   },
-  /** Floating tab dock — soft lift above the home indicator. */
+  /** Floating glass tab dock — soft lift + edge definition. */
   dock: {
     shadowColor: '#0F2B20',
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 10,
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
   },
 } as const;
 
@@ -220,7 +225,7 @@ export const tabBarLayout = {
 } as const;
 
 /** Clear air between dock top and FAB bottom edge (Assets must stay tappable). */
-export const FAB_TAB_GAP = 28;
+export const FAB_TAB_GAP = 36;
 
 /** Mic FAB diameter — used for scroll clearance math. */
 export const FAB_SIZE = 56;
