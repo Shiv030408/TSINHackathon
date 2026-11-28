@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { client } from '@/src/api/client';
+import { Monogram } from '@/src/components/AppIcon';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
@@ -24,10 +25,10 @@ type Range = HarvestPrediction['yield_kg'];
 
 type Lang = 'en' | 'th';
 
-const CROP: Record<string, { icon: string; th: string; en: string; color: string }> = {
-  jasmine_rice: { icon: '🌾', th: 'ข้าวหอมมะลิ', en: 'Jasmine rice', color: '#C9A227' },
-  cassava: { icon: '🥔', th: 'มันสำปะหลัง', en: 'Cassava', color: '#8B5E3C' },
-  sugarcane: { icon: '🎋', th: 'อ้อย', en: 'Sugarcane', color: '#4C9A2A' },
+const CROP: Record<string, { mono: string; th: string; en: string; color: string }> = {
+  jasmine_rice: { mono: 'JR', th: 'ข้าวหอมมะลิ', en: 'Jasmine rice', color: colors.accent },
+  cassava: { mono: 'CS', th: 'มันสำปะหลัง', en: 'Cassava', color: colors.assetLivestock },
+  sugarcane: { mono: 'SC', th: 'อ้อย', en: 'Sugarcane', color: colors.primaryMid },
 };
 
 // T3-only labels (shared ones come from t.harvest via useLanguage)
@@ -123,7 +124,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
   const l = L[lang];
   const known = CROP[p.crop];
   const c = known ?? {
-    icon: '🌱',
+    mono: cropDisplayName(p.crop, 'en').slice(0, 2),
     th: cropDisplayName(p.crop, 'th'),
     en: cropDisplayName(p.crop, 'en'),
     color: colors.primary,
@@ -133,7 +134,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
   return (
     <Card>
       <View style={styles.row}>
-        <Text style={styles.icon}>{c.icon}</Text>
+        <Monogram label={c.mono} color={c.color} size={40} />
         <View style={{ flex: 1 }}>
           <Text style={styles.cropName}>{name}</Text>
           <Text style={styles.caption}>
@@ -249,7 +250,6 @@ const styles = StyleSheet.create({
   headerValue: { color: colors.textOnPrimary, fontSize: 32, marginTop: spacing.xs, fontFamily: fonts.money },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
-  icon: { fontSize: 36 },
   cropName: { ...typography.subtitle, fontSize: 18 },
   strong: { ...typography.body, fontFamily: fonts.sansBold },
   label: {

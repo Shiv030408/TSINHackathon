@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { client } from '@/src/api/client';
+import { AppIcon, Monogram, type AppIconName } from '@/src/components/AppIcon';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
@@ -16,28 +17,49 @@ import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
-const TYPE_META: Record<string, { th: string; en: string; icon: string; color: string }> = {
-  land: { th: 'ที่ดิน', en: 'Land', icon: '🏞️', color: colors.assetLand },
-  equipment: { th: 'เครื่องมือ/เครื่องจักร', en: 'Equipment', icon: '🚜', color: colors.assetEquipment },
-  livestock: { th: 'ปศุสัตว์', en: 'Livestock', icon: '🐄', color: colors.assetLivestock },
-  crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: '🌾', color: colors.assetCrop },
+const TYPE_META: Record<
+  string,
+  { th: string; en: string; icon: AppIconName; color: string; mono: string }
+> = {
+  land: { th: 'ที่ดิน', en: 'Land', icon: 'land', color: colors.assetLand, mono: 'LD' },
+  equipment: {
+    th: 'เครื่องมือ/เครื่องจักร',
+    en: 'Equipment',
+    icon: 'equipment',
+    color: colors.assetEquipment,
+    mono: 'EQ',
+  },
+  livestock: {
+    th: 'ปศุสัตว์',
+    en: 'Livestock',
+    icon: 'livestock',
+    color: colors.assetLivestock,
+    mono: 'LV',
+  },
+  crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: 'crop', color: colors.assetCrop, mono: 'CR' },
 };
 
-// Per-item icon from the English name, falling back to the type icon.
-const ITEM_ICONS: [RegExp, string][] = [
-  [/chicken|poultry/i, '🐔'],
-  [/buffalo/i, '🐃'],
-  [/pig/i, '🐖'],
-  [/pump/i, '💧'],
-  [/truck|e-taen/i, '🛻'],
-  [/spray/i, '🧴'],
-  [/harvester/i, '🌾'],
+// Per-item monogram from the English name, falling back to the type mono.
+const ITEM_MONO: [RegExp, string][] = [
+  [/chicken|poultry/i, 'CH'],
+  [/buffalo/i, 'BF'],
+  [/pig/i, 'PG'],
+  [/pump/i, 'PM'],
+  [/truck|e-taen/i, 'TR'],
+  [/spray/i, 'SP'],
+  [/harvester/i, 'HV'],
+  [/tractor/i, 'TC'],
+  [/land|rai|plot/i, 'LD'],
 ];
 
-function itemIcon(item: AssetOverview['items'][number]): string {
+function itemMono(item: AssetOverview['items'][number]): { label: string; color: string } {
   const key = `${item.name_en ?? ''} ${item.id}`;
-  const hit = ITEM_ICONS.find(([re]) => re.test(key));
-  return hit ? hit[1] : TYPE_META[item.type]?.icon ?? '•';
+  const hit = ITEM_MONO.find(([re]) => re.test(key));
+  const meta = TYPE_META[item.type];
+  return {
+    label: hit?.[1] ?? meta?.mono ?? 'AS',
+    color: meta?.color ?? colors.primary,
+  };
 }
 
 // T3-only labels (shared ones come from t.assets via useLanguage)
@@ -75,9 +97,8 @@ function Breakdown({ data }: { data: AssetOverview }) {
         return (
           <View key={b.type} style={styles.legendRow}>
             <View style={[styles.dot, { backgroundColor: m?.color ?? colors.border }]} />
-            <Text style={[styles.body, { flex: 1 }]}>
-              {m?.icon} {m ? m[lang] : b.type}
-            </Text>
+            {m ? <AppIcon name={m.icon} size={16} color={m.color} /> : null}
+            <Text style={[styles.body, { flex: 1 }]}>{m ? m[lang] : b.type}</Text>
             <Text style={styles.caption}>{pct < 1 ? '<1' : pct.toFixed(0)}%</Text>
             <Money amount={b.value_thb} style={styles.rowMoney} />
           </View>
@@ -147,18 +168,21 @@ export default function AssetsScreen() {
       <StaggerIn index={3}>
       <Card elevated>
         <Text style={styles.sectionTitle}>{L[lang].items}</Text>
-        {data.items.map((i) => (
-          <View key={i.id} style={styles.itemRow}>
-            <Text style={styles.itemIcon}>{itemIcon(i)}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.itemName}>{assetDisplayName(i, lang)}</Text>
-              {assetDisplayNote(i, lang) ? (
-                <Text style={styles.caption}>{assetDisplayNote(i, lang)}</Text>
-              ) : null}
+        {data.items.map((i) => {
+          const mono = itemMono(i);
+          return (
+            <View key={i.id} style={styles.itemRow}>
+              <Monogram label={mono.label} color={mono.color} size={36} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.itemName}>{assetDisplayName(i, lang)}</Text>
+                {assetDisplayNote(i, lang) ? (
+                  <Text style={styles.caption}>{assetDisplayNote(i, lang)}</Text>
+                ) : null}
+              </View>
+              <Money amount={i.value_thb} style={styles.rowMoney} />
             </View>
-            <Money amount={i.value_thb} style={styles.rowMoney} />
-          </View>
-        ))}
+          );
+        })}
       </Card>
       </StaggerIn>
     </ScrollView>
@@ -201,6 +225,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSoft,
   },
-  itemIcon: { fontSize: 24 },
   itemName: { ...typography.body, fontFamily: fonts.sansSemi },
 });

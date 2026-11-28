@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'expo-router';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useLanguage } from '../i18n/LanguageContext';
 import { colors, layout, shadows, touchTarget } from '../theme';
+import { AppIcon } from './AppIcon';
 import { PressScale } from './motion';
 
 function fabBottom(): number {
@@ -34,7 +35,7 @@ export function MicButton() {
           onPressOut={() => setPressed(false)}
           hitSlop={8}>
           <PressScale pressed={pressed}>
-            <Text style={styles.icon}>🎤</Text>
+            <AppIcon name="mic" size={26} color={colors.textOnPrimary} />
           </PressScale>
         </Pressable>
       </Link>
@@ -58,10 +59,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: 'rgba(243, 230, 196, 0.35)',
+    borderColor: 'rgba(184, 144, 46, 0.38)',
     ...shadows.fab,
-  },
-  icon: {
-    fontSize: 26,
   },
 });
