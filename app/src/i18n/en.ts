@@ -244,6 +244,8 @@ export const en = {
     micPermissionDenied: 'Mic denied — type',
     micNotReady: 'Mic not ready',
     micSimulatorHint: 'No mic — type',
+    /** TTS output language (independent of typed UI language). */
+    ttsLang: 'Speak',
     chips: {
       sellOrWait: 'Sell or wait?',
       bestBuyer: 'Best buyer?',

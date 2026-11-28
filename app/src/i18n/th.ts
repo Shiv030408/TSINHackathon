@@ -244,6 +244,8 @@ export const th = {
     micPermissionDenied: 'ไมค์ถูกปฏิเสธ — พิมพ์',
     micNotReady: 'ไมค์ไม่พร้อม',
     micSimulatorHint: 'ไม่มีไมค์ — พิมพ์',
+    /** ภาษาพูดออก (ไม่ผูกกับภาษาพิมพ์ใน UI) */
+    ttsLang: 'พูด',
     chips: {
       sellOrWait: 'ขายหรือรอ?',
       bestBuyer: 'ผู้ซื้อดีสุด?',
