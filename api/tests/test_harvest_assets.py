@@ -37,7 +37,40 @@ PRICES = [
 def test_harvest_dates_per_crop():
     assert harvest.harvest_date("jasmine_rice", "2026-10-16") == date(2026, 12, 30)
     assert harvest.harvest_date("cassava", "2026-05-01") == date(2027, 2, 25)
-    assert harvest.harvest_date("sugarcane", "2026-01-01") == date(2027, 1, 1)
+    assert harvest.harvest_date("sugarcane", "2026-01-01") == date(2026, 12, 1)
+    assert harvest.harvest_date("maize", "2026-06-01") == date(2026, 9, 29)
+    assert harvest.harvest_date("pineapple", "2026-01-01") == date(2027, 6, 25)
+
+
+def test_sugarcane_harvest_waits_for_the_crushing_season():
+    # Planted May: 300 days lands in late February, inside the season.
+    assert harvest.harvest_date("sugarcane", "2026-05-01") == date(2027, 2, 25)
+    # Planted October: mature in July, mills open in December (14 months).
+    assert harvest.harvest_date("sugarcane", "2026-10-01") == date(2027, 12, 1)
+
+
+def test_cane_season_matches_faostat_price_months():
+    """FAOSTAT only has Thai cane prices in months the mills buy."""
+    import csv
+    from pathlib import Path
+
+    path = Path(harvest.__file__).resolve().parents[1] / "datasets" / "faostat_thai_monthly_prices.csv"
+    months = [int(r["month"][5:]) for r in csv.DictReader(path.open(encoding="utf-8"))
+              if r["series"] == "faostat_sugarcane"]
+    assert len(months) > 60
+    assert not set(months) & {7, 8, 9, 10}
+    inside = sum(m in harvest.CANE_SEASON_MONTHS for m in months)
+    assert inside / len(months) > 0.75          # 68 of 86 (Nov and May are the edges)
+
+
+def test_perennials_sell_every_month_once_mature():
+    # Mature rubber: next month's sales, one month of the yearly yield.
+    assert harvest.harvest_date("rubber", "2015-06-01", TODAY) == date(2026, 12, 28)
+    assert harvest.expected_yield_kg("rubber", 12, "average") == pytest.approx(220)
+    assert harvest.expected_yield_kg("oil_palm", 10, "good") == pytest.approx(2658.33, abs=0.01)
+    # Young trees: first harvest when they mature.
+    assert harvest.harvest_date("rubber", "2024-01-01", TODAY) == date(2031, 1, 1)
+    assert harvest.harvest_date("oil_palm", "2024-02-29", TODAY) == date(2027, 2, 28)
 
 
 def test_jasmine_rice_harvest_follows_day_length_not_planting_date():
@@ -67,12 +100,13 @@ def test_yield_baselines_match_faostat():
     path = Path(harvest.__file__).resolve().parents[1] / "datasets" / "faostat_thai_yields.csv"
     rows = list(csv.DictReader(path.open(encoding="utf-8")))
     mean = {}
-    for crop in ("jasmine_rice", "cassava", "sugarcane"):
+    crops = ("jasmine_rice", "cassava", "sugarcane", "maize", "pineapple", "rubber", "oil_palm")
+    for crop in crops:
         vals = [float(r["yield_kg_per_rai"]) for r in rows
                 if r["crop"] == crop and 2020 <= int(r["year"]) <= 2024]
         assert len(vals) == 5
         mean[crop] = sum(vals) / 5
-    for crop in ("cassava", "sugarcane"):
+    for crop in crops[1:]:
         assert harvest.BASELINE_KG_PER_RAI[crop] == pytest.approx(mean[crop], rel=0.03)
     # National rice includes irrigated dry-season crops; rain-fed Hom Mali is lower.
     assert harvest.BASELINE_KG_PER_RAI["jasmine_rice"] < mean["jasmine_rice"]
@@ -101,6 +135,34 @@ def test_predict_cassava_uses_nearest_forecast():
     assert cassava["expected_harvest_date"] == "2027-02-25"
     assert cassava["forecast_price_thb_per_kg"] == 2.6
     assert cassava["income_thb"]["expected"] == 68640   # 26,400 kg x 2.6
+
+
+def test_predict_new_crops_with_fallback_prices():
+    plots = [
+        {"id": "p-maize", "farmer_id": FID, "crop": "maize", "area_rai": 10,
+         "planted_on": "2026-08-01", "condition": "average"},
+        {"id": "p-rubber", "farmer_id": FID, "crop": "rubber", "area_rai": 12,
+         "planted_on": "2012-05-01", "condition": "average"},
+        {"id": "p-palm", "farmer_id": FID, "crop": "oil_palm", "area_rai": 6,
+         "planted_on": "2019-03-01", "condition": "poor"},
+        {"id": "p-pine", "farmer_id": FID, "crop": "pineapple", "area_rai": 3,
+         "planted_on": "2026-01-10", "condition": "good"},
+    ]
+    preds = {p["crop"]: p for p in harvest.predict(FID, plots=plots, market_prices=PRICES,
+                                                    today=TODAY)}
+    assert set(preds) == {"maize", "rubber", "oil_palm", "pineapple"}
+    maize = preds["maize"]
+    assert maize["expected_harvest_date"] == "2026-11-29"
+    assert maize["yield_kg"]["expected"] == 7400
+    assert maize["income_thb"]["expected"] == 71040            # 7,400 kg x 9.6
+    rubber = preds["rubber"]
+    assert rubber["expected_harvest_date"] == "2026-12-28"
+    assert rubber["income_thb"]["expected"] == 16280            # 220 kg x 74.0
+    assert "one month of output" in rubber["explanation_en"]
+    assert "ยางพารา" in rubber["explanation_th"]
+    assert preds["oil_palm"]["yield_kg"]["expected"] == 1160    # 6 x 2,900 / 12 x 0.8
+    assert preds["pineapple"]["expected_harvest_date"] == "2027-07-04"
+    assert preds["pineapple"]["forecast_price_thb_per_kg"] == 12.1
 
 
 def test_round_half_up():

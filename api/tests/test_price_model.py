@@ -182,3 +182,51 @@ def test_beyond_90_days_uses_long_history_and_honest_range():
     rice = price_model.forecast("jasmine_rice", date(2026, 1, 15), as_of=as_of)
     # The old +/-5.5% range (14.65-16.35) missed the real ~16.4 in Jan 2026.
     assert rice.low < 15.5 < 16.4 < rice.high
+
+
+# ---------- newer crops ----------
+
+def test_new_crops_have_real_data_and_sane_forecasts():
+    for crop in ("maize", "oil_palm", "rubber"):
+        assert len(price_model.daily(crop)) > 200                 # NABC daily
+    for series in ("faostat_maize", "faostat_rubber", "faostat_pineapple",
+                   "faostat_sugarcane", "faostat_oil_palm"):
+        assert len(price_model.monthly(series)) > 60
+    as_of = date(2025, 11, 28)
+    sane = {"maize": (5, 20), "oil_palm": (3, 15), "rubber": (30, 150),
+            "pineapple": (4, 30), "sugarcane": (0.5, 3)}
+    for crop, (lo, hi) in sane.items():
+        f = price_model.forecast(crop, date(2026, 3, 1), as_of=as_of)
+        assert f is not None and lo < f.price_thb_per_kg < hi, crop
+        assert f.low < f.price_thb_per_kg < f.high, crop
+
+
+def test_crops_without_nabc_forecast_from_faostat_months():
+    """Pineapple has no NABC series: history is FAOSTAT, horizon counts from its
+    last month (Jan 2025), and the model/range come from the long history."""
+    hist = price_model.history("pineapple")
+    assert hist == price_model.monthly("faostat_pineapple")
+    last = hist[-1][0]
+    f = price_model.forecast("pineapple", date(2025, 12, 15), as_of=date(2025, 11, 28))
+    assert f.as_of == last
+    model, mape = price_model.best_model("pineapple", (date(2025, 12, 15) - last).days)
+    assert (f.model, f.backtest_mape_pct) == (model, mape) and mape > 15
+    assert f.range_basis == "long_history_p10_p90"
+
+
+def test_revert_pulls_toward_three_year_mean_only_with_enough_history():
+    flat = [(date(2020, 1, 15) + timedelta(days=30 * i), 10.0) for i in range(40)]
+    spike = flat + [(flat[-1][0] + timedelta(days=30), 20.0)]
+    o = spike[-1][0]
+    far = price_model.revert(spike, o, o + timedelta(days=3650), "x")
+    assert 10.0 < far < 10.5                          # ~ back to the 3-year mean
+    near = price_model.revert(spike, o, o + timedelta(days=30), "x")
+    assert 18.5 < near < 20.0                         # barely moves next month
+    short = spike[-12:]                               # one year: no long-run level
+    assert price_model.revert(short, o, o + timedelta(days=3650), "x") == 20.0
+
+
+def test_revert_is_chosen_only_where_it_wins_and_can_be_used():
+    assert price_model.best_model("pineapple", 720)[0] == "revert"
+    assert price_model.best_model("rubber", 720)[0] != "revert"     # NABC history: 1 year
+    assert price_model.best_model("cassava", 210)[0] == "naive"     # demo horizon unchanged

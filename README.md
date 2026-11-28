@@ -18,7 +18,7 @@ Thai smallholders often sell at the wrong time to the wrong buyer and have no cl
 ## Features
 
 - **Home insights** (T2): 6-month cashflow and insight cards, e.g. cash is tight against February school fees.
-- **Harvest prediction and assets** (T3): yield and income forecast per plot, plus an asset and net-worth overview.
+- **Harvest prediction and assets** (T3): yield and income forecast per plot, plus an asset and net-worth overview. Seven crops, Thailand's most-planted by area (FAOSTAT 2024): jasmine rice, rubber, sugarcane, cassava, oil palm, maize and pineapple. Prices come from NABC daily farm-gate data and 15 years of FAOSTAT monthly prices; yields from FAOSTAT.
 - **FairPrice Lens** (T4, calculator engine by Codex T4.1): buyers ranked by net income, with a per-buyer cost breakdown.
 - **Voice/chat agent** (T5): hold-to-talk Thai assistant that answers from Somchai's own data.
 - **EN/TH toggle**: the whole UI and the AI summaries switch between English and Thai.

@@ -126,7 +126,7 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | Table | Key fields |
 |---|---|
 | `farmers` | id, name, province, household_size, cash_on_hand_thb, savings_thb, debt_thb |
-| `plots` | id, farmer_id, crop (`jasmine_rice` \| `cassava` \| `sugarcane`), area_rai, planted_on, condition (`good` \| `average` \| `poor`) |
+| `plots` | id, farmer_id, crop (`jasmine_rice` \| `cassava` \| `sugarcane` \| `maize` \| `rubber` \| `oil_palm` \| `pineapple`), area_rai, planted_on, condition (`good` \| `average` \| `poor`) |
 | `assets` | id, farmer_id, type (`land` \| `equipment` \| `livestock` \| `crop`), name, quantity, unit_value_thb, purchase_year, useful_life_years |
 | `transactions` | id, farmer_id, date, kind (`income` \| `expense`), category, amount_thb, recurring (`none` \| `monthly` \| `yearly`) |
 | `market_prices` | crop, date, price_thb_per_kg (90 days of history + 60 days of mocked forecast) |
@@ -275,7 +275,7 @@ Each task lists: goal · deliverables · depends on · done when · cut if behin
 **Goal:** Show what's coming in (harvest) and what Somchai owns (assets). These two screens feed T2's numbers.
 
 **Harvest (`services/harvest.py`, expose `predict(farmer_id) -> list[HarvestPrediction]` for T2/T5 to import)**
-- `expected_harvest_date = planted_on + crop_cycle_days` (rice ≈ 120, cassava ≈ 300, sugarcane ≈ 365).
+- `expected_harvest_date = planted_on + crop_cycle_days` (rice ≈ 120, cassava ≈ 300, sugarcane ≈ 365). As built: Hom Mali follows October flowering, sugarcane waits for the Dec-Apr crushing season, maize 120 and pineapple 540 days; rubber and oil palm (perennials) show the next month of sales once mature. See `api/app/services/harvest.py`.
 - `yield_expected = area_rai × baseline_kg_per_rai × condition_factor` (baseline from a constants table, e.g. jasmine rice ~400 kg/rai, cassava ~3,500 kg/rai; good 1.1, average 1.0, poor 0.8). Low/high = ±15%.
 - Price = forecast `market_prices` value nearest the harvest date. Income = yield × price.
 - `explanation_th`: a one-sentence template string. An LLM call is optional here, so skip it to save time.

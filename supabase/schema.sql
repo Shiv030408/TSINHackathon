@@ -17,11 +17,18 @@ create table if not exists farmers (
 create table if not exists plots (
   id text primary key,
   farmer_id text not null references farmers(id),
-  crop text not null check (crop in ('jasmine_rice', 'cassava', 'sugarcane')),
+  crop text not null check (crop in ('jasmine_rice', 'cassava', 'sugarcane', 'maize',
+                                     'rubber', 'oil_palm', 'pineapple')),
   area_rai numeric not null,
   planted_on date not null,
   condition text not null check (condition in ('good', 'average', 'poor'))
 );
+
+-- Databases created before maize/rubber/oil_palm/pineapple were added keep the old
+-- check (create table if not exists does not change it): replace it.
+alter table plots drop constraint if exists plots_crop_check;
+alter table plots add constraint plots_crop_check check (crop in (
+  'jasmine_rice', 'cassava', 'sugarcane', 'maize', 'rubber', 'oil_palm', 'pineapple'));
 
 create table if not exists assets (
   id text primary key,
