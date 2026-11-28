@@ -14,8 +14,9 @@ def _seed_prices_by_default(monkeypatch):
 FID = "demo-somchai"
 
 PLOTS = [
+    # Late planting: flowering waits for 45 days of growth (Nov 30), harvest Dec 30.
     {"id": "plot-rice", "farmer_id": FID, "crop": "jasmine_rice", "area_rai": 15,
-     "planted_on": "2026-09-01", "condition": "good"},
+     "planted_on": "2026-10-16", "condition": "good"},
     {"id": "plot-cassava", "farmer_id": FID, "crop": "cassava", "area_rai": 8,
      "planted_on": "2026-05-01", "condition": "average"},
     {"id": "plot-other", "farmer_id": "someone-else", "crop": "sugarcane", "area_rai": 5,
@@ -34,9 +35,17 @@ PRICES = [
 # ---------- harvest ----------
 
 def test_harvest_dates_per_crop():
-    assert harvest.harvest_date("jasmine_rice", "2026-09-01") == date(2026, 12, 30)
+    assert harvest.harvest_date("jasmine_rice", "2026-10-16") == date(2026, 12, 30)
     assert harvest.harvest_date("cassava", "2026-05-01") == date(2027, 2, 25)
     assert harvest.harvest_date("sugarcane", "2026-01-01") == date(2027, 1, 1)
+
+
+def test_jasmine_rice_harvest_follows_day_length_not_planting_date():
+    """Hom Mali flowers ~20 Oct whatever the planting date, then 30 days to harvest."""
+    for planted in ("2026-06-01", "2026-07-15", "2026-09-01"):
+        assert harvest.harvest_date("jasmine_rice", planted) == date(2026, 11, 19)
+    # Planted too late to have 45 days of growth by 20 Oct: flowering waits.
+    assert harvest.harvest_date("jasmine_rice", "2026-09-17") == date(2026, 12, 1)
 
 
 def test_unknown_crop_raises():
@@ -133,8 +142,8 @@ def test_overview_totals_and_net_worth():
     assert by_type == {
         "land": 3_450_000,
         "equipment": 30_800,
-        "livestock": 75_000,
-        "crop": round(100320 * 0.8) + round(68640 * 0.8),  # 80,256 + 54,912
+        "livestock": 62_216,             # 3 cows x 250 kg x 82.954 THB/kg (FAOSTAT 2024)
+        "crop": 85_272 + 58_344,         # low end of each income range
     }
     assert [b["type"] for b in ov["by_type"]] == ["land", "equipment", "livestock", "crop"]
     assert ov["total_value_thb"] == sum(by_type.values())
@@ -143,6 +152,37 @@ def test_overview_totals_and_net_worth():
     ids = [i["id"] for i in ov["items"]]
     assert "a-crop" not in ids and "crop-plot-rice" in ids
     assert all(isinstance(i["value_thb"], int) for i in ov["items"])
+
+
+def test_livestock_uses_faostat_live_weight_price_where_it_applies():
+    year, cattle = assets.livestock_prices()["cattle"]
+    assert year >= 2024 and 40 < cattle < 200            # THB per kg live weight
+    rows = [
+        {"id": "cow", "type": "livestock", "name": "วัว", "quantity": 2, "unit_value_thb": 1},
+        {"id": "buf", "type": "livestock", "name_en": "Buffalo", "name": "x", "quantity": 1,
+         "unit_value_thb": 1, "live_weight_kg": 500},
+        {"id": "hen", "type": "livestock", "name": "ไก่บ้าน", "quantity": 20, "unit_value_thb": 400},
+    ]
+    ov = assets.overview(FID, farmer={}, assets=rows, harvest=[], today=TODAY)
+    items = {i["id"]: i for i in ov["items"]}
+    assert items["cow"]["value_thb"] == harvest.round_half_up(2 * 250 * cattle)
+    assert "FAOSTAT" in items["cow"]["note_en"]
+    buffalo = assets.livestock_prices()["buffalo"][1]
+    assert items["buf"]["value_thb"] == harvest.round_half_up(500 * buffalo)     # row's own weight wins
+    assert items["hen"]["value_thb"] == 8000                     # farmer's value kept
+
+
+def test_livestock_falls_back_to_unit_value_without_dataset(monkeypatch):
+    monkeypatch.setattr(assets, "livestock_prices", lambda: {})
+    row = {"id": "cow", "type": "livestock", "name": "วัว", "quantity": 2, "unit_value_thb": 20000}
+    ov = assets.overview(FID, farmer={}, assets=[row], harvest=[], today=TODAY)
+    assert ov["items"][0]["value_thb"] == 40000
+
+
+def test_crop_value_falls_back_to_80pct_without_a_range():
+    pred = {"plot_id": "p", "crop": "cassava", "area_rai": 1,
+            "income_thb": {"low": 1000, "expected": 1000, "high": 1000}}
+    assert assets._crop_items([pred])[0]["value_thb"] == 800
 
 
 def test_overview_uses_crop_rows_when_no_plots():
@@ -178,17 +218,18 @@ def test_harvest_endpoint_uses_seed(client):
     body = client.get(f"/harvest/{FID}").json()
     assert [p["plot_id"] for p in body] == ["plot-rice-1", "plot-cassava-1"]
     rice = body[0]
-    assert rice["expected_harvest_date"] == "2026-01-15"  # 2025-09-17 + 120d
+    # planted 2025-09-17: flowering 2025-11-01 (45 days' growth), harvest + 30 days
+    assert rice["expected_harvest_date"] == "2025-12-01"
     assert rice["yield_kg"]["expected"] == 6600           # 15 rai * 400 * 1.1
-    assert "อีก 48 วัน" in rice["explanation_th"]          # demo today = 2025-11-28
-    assert "in 48 days" in rice["explanation_en"]
+    assert "อีก 3 วัน" in rice["explanation_th"]           # demo today = 2025-11-28
+    assert "in 3 days" in rice["explanation_en"]
 
 
 def test_assets_endpoint_uses_seed(client):
     body = client.get(f"/assets/{FID}").json()
     by_type = {b["type"]: b["value_thb"] for b in body["by_type"]}
     assert by_type["land"] == 920_000
-    assert by_type["livestock"] == 48_000
+    assert by_type["livestock"] == 49_477   # 2 cows x 250 kg x 82.954 + 20 chickens x 400
     assert "asset-crop-1" not in [i["id"] for i in body["items"]]  # replaced by plots
     for item in body["items"]:  # every seed item has English for the EN toggle
         assert item["name_en"] and item["note_en"], item["id"]
