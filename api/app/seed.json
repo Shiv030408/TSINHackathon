@@ -35,6 +35,7 @@
       "farmer_id": "demo-somchai",
       "type": "land",
       "name": "ที่นาข้าวหอมมะลิ",
+      "name_en": "Jasmine rice paddy",
       "quantity": 15,
       "unit_value_thb": 40000,
       "purchase_year": 2010,
@@ -45,6 +46,7 @@
       "farmer_id": "demo-somchai",
       "type": "land",
       "name": "ที่ปลูกมันสำปะหลัง",
+      "name_en": "Cassava plot",
       "quantity": 8,
       "unit_value_thb": 40000,
       "purchase_year": 2012,
@@ -55,6 +57,7 @@
       "farmer_id": "demo-somchai",
       "type": "equipment",
       "name": "รถไถเดินตาม",
+      "name_en": "Walk-behind tractor",
       "quantity": 1,
       "unit_value_thb": 45000,
       "purchase_year": 2020,
@@ -65,6 +68,7 @@
       "farmer_id": "demo-somchai",
       "type": "equipment",
       "name": "เครื่องสูบน้ำ",
+      "name_en": "Water pump",
       "quantity": 1,
       "unit_value_thb": 18000,
       "purchase_year": 2021,
@@ -75,6 +79,7 @@
       "farmer_id": "demo-somchai",
       "type": "equipment",
       "name": "เครื่องเกี่ยวข้าวมือสอง",
+      "name_en": "Used rice harvester",
       "quantity": 1,
       "unit_value_thb": 120000,
       "purchase_year": 2019,
@@ -85,6 +90,7 @@
       "farmer_id": "demo-somchai",
       "type": "equipment",
       "name": "รถอีแต๋น",
+      "name_en": "Farm truck (e-taen)",
       "quantity": 1,
       "unit_value_thb": 65000,
       "purchase_year": 2018,
@@ -95,6 +101,7 @@
       "farmer_id": "demo-somchai",
       "type": "equipment",
       "name": "เครื่องพ่นยา",
+      "name_en": "Sprayer",
       "quantity": 1,
       "unit_value_thb": 8500,
       "purchase_year": 2023,
@@ -105,6 +112,7 @@
       "farmer_id": "demo-somchai",
       "type": "livestock",
       "name": "วัว",
+      "name_en": "Cattle",
       "quantity": 2,
       "unit_value_thb": 20000,
       "purchase_year": 2022,
@@ -115,6 +123,7 @@
       "farmer_id": "demo-somchai",
       "type": "livestock",
       "name": "ไก่บ้าน",
+      "name_en": "Chickens",
       "quantity": 20,
       "unit_value_thb": 400,
       "purchase_year": 2025,
@@ -125,6 +134,7 @@
       "farmer_id": "demo-somchai",
       "type": "crop",
       "name": "ข้าวในนา (คาดการณ์)",
+      "name_en": "Standing rice (forecast)",
       "quantity": 6000,
       "unit_value_thb": 12,
       "purchase_year": 2025,
@@ -1929,6 +1939,7 @@
       "farmer_id": "demo-somchai",
       "due_date": "2026-02-05",
       "label": "ค่าเทอมลูก (ภาคเรียนที่ 2)",
+      "label_en": "School fees (term 2)",
       "amount_thb": 18000
     },
     {
@@ -1936,6 +1947,7 @@
       "farmer_id": "demo-somchai",
       "due_date": "2026-01-10",
       "label": "ปุ๋ยรอบเก็บเกี่ยว",
+      "label_en": "Harvest fertilizer",
       "amount_thb": 4500
     },
     {
@@ -1943,6 +1955,7 @@
       "farmer_id": "demo-somchai",
       "due_date": "2026-02-20",
       "label": "คืนเงินกู้ ธ.ก.ส. (งวด)",
+      "label_en": "BAAC loan installment",
       "amount_thb": 7000
     },
     {
@@ -1950,6 +1963,7 @@
       "farmer_id": "demo-somchai",
       "due_date": "2026-03-15",
       "label": "ซ่อมระบบน้ำ",
+      "label_en": "Irrigation repair",
       "amount_thb": 3500
     }
   ]

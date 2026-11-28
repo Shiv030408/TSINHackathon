@@ -18,6 +18,7 @@ export const ASSET_NAME_EN: Record<string, string> = {
   'asset-eq-2': 'Water pump',
   'asset-eq-3': 'Used rice harvester',
   'asset-eq-4': 'Farm truck (e-taen)',
+  'asset-eq-5': 'Sprayer',
   'asset-live-1': 'Cattle',
   'asset-live-2': 'Chickens',
   'asset-crop-1': 'Standing rice (forecast)',

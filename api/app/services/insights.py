@@ -182,12 +182,13 @@ def _template_cards(facts: dict[str, Any]) -> list[InsightCard]:
     if expense:
         due_label = str(expense.get("due_date", ""))[:7]
         amount = int(expense.get("amount_thb", 0))
-        label = str(expense.get("label", "ค่าใช้จ่ายก้อนใหญ่"))
+        label_th = str(expense.get("label") or "ค่าใช้จ่ายก้อนใหญ่")
+        label_en = str(expense.get("label_en") or "a large expense")
         cards.append(InsightCard(
             id="upcoming-expense", type="upcoming_expense", priority=1,
-            title_th=f"เตรียมเงินสำหรับ{label}",
+            title_th=f"เตรียมเงินสำหรับ{label_th}",
             body_th=f"ครบกำหนดเดือน {due_label} จำนวน ฿{amount:,} ควรแยกเงินส่วนนี้ไว้ก่อนใช้จ่ายอื่น",
-            title_en=f"Plan for {label}",
+            title_en=f"Plan for {label_en}",
             body_en=f"฿{amount:,} is due in {due_label}. Set it aside before other spending.",
             amount_thb=amount, action_th="กันเงินก้อนนี้ไว้ล่วงหน้า", action_en="Set this money aside in advance.",
         ))
