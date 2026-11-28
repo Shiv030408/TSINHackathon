@@ -13,6 +13,7 @@ import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { cropDisplayName, harvestExplanation } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useRefetchOnChange } from '@/src/state/dataVersion';
 import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
 
@@ -185,6 +186,7 @@ export default function HarvestScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  useRefetchOnChange(load);
 
   const onRefresh = async () => {
     setRefreshing(true);

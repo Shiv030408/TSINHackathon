@@ -18,8 +18,10 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { StatTile } from '@/src/components/StatTile';
+import { MyFarmButton } from '@/src/components/MyFarmButton';
 import { containsThai, localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useRefetchOnChange } from '@/src/state/dataVersion';
 import {
   colors,
   fonts,
@@ -88,6 +90,7 @@ export default function HomeScreen() {
       setLoading(false);
     }
   }, [t.common.error]);
+  useRefetchOnChange(load);
 
   const retryLoad = useCallback(() => {
     setLoading(true);
@@ -152,7 +155,7 @@ export default function HomeScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Enter>
         {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
-        <BrandHeader title={t.home.greeting} subtitle={t.home.subtitle} />
+        <BrandHeader title={t.home.greeting} subtitle={t.home.subtitle} right={<MyFarmButton />} />
       </Enter>
 
       <Enter delayMs={80}>

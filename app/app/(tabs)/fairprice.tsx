@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,19 +10,29 @@ import {
   View,
 } from 'react-native';
 
-import { ApiError, client } from '@/src/api/client';
+import { ApiError, client, isUserOfferId } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { BreakdownBar } from '@/src/components/BreakdownBar';
 import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
+import {
+  confirmAction,
+  DangerButton,
+  friendlyError,
+  GhostButton,
+  ToastProvider,
+  useToast,
+} from '@/src/components/form';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { AddOfferSheet } from '@/src/fairprice/AddOfferSheet';
 import type { Lang, Strings } from '@/src/i18n';
 import { containsThai, localize } from '@/src/i18n';
 import { buyerDisplayName, cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { bumpDataVersion, useRefetchOnChange } from '@/src/state/dataVersion';
 import {
   colors,
   fonts,
@@ -31,6 +43,7 @@ import {
   touchTarget,
   typography,
 } from '@/src/theme';
+import type { ScrollViewInstance } from 'react-native';
 import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
 
 const CROPS = ['jasmine_rice', 'cassava'] as const;
@@ -39,6 +52,7 @@ type Crop = (typeof CROPS)[number];
 const DEFAULT_CROP: Crop = 'jasmine_rice';
 const DEFAULT_QTY_KG = 6000;
 const SLOW_PAYMENT_DAYS = 14;
+const HIGHLIGHT_MS = 2800;
 
 type FpStrings = Strings['fairprice'];
 
@@ -73,6 +87,8 @@ function isNoBuyersError(e: unknown): boolean {
 }
 
 function buyerLabel(o: OfferBreakdown, lang: Lang): string {
+  // User offers: buyer_name_en == name (contract), never in the static EN map.
+  if (isUserOfferId(o.buyer_id)) return o.buyer_name_en || o.buyer_name;
   return buyerDisplayName(o, lang);
 }
 
@@ -93,14 +109,31 @@ function findHeadlineBuyer(offers: OfferBreakdown[]): OfferBreakdown | undefined
 }
 
 export default function FairPriceScreen() {
+  return (
+    <ToastProvider>
+      <FairPriceContent />
+    </ToastProvider>
+  );
+}
+
+function FairPriceContent() {
   const { t, lang } = useLanguage();
   const f = t.fairprice;
+  const toast = useToast();
   const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const [qtyText, setQtyText] = useState(String(DEFAULT_QTY_KG));
   const [result, setResult] = useState<FairPriceResult | null>(null);
   const [error, setError] = useState<LoadError | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const requestId = useRef(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  /** Offer id to spotlight once the next compare result includes it. */
+  const pendingHighlight = useRef<string | null>(null);
+  /** Offer id to scroll to as soon as its card has a layout. */
+  const pendingScroll = useRef<string | null>(null);
+  const cardY = useRef<Record<string, number>>({});
 
   const qty = parseQty(qtyText);
   const qtyValid = qty > 0;
@@ -109,6 +142,7 @@ export default function FairPriceScreen() {
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
+    cardY.current = {};
     try {
       const res = await client.compareFairPrice(body);
       if (id !== requestId.current) return;
@@ -133,6 +167,70 @@ export default function FairPriceScreen() {
     void compare({ crop, quantity_kg: qty });
   }, [compare, crop, qty, qtyValid]);
 
+  // Offers are server data too: re-rank after any edit (here or on My Farm).
+  const reload = useCallback(
+    () => compare({ crop, quantity_kg: qtyValid ? qty : DEFAULT_QTY_KG }),
+    [compare, crop, qty, qtyValid],
+  );
+  useRefetchOnChange(reload);
+
+  const scrollToCard = useCallback((id: string) => {
+    const y = cardY.current[id];
+    if (y == null) return false;
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.md), animated: true });
+    return true;
+  }, []);
+
+  // After a compare that includes the just-added offer: toast its rank, scroll, spotlight.
+  useEffect(() => {
+    const id = pendingHighlight.current;
+    if (!id || loading || !result) return;
+    pendingHighlight.current = null;
+    const offer = result.offers.find((o) => o.buyer_id === id);
+    if (!offer) return;
+    toast(fill(f.offerAdded, { rank: offer.rank, total: result.offers.length }));
+    setHighlightId(id);
+    if (!scrollToCard(id)) pendingScroll.current = id;
+  }, [result, loading, toast, f.offerAdded, scrollToCard]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlightId]);
+
+  const onCardLayout = useCallback(
+    (id: string, y: number) => {
+      cardY.current[id] = y;
+      if (pendingScroll.current === id) {
+        pendingScroll.current = null;
+        scrollToCard(id);
+      }
+    },
+    [scrollToCard],
+  );
+
+  const onDeleteOffer = useCallback(
+    async (o: OfferBreakdown) => {
+      const name = buyerLabel(o, lang);
+      const ok = await confirmAction({
+        title: f.removeOfferTitle,
+        message: fill(f.removeOfferBody, { name }),
+        confirmLabel: f.removeOffer,
+        cancelLabel: t.form.cancel,
+      });
+      if (!ok) return;
+      try {
+        await client.deleteOffer(o.buyer_id);
+        toast(f.offerRemoved);
+        bumpDataVersion();
+      } catch (e) {
+        toast(friendlyError(e, t), 'error');
+      }
+    },
+    [f, lang, t, toast],
+  );
+
   const errorMessage =
     error?.kind === 'noBuyers'
       ? fill(f.noBuyers, { crop: cropLabel(error.crop, f, lang) })
@@ -141,6 +239,7 @@ export default function FairPriceScreen() {
   return (
     <ScreenBackground>
     <ScrollView
+      ref={scrollRef}
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
@@ -150,43 +249,48 @@ export default function FairPriceScreen() {
 
       {/* Inputs */}
       <Enter delayMs={70}>
-      <Card elevated>
-        <Text style={styles.label}>{f.crop}</Text>
-        <View style={styles.chips}>
-          {CROPS.map((c) => {
-            const active = c === crop;
-            return (
-              <Pressable
-                key={c}
-                onPress={() => setCrop(c)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={[styles.chip, active && styles.chipActive]}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {f.crops[c]}
-                </Text>
-              </Pressable>
-            );
-          })}
+      <Card elevated style={styles.inputsCard}>
+        <View style={styles.group}>
+          <Text style={styles.label}>{f.crop}</Text>
+          <View style={styles.chips}>
+            {CROPS.map((c) => {
+              const active = c === crop;
+              return (
+                <Pressable
+                  key={c}
+                  onPress={() => setCrop(c)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  style={[styles.chip, active && styles.chipActive]}>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {f.crops[c]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
-        <Text style={styles.label}>{f.quantity}</Text>
-        <TextInput
-          value={qtyText}
-          onChangeText={setQtyText}
-          keyboardType="numeric"
-          inputMode="numeric"
-          returnKeyType="done"
-          onSubmitEditing={onCompare}
-          style={[styles.input, !qtyValid && styles.inputInvalid]}
-          placeholder={String(DEFAULT_QTY_KG)}
-          placeholderTextColor={colors.tabInactive}
-        />
-        <Text style={qtyValid ? styles.helper : styles.helperError}>
-          {qtyValid
-            ? fill(f.tonnes, { t: (qty / 1000).toFixed(1) })
-            : f.invalidQuantity}
-        </Text>
+        <View style={styles.group}>
+          <Text style={styles.label}>{f.quantity}</Text>
+          <TextInput
+            value={qtyText}
+            onChangeText={setQtyText}
+            keyboardType="numeric"
+            inputMode="numeric"
+            returnKeyType="done"
+            onSubmitEditing={onCompare}
+            accessibilityLabel={f.quantity}
+            style={[styles.input, !qtyValid && styles.inputInvalid]}
+            placeholder={String(DEFAULT_QTY_KG)}
+            placeholderTextColor={colors.tabInactive}
+          />
+          <Text style={qtyValid ? styles.helper : styles.helperError}>
+            {qtyValid
+              ? fill(f.tonnes, { t: (qty / 1000).toFixed(1) })
+              : f.invalidQuantity}
+          </Text>
+        </View>
 
         <Pressable
           onPress={onCompare}
@@ -202,6 +306,19 @@ export default function FairPriceScreen() {
       </Card>
       </Enter>
 
+      {/* Add an offer I received */}
+      <Enter delayMs={110}>
+        <View style={styles.addOffer}>
+          <GhostButton
+            label={f.addOffer}
+            icon="＋"
+            onPress={() => setSheetOpen(true)}
+            accessibilityHint={f.addOfferHint}
+          />
+          <Text style={styles.addOfferHint}>{f.addOfferHint}</Text>
+        </View>
+      </Enter>
+
       {/* Results */}
       {loading ? (
         <View style={styles.stateBox}>
@@ -212,9 +329,26 @@ export default function FairPriceScreen() {
           <ErrorState bare message={errorMessage} onRetry={onCompare} />
         </View>
       ) : (
-        <Results result={result} f={f} lang={lang} />
+        <Results
+          result={result}
+          f={f}
+          lang={lang}
+          highlightId={highlightId}
+          onCardLayout={onCardLayout}
+          onDeleteOffer={(o) => void onDeleteOffer(o)}
+        />
       )}
     </ScrollView>
+    <AddOfferSheet
+      visible={sheetOpen}
+      crop={crop}
+      cropLabel={cropLabel(crop, f, lang)}
+      onClose={() => setSheetOpen(false)}
+      onAdded={(offer) => {
+        pendingHighlight.current = offer.id;
+        setSheetOpen(false);
+      }}
+    />
     </ScreenBackground>
   );
 }
@@ -223,10 +357,16 @@ function Results({
   result,
   f,
   lang,
+  highlightId,
+  onCardLayout,
+  onDeleteOffer,
 }: {
   result: FairPriceResult;
   f: FpStrings;
   lang: Lang;
+  highlightId: string | null;
+  onCardLayout: (id: string, y: number) => void;
+  onDeleteOffer: (o: OfferBreakdown) => void;
 }) {
   const best =
     result.offers.find((o) => o.buyer_id === result.best_buyer_id) ?? result.offers[0];
@@ -235,6 +375,7 @@ function Results({
   const showExtra = extra > 0 && headline && headline.buyer_id !== best.buyer_id;
   const summary = localize(lang, result.summary_en, result.summary_th);
   const showSummary = Boolean(summary) && !(lang === 'en' && containsThai(summary));
+  const total = result.offers.length;
 
   return (
     <>
@@ -268,41 +409,78 @@ function Results({
       </StaggerIn>
 
       <Enter delayMs={120}>
-        <Text style={styles.section}>{f.ranking}</Text>
+        <View style={styles.sectionRow}>
+          <Text style={styles.section}>{f.ranking}</Text>
+          <Text style={styles.sectionCount}>{total}</Text>
+        </View>
       </Enter>
       {result.offers.map((o, index) => (
-        <StaggerIn key={o.buyer_id} index={index + 1}>
-          <OfferCard
-            offer={o}
-            f={f}
-            lang={lang}
-            isBest={o.buyer_id === best.buyer_id}
-            isHeadline={o.buyer_id === headline?.buyer_id}
-          />
-        </StaggerIn>
+        // Plain View owns onLayout so `y` is relative to the scroll content.
+        <View key={o.buyer_id} onLayout={(e) => onCardLayout(o.buyer_id, e.nativeEvent.layout.y)}>
+          <StaggerIn index={index + 1}>
+            <OfferCard
+              offer={o}
+              f={f}
+              lang={lang}
+              total={total}
+              isBest={o.buyer_id === best.buyer_id}
+              isHeadline={o.buyer_id === headline?.buyer_id}
+              highlight={o.buyer_id === highlightId}
+              onDelete={isUserOfferId(o.buyer_id) ? () => onDeleteOffer(o) : undefined}
+            />
+          </StaggerIn>
+        </View>
       ))}
     </>
   );
+}
+
+/** Gold ring that fades out — spotlights a just-added offer. */
+function HighlightRing({ active }: { active: boolean }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!active) {
+      opacity.setValue(0);
+      return;
+    }
+    const anim = Animated.sequence([
+      Animated.timing(opacity, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.35, duration: 520, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: 520, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0, duration: 1200, delay: 300, useNativeDriver: true }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [active, opacity]);
+  return <Animated.View pointerEvents="none" style={[styles.ring, { opacity }]} />;
 }
 
 function OfferCard({
   offer: o,
   f,
   lang,
+  total,
   isBest,
   isHeadline,
+  highlight,
+  onDelete,
 }: {
   offer: OfferBreakdown;
   f: FpStrings;
   lang: Lang;
+  total: number;
   isBest: boolean;
   isHeadline: boolean;
+  highlight: boolean;
+  onDelete?: () => void;
 }) {
   const slow = o.days_to_payment > SLOW_PAYMENT_DAYS;
   const reasons = o.reason_codes.filter((c) => c !== 'HIGHEST_HEADLINE_PRICE');
+  const isUser = isUserOfferId(o.buyer_id);
 
   return (
-    <Card style={isBest ? styles.bestCard : undefined}>
+    <View>
+    <Card style={isBest ? styles.bestCard : isUser ? styles.userCard : undefined}>
       <View style={styles.row}>
         <View style={[styles.rank, isBest && styles.rankBest]}>
           <Text style={[styles.rankText, isBest && styles.rankTextBest]}>{o.rank}</Text>
@@ -316,6 +494,15 @@ function OfferCard({
           </View>
         ) : null}
       </View>
+
+      {isUser ? (
+        <View style={styles.userRow}>
+          <View style={styles.userBadge}>
+            <Text style={styles.userBadgeText}>★ {f.yourOffer}</Text>
+          </View>
+          <Text style={styles.userRank}>{fill(f.ranksOf, { rank: o.rank, total })}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.tags}>
         <View style={[styles.tag, slow ? styles.tagWarning : styles.tagNeutral]}>
@@ -363,7 +550,15 @@ function OfferCard({
       </View>
 
       <BreakdownBar offer={o} />
+
+      {onDelete ? (
+        <View style={styles.cardActions}>
+          <DangerButton label={f.removeOffer} icon="🗑" onPress={onDelete} outline compact />
+        </View>
+      ) : null}
     </Card>
+    <HighlightRing active={highlight} />
+    </View>
   );
 }
 
@@ -376,6 +571,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.md + 56,
   },
   label: { ...typography.label, color: colors.textSecondary },
+  inputsCard: { gap: spacing.md },
+  group: { gap: spacing.sm },
 
   chips: { flexDirection: 'row', gap: spacing.sm },
   chip: {
@@ -415,11 +612,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.xs,
   },
   btnDisabled: { opacity: 0.5 },
   btnPressed: { opacity: 0.85 },
   btnText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
+
+  addOffer: { gap: spacing.xs },
+  addOfferHint: {
+    ...typography.caption,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+    paddingHorizontal: spacing.md,
+  },
 
   stateBox: { minHeight: 200 },
 
@@ -429,13 +634,31 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   calloutLabel: { ...typography.label, color: colors.primary },
-  calloutTitle: { ...typography.subtitle, fontSize: 18, color: colors.text },
+  calloutTitle: { ...typography.subtitle, fontSize: 18, lineHeight: 26, color: colors.text },
   calloutSub: { ...typography.caption, color: colors.textSecondary },
   summary: { ...typography.body, color: colors.textSecondary },
 
-  section: { ...typography.subtitle },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+  section: { ...typography.subtitle, flex: 1 },
+  sectionCount: {
+    ...typography.caption,
+    fontFamily: fonts.sansBold,
+    color: colors.primary,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    overflow: 'hidden',
+  },
 
   bestCard: { borderColor: colors.primary, borderWidth: 2 },
+  userCard: { borderColor: colors.accent, borderWidth: 1.5 },
+  ring: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radius.lg,
+    borderWidth: 3,
+    borderColor: colors.accent,
+    backgroundColor: 'rgba(196, 154, 60, 0.10)',
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rank: {
     width: 28,
@@ -457,6 +680,16 @@ const styles = StyleSheet.create({
   },
   bestBadgeText: { color: colors.white, fontWeight: '700', fontSize: 12 },
 
+  userRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  userBadge: {
+    backgroundColor: colors.accentSoft,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  userBadgeText: { color: colors.accentDeep, fontWeight: '700', fontSize: 12, lineHeight: 18 },
+  userRank: { ...typography.caption, fontSize: 12, fontFamily: fonts.sansSemi, color: colors.accentDeep },
+
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   tag: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.sm },
   tagNeutral: { backgroundColor: colors.surface },
@@ -475,4 +708,6 @@ const styles = StyleSheet.create({
   arrow: { ...typography.body, color: colors.textSecondary, paddingBottom: 1 },
   netPerKg: { ...typography.body, fontWeight: '700' },
   netTotal: { flex: 1, alignItems: 'flex-end' },
+
+  cardActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.xs },
 });

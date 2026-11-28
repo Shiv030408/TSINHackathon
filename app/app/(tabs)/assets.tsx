@@ -13,6 +13,7 @@ import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useRefetchOnChange } from '@/src/state/dataVersion';
 import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
@@ -105,6 +106,7 @@ export default function AssetsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  useRefetchOnChange(load);
 
   const onRefresh = async () => {
     setRefreshing(true);

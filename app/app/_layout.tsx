@@ -39,6 +39,15 @@ function RootNavigator() {
           headerRight: () => <LanguageToggle />,
         }}
       />
+      <Stack.Screen
+        name="my-farm"
+        options={{
+          presentation: 'card',
+          title: t.myFarm.title,
+          headerBackTitle: t.tabs.home,
+          headerRight: () => <LanguageToggle />,
+        }}
+      />
     </Stack>
   );
 }

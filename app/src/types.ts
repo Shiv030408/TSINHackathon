@@ -132,3 +132,88 @@ export type AgentVoiceResponse = {
 };
 
 export type HealthResponse = { ok: boolean; llm_configured?: boolean };
+
+// ---------------------------------------------------------------------------
+// User-entered data (PATCH/POST/PUT/DELETE under /farmers/{id}/…).
+// Every row from these endpoints carries `source`.
+// ---------------------------------------------------------------------------
+
+export type RowSource = 'seed' | 'user';
+
+type RowMeta = { id: string; farmer_id: string; source: RowSource };
+
+export type SummaryPatch = Partial<{
+  name: string;
+  name_en: string;
+  province: string;
+  household_size: number;
+  cash_on_hand_thb: number;
+  savings_thb: number;
+  debt_thb: number;
+}>;
+
+export type PlotCrop = 'jasmine_rice' | 'cassava' | 'sugarcane';
+export type PlotCondition = 'good' | 'average' | 'poor';
+
+export type PlotInput = {
+  crop: PlotCrop;
+  area_rai: number;
+  planted_on: string;
+  condition: PlotCondition;
+};
+export type Plot = PlotInput & RowMeta;
+
+export type AssetType = 'land' | 'equipment' | 'livestock' | 'crop';
+
+export type AssetInput = {
+  type: AssetType;
+  name: string;
+  name_en?: string;
+  quantity: number;
+  unit_value_thb: number;
+  purchase_year: number;
+  useful_life_years?: number;
+};
+export type Asset = AssetInput & RowMeta;
+
+export type TransactionKind = 'income' | 'expense';
+export type Recurring = 'none' | 'monthly' | 'yearly';
+
+export type TransactionInput = {
+  date: string;
+  kind: TransactionKind;
+  category: string;
+  amount_thb: number;
+  recurring: Recurring;
+};
+export type Transaction = TransactionInput & RowMeta;
+
+export type UpcomingExpenseInput = {
+  due_date: string;
+  label: string;
+  label_en?: string;
+  amount_thb: number;
+};
+export type UpcomingExpense = UpcomingExpenseInput & RowMeta;
+
+export type BuyerType = 'mill' | 'middleman' | 'cooperative';
+
+export type BuyerOfferInput = {
+  name: string;
+  type?: BuyerType;
+  crop: string;
+  offer_thb_per_kg: number;
+  distance_km: number;
+  commission_pct?: number;
+  fixed_fees_thb?: number;
+  quality_deduction_pct?: number;
+  days_to_payment?: number;
+};
+export type BuyerOffer = Required<Omit<BuyerOfferInput, 'type'>> & {
+  id: string;
+  type: BuyerType;
+  farmer_id?: string;
+  source: RowSource;
+};
+
+export type OkResponse = { ok: boolean };
