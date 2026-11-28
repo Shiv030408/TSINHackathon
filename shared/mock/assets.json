@@ -7,16 +7,16 @@
     { "type": "crop", "value_thb": 92800 }
   ],
   "items": [
-    { "id": "asset-land-1", "name": "ที่นาข้าวหอมมะลิ", "type": "land", "quantity": 15, "value_thb": 600000, "note_th": "15 ไร่ × ฿40,000" },
-    { "id": "asset-land-2", "name": "ที่ปลูกมันสำปะหลัง", "type": "land", "quantity": 8, "value_thb": 320000, "note_th": "8 ไร่ × ฿40,000" },
-    { "id": "asset-eq-1", "name": "รถไถเดินตาม", "type": "equipment", "quantity": 1, "value_thb": 28000, "note_th": "ซื้อปี 2020 อายุใช้งาน 10 ปี" },
-    { "id": "asset-eq-2", "name": "เครื่องสูบน้ำ", "type": "equipment", "quantity": 1, "value_thb": 12000 },
-    { "id": "asset-eq-3", "name": "เครื่องเกี่ยวข้าวมือสอง", "type": "equipment", "quantity": 1, "value_thb": 95000 },
-    { "id": "asset-eq-4", "name": "รถอีแต๋น", "type": "equipment", "quantity": 1, "value_thb": 50000 },
-    { "id": "asset-live-1", "name": "วัว", "type": "livestock", "quantity": 2, "value_thb": 40000 },
-    { "id": "asset-live-2", "name": "ไก่บ้าน", "type": "livestock", "quantity": 20, "value_thb": 8000 },
-    { "id": "asset-crop-1", "name": "ข้าวในนา (คาดการณ์)", "type": "crop", "quantity": 6000, "value_thb": 69600, "note_th": "รายได้คาดการณ์ × 0.8" },
-    { "id": "asset-crop-2", "name": "มันในแปลง (คาดการณ์)", "type": "crop", "quantity": 28000, "value_thb": 23200, "note_th": "รายได้คาดการณ์ × 0.8 (ส่วนลดความเสี่ยง)" }
+    { "id": "asset-land-1", "name": "ที่นาข้าวหอมมะลิ", "name_en": "Jasmine rice paddy", "type": "land", "quantity": 15, "value_thb": 600000, "note_th": "15 ไร่ × ฿40,000", "note_en": "15 rai × ฿40,000" },
+    { "id": "asset-land-2", "name": "ที่ปลูกมันสำปะหลัง", "name_en": "Cassava plot", "type": "land", "quantity": 8, "value_thb": 320000, "note_th": "8 ไร่ × ฿40,000", "note_en": "8 rai × ฿40,000" },
+    { "id": "asset-eq-1", "name": "รถไถเดินตาม", "name_en": "Walk-behind tractor", "type": "equipment", "quantity": 1, "value_thb": 28000, "note_th": "ซื้อปี 2020 อายุใช้งาน 10 ปี", "note_en": "Bought 2020, 10-year useful life" },
+    { "id": "asset-eq-2", "name": "เครื่องสูบน้ำ", "name_en": "Water pump", "type": "equipment", "quantity": 1, "value_thb": 12000 },
+    { "id": "asset-eq-3", "name": "เครื่องเกี่ยวข้าวมือสอง", "name_en": "Used rice harvester", "type": "equipment", "quantity": 1, "value_thb": 95000 },
+    { "id": "asset-eq-4", "name": "รถอีแต๋น", "name_en": "Farm truck (e-taen)", "type": "equipment", "quantity": 1, "value_thb": 50000 },
+    { "id": "asset-live-1", "name": "วัว", "name_en": "Cattle", "type": "livestock", "quantity": 2, "value_thb": 40000 },
+    { "id": "asset-live-2", "name": "ไก่บ้าน", "name_en": "Chickens", "type": "livestock", "quantity": 20, "value_thb": 8000 },
+    { "id": "asset-crop-1", "name": "ข้าวในนา (คาดการณ์)", "name_en": "Standing rice (forecast)", "type": "crop", "quantity": 6000, "value_thb": 69600, "note_th": "รายได้คาดการณ์ × 0.8", "note_en": "Forecast income × 0.8" },
+    { "id": "asset-crop-2", "name": "มันในแปลง (คาดการณ์)", "name_en": "Standing cassava (forecast)", "type": "crop", "quantity": 28000, "value_thb": 23200, "note_th": "รายได้คาดการณ์ × 0.8 (ส่วนลดความเสี่ยง)", "note_en": "Forecast income × 0.8 (risk discount)" }
   ],
   "net_worth_thb": 1224000
 }

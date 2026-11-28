@@ -57,6 +57,12 @@ FALLBACK_PRICE_THB_PER_KG: dict[str, float] = {
 YIELD_SPREAD = 0.15
 PRICE_HISTORY_DAYS = 90
 
+CROP_NAME_EN: dict[str, str] = {
+    "jasmine_rice": "Jasmine rice",
+    "cassava": "Cassava",
+    "sugarcane": "Sugarcane",
+}
+
 CROP_NAME_TH: dict[str, str] = {
     "jasmine_rice": "ข้าวหอมมะลิ",
     "cassava": "มันสำปะหลัง",
@@ -163,6 +169,18 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
         f"รายได้ราว ฿{income['low']:,}–฿{income['high']:,}"
     )
 
+    if days_left > 0:
+        when_en = f"in {days_left} days ({h_date.isoformat()})"
+    elif days_left == 0:
+        when_en = "today"
+    else:
+        when_en = f"overdue since {h_date.isoformat()}"
+    explanation_en = (
+        f"{area_txt} rai of {CROP_NAME_EN.get(crop, crop).lower()}, harvest {when_en}. "
+        f"Expect about {yield_kg['expected']:,} kg at a forecast "
+        f"{price:.2f} THB/kg, income roughly ฿{income['low']:,}–฿{income['high']:,}"
+    )
+
     return {
         "plot_id": str(plot["id"]),
         "crop": crop,
@@ -172,6 +190,7 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
         "forecast_price_thb_per_kg": price,
         "income_thb": income,
         "explanation_th": explanation_th,
+        "explanation_en": explanation_en,
     }
 
 

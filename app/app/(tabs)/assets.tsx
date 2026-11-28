@@ -7,6 +7,7 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
+import { localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
@@ -118,8 +119,10 @@ export default function AssetsScreen() {
           <View key={i.id} style={styles.itemRow}>
             <Text style={styles.itemIcon}>{TYPE_META[i.type]?.icon ?? '•'}</Text>
             <View style={{ flex: 1 }}>
-              <Text style={styles.itemName}>{i.name}</Text>
-              {i.note_th ? <Text style={styles.caption}>{i.note_th}</Text> : null}
+              <Text style={styles.itemName}>{localize(lang, i.name_en, i.name)}</Text>
+              {i.note_th || i.note_en ? (
+                <Text style={styles.caption}>{localize(lang, i.note_en, i.note_th)}</Text>
+              ) : null}
             </View>
             <Money amount={i.value_thb} style={styles.rowMoney} />
           </View>

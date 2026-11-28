@@ -21,11 +21,25 @@ from __future__ import annotations
 from datetime import date
 
 from app.services import harvest as harvest_service
-from app.services.harvest import CROP_NAME_TH, round_half_up
+from app.services.harvest import CROP_NAME_EN, CROP_NAME_TH, round_half_up
 
 ASSET_TYPES = ("land", "equipment", "livestock", "crop")
 CROP_RISK_DISCOUNT = 0.8
 SALVAGE_FRACTION = 0.10
+
+# English names for the demo seed's Thai asset names (seed has no name_en column).
+# An asset row's own `name_en` wins; unknown names fall back to Thai in the UI.
+ASSET_NAME_EN: dict[str, str] = {
+    "ที่นาข้าวหอมมะลิ": "Jasmine rice paddy",
+    "ที่ปลูกมันสำปะหลัง": "Cassava field",
+    "รถไถเดินตาม": "Walk-behind tractor",
+    "เครื่องสูบน้ำ": "Water pump",
+    "เครื่องเกี่ยวข้าวมือสอง": "Second-hand rice harvester",
+    "รถอีแต๋น": "Farm truck (e-taen)",
+    "เครื่องพ่นยา": "Sprayer",
+    "วัว": "Cattle",
+    "ไก่บ้าน": "Village chickens",
+}
 
 
 def equipment_value(unit_value: float, quantity: float, purchase_year: int | None,
@@ -43,30 +57,39 @@ def _item(asset: dict, today: date) -> dict:
     a_type = asset["type"]
     qty = float(asset.get("quantity", 1) or 0)
     unit = float(asset.get("unit_value_thb", 0) or 0)
-    note = None
+    note = note_en = None
 
     if a_type == "equipment":
         value, dep = equipment_value(unit, qty, asset.get("purchase_year"),
                                      asset.get("useful_life_years"), today)
         if asset.get("purchase_year"):
-            note = f"ซื้อปี {int(asset['purchase_year']) + 543} · ค่าเสื่อม {dep}%"
+            year = int(asset["purchase_year"])
+            note = f"ซื้อปี {year + 543} · ค่าเสื่อม {dep}%"
+            note_en = f"Bought {year} · {dep}% depreciated"
     elif a_type == "land":
         value = qty * unit
         note = f"{qty:g} ไร่ × ฿{round_half_up(unit):,}/ไร่"
+        note_en = f"{qty:g} rai × ฿{round_half_up(unit):,}/rai"
     else:  # livestock, or crop rows when there are no plots
         value = qty * unit
         if a_type == "livestock":
             note = f"{qty:g} ตัว × ฿{round_half_up(unit):,}"
+            note_en = f"{qty:g} head × ฿{round_half_up(unit):,}"
 
+    name = asset.get("name", a_type)
     item = {
         "id": str(asset["id"]),
-        "name": asset.get("name", a_type),
+        "name": name,
         "type": a_type,
         "quantity": qty,
         "value_thb": round_half_up(value),
     }
+    name_en = asset.get("name_en") or ASSET_NAME_EN.get(name)
+    if name_en:
+        item["name_en"] = name_en
     if note:
         item["note_th"] = note
+        item["note_en"] = note_en
     return item
 
 
@@ -75,13 +98,16 @@ def _crop_items(predictions: list[dict]) -> list[dict]:
     for p in predictions:
         expected = p["income_thb"]["expected"]
         name_th = CROP_NAME_TH.get(p["crop"], p["crop"])
+        name_en = CROP_NAME_EN.get(p["crop"], p["crop"])
         items.append({
             "id": f"crop-{p['plot_id']}",
             "name": f"{name_th} (ในแปลง)",
+            "name_en": f"{name_en} (in field)",
             "type": "crop",
             "quantity": p["area_rai"],
             "value_thb": round_half_up(expected * CROP_RISK_DISCOUNT),
             "note_th": f"รายได้คาดการณ์ ฿{expected:,} × 80% (เผื่อความเสี่ยง)",
+            "note_en": f"Expected income ฿{expected:,} × 80% (risk discount)",
         })
     return items
 

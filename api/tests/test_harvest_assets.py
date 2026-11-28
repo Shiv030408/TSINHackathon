@@ -156,6 +156,7 @@ def test_harvest_endpoint_uses_seed(client):
     assert rice["expected_harvest_date"] == "2026-01-15"  # 2025-09-17 + 120d
     assert rice["yield_kg"]["expected"] == 6600           # 15 rai * 400 * 1.1
     assert "อีก 48 วัน" in rice["explanation_th"]          # demo today = 2025-11-28
+    assert "in 48 days" in rice["explanation_en"]
 
 
 def test_assets_endpoint_uses_seed(client):
@@ -164,6 +165,8 @@ def test_assets_endpoint_uses_seed(client):
     assert by_type["land"] == 920_000
     assert by_type["livestock"] == 48_000
     assert "asset-crop-1" not in [i["id"] for i in body["items"]]  # replaced by plots
+    for item in body["items"]:  # every seed item has English for the EN toggle
+        assert item["name_en"] and item["note_en"], item["id"]
     assert body["net_worth_thb"] == body["total_value_thb"] + 8200 + 15000 - 45000
 
 

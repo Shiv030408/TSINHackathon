@@ -1,5 +1,6 @@
 import { StyleSheet, Text, TextStyle } from 'react-native';
 
+import { useLanguage } from '../i18n/LanguageContext';
 import { colors, typography } from '../theme';
 
 type Props = {
@@ -9,7 +10,9 @@ type Props = {
 
 /** Formats integer THB as ฿12,500 */
 export function Money({ amount, style }: Props) {
-  const formatted = new Intl.NumberFormat('th-TH').format(Math.round(amount));
+  const { lang } = useLanguage();
+  const locale = lang === 'en' ? 'en-US' : 'th-TH';
+  const formatted = new Intl.NumberFormat(locale).format(Math.round(amount));
   return <Text style={[styles.money, style]}>฿{formatted}</Text>;
 }
 

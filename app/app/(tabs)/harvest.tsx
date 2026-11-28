@@ -7,6 +7,7 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
+import { localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
@@ -32,7 +33,6 @@ const L = {
     range: 'ช่วง',
     price: 'ราคาคาดการณ์',
     perKg: 'บาท/กก.',
-    rai: 'ไร่',
     empty: 'ยังไม่มีแปลงเพาะปลูก',
     kg: 'กก.',
     tonnes: 'ตัน',
@@ -42,7 +42,6 @@ const L = {
     range: 'Range',
     price: 'forecast price',
     perKg: 'THB/kg',
-    rai: 'rai',
     empty: 'No plots yet',
     kg: 'kg',
     tonnes: 't',
@@ -73,16 +72,6 @@ const kgText = (n: number, lang: Lang) =>
   n >= 1000
     ? `${new Intl.NumberFormat('th-TH', { maximumFractionDigits: 1 }).format(n / 1000)} ${L[lang].tonnes}`
     : `${fmt(n)} ${L[lang].kg}`;
-
-/** API only returns explanation_th; build the English line from the same numbers. */
-function explanation(p: HarvestPrediction, cropName: string, days: number, lang: Lang): string {
-  if (lang === 'th') return p.explanation_th;
-  return (
-    `${p.area_rai} rai of ${cropName.toLowerCase()}, harvest ${countdown(days, 'en')} ` +
-    `(${p.expected_harvest_date}). About ${fmt(p.yield_kg.expected)} kg at ` +
-    `${p.forecast_price_thb_per_kg.toFixed(2)} THB/kg ≈ ฿${fmt(p.income_thb.low)}–฿${fmt(p.income_thb.high)}.`
-  );
-}
 
 function RangeBar({ range, color }: { range: Range; color: string }) {
   const max = range.high * 1.1 || 1;
@@ -116,7 +105,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
         <View style={{ flex: 1 }}>
           <Text style={styles.cropName}>{name}</Text>
           <Text style={styles.caption}>
-            {p.area_rai} {l.rai} · {t.harvest.harvestDate} {p.expected_harvest_date}
+            {p.area_rai} {t.harvest.rai} · {t.harvest.harvestDate} {p.expected_harvest_date}
           </Text>
         </View>
         <View style={[styles.badge, { backgroundColor: c.color }]}>
@@ -140,7 +129,7 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
         {l.range} ฿{fmt(p.income_thb.low)} – ฿{fmt(p.income_thb.high)}
       </Text>
 
-      <Text style={styles.explain}>{explanation(p, name, days, lang)}</Text>
+      <Text style={styles.explain}>{localize(lang, p.explanation_en, p.explanation_th)}</Text>
     </Card>
   );
 }

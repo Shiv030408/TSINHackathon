@@ -4,6 +4,7 @@
     {
       "buyer_id": "buyer-coop-ubon",
       "buyer_name": "สหกรณ์การเกษตรอุบล",
+      "buyer_name_en": "Ubon Agricultural Coop",
       "offer_thb_per_kg": 14.2,
       "gross_thb": 85200,
       "transport_thb": 2880,
@@ -19,6 +20,7 @@
     {
       "buyer_id": "buyer-middle-local",
       "buyer_name": "พ่อค้าคนกลางบ้านดอน",
+      "buyer_name_en": "Ban Don middleman",
       "offer_thb_per_kg": 13.5,
       "gross_thb": 81000,
       "transport_thb": 480,
@@ -34,6 +36,7 @@
     {
       "buyer_id": "buyer-mill-bangkok",
       "buyer_name": "โรงสีกรุงเทพเจริญ",
+      "buyer_name_en": "Bangkok Charoen Mill",
       "offer_thb_per_kg": 15.8,
       "gross_thb": 94800,
       "transport_thb": 19200,
@@ -49,6 +52,7 @@
     {
       "buyer_id": "buyer-mill-korat",
       "buyer_name": "โรงสีโคราชทอง",
+      "buyer_name_en": "Korat Thong Mill",
       "offer_thb_per_kg": 14.0,
       "gross_thb": 84000,
       "transport_thb": 8640,
@@ -64,5 +68,6 @@
   ],
   "extra_vs_worst_thb": 11352,
   "extra_vs_highest_headline_thb": 11352,
-  "summary_th": "สหกรณ์การเกษตรอุบลให้เงินสุทธิมากที่สุด แม้ราคาต่อกก. ต่ำกว่าโรงสีกรุงเทพ — ได้มากกว่าประมาณ ฿11,352 เพราะค่าขนส่งและรอเงินน้อยกว่า"
+  "summary_th": "สหกรณ์การเกษตรอุบลให้เงินสุทธิมากที่สุด แม้ราคาต่อกก. ต่ำกว่าโรงสีกรุงเทพ — ได้มากกว่าประมาณ ฿11,352 เพราะค่าขนส่งและรอเงินน้อยกว่า",
+  "summary_en": "Ubon Agricultural Coop pays the highest net even though its sticker price is below Bangkok Mill — about ฿11,352 more because transport and wait time are lower."
 }
