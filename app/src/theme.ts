@@ -218,13 +218,13 @@ export const tabBarLayout = {
   /** Floor when safe-area reports 0 (web / some Android). */
   minBottomInset: 8,
   /** Gap between dock bottom edge and the safe-area / home indicator. */
-  floatMargin: 12,
+  floatMargin: 4,
   /** Horizontal inset from screen edges — clear side margins so the pill floats. */
   floatInset: 20,
   /** Fallback totals (content + inset + float margin) when insets are unavailable. */
-  heightIos: 56 + 34 + 12,
-  heightAndroid: 56 + 12 + 12,
-  heightWeb: 56 + 8 + 12,
+  heightIos: 56 + 34 + 4,
+  heightAndroid: 56 + 12 + 4,
+  heightWeb: 56 + 8 + 4,
 } as const;
 
 /** Clear air between dock top and FAB bottom edge (Assets must stay tappable). */
