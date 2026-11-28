@@ -1,22 +1,25 @@
-"""T5 — voice/chat agent stubs (returns mock JSON)."""
+"""T5 — Thai voice/chat agent endpoints."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, Form, UploadFile
 
-from app.mock_loader import load_mock
 from app.models import AgentChatRequest, AgentChatResponse, AgentVoiceResponse
+from app.services import agent as agent_service
 
 router = APIRouter(tags=["agent"])
 
 
 @router.post("/agent/chat", response_model=AgentChatResponse)
 def agent_chat(body: AgentChatRequest) -> AgentChatResponse:
-    _ = body
-    return AgentChatResponse.model_validate(load_mock("agent-chat.json"))
+    return agent_service.chat(body.farmer_id, body.message)
 
 
 @router.post("/agent/voice", response_model=AgentVoiceResponse)
-async def agent_voice(audio: UploadFile = File(...)) -> AgentVoiceResponse:
-    _ = await audio.read()
-    return AgentVoiceResponse.model_validate(load_mock("agent-voice.json"))
+async def agent_voice(
+    audio: UploadFile = File(...),
+    farmer_id: str = Form("demo-somchai"),
+) -> AgentVoiceResponse:
+    audio_bytes = await audio.read()
+    result = agent_service.handle_voice(farmer_id, audio_bytes)
+    return AgentVoiceResponse.model_validate(result)

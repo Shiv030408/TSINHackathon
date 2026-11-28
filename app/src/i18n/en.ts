@@ -40,9 +40,21 @@ export const en = {
   voice: {
     title: 'Voice assistant',
     holdToTalk: 'Hold to talk',
+    releaseToSend: 'Release to send',
     typeFallback: 'Or type a question',
     send: 'Send',
     listening: 'Listening…',
+    thinking: 'Thinking…',
+    speaking: 'Speaking…',
+    you: 'You',
+    assistant: 'Assistant',
+    suggestions: 'Suggested questions',
+    chips: {
+      sellOrWait: 'Sell rice now, or wait a month?',
+      bestBuyer: 'Which buyer pays the best net?',
+      affordTractor: 'Can I afford a ฿45,000 walk-behind tractor?',
+      howMuchSave: 'How much should I save each month?',
+    },
   },
   common: {
     loading: 'Loading…',
