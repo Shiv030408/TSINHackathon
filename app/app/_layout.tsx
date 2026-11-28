@@ -23,19 +23,19 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function RootNavigator() {
   const { t } = useLanguage();
   const { fonts: activeFonts } = useAppFonts();
-  const { ready, completed } = useOnboarding();
+  const { ready, completed, reopening } = useOnboarding();
   const segments = useSegments();
 
   if (!ready) return null;
 
   const inOnboarding = segments[0] === '(onboarding)';
 
-  // Gate once: first-run → onboarding (Welcome → demo|find → crops → confirm),
-  // then existing tabs. Always mount Stack so in-group navigation keeps working.
+  // Gate once: first-run → onboarding (lang → photo → parcels → records → confirm),
+  // then existing tabs. Reopen from Home sets reopening so the user can re-enter.
   return (
     <>
       {!completed && !inOnboarding ? <Redirect href="/(onboarding)" /> : null}
-      {completed && inOnboarding ? <Redirect href="/(tabs)" /> : null}
+      {completed && inOnboarding && !reopening ? <Redirect href="/(tabs)" /> : null}
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.atmosphereTop },

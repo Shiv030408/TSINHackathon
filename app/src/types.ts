@@ -247,3 +247,45 @@ export type AgentVoiceResponse = {
 };
 
 export type HealthResponse = { ok: boolean; llm_configured?: boolean };
+
+export type ExtractedRecordItem = {
+  id: string;
+  kind: 'sale' | 'buyer_offer' | 'expense' | 'loan';
+  date?: string | null;
+  crop?: string | null;
+  quantity_kg?: number | null;
+  price_thb_per_kg?: number | null;
+  amount_thb?: number | null;
+  counterparty?: string | null;
+  repayment_terms?: string | null;
+  debt_thb?: number | null;
+  notes?: string | null;
+  verified: boolean;
+  source_image?: string | null;
+};
+
+export type FinancialHistorySummary = {
+  total_sales_thb: number;
+  total_expenses_thb: number;
+  total_debt_thb: number;
+  sale_count: number;
+  expense_count: number;
+  loan_count: number;
+  offer_count: number;
+};
+
+export type ExtractRecordsResponse = {
+  records: ExtractedRecordItem[];
+  history: FinancialHistorySummary;
+  source: 'gemini' | 'fallback';
+  verified: boolean;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
+export type OrganiseHistoryResponse = {
+  history: FinancialHistorySummary;
+  verified: boolean;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
