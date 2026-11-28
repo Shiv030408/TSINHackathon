@@ -85,6 +85,7 @@ export const en = {
     you: 'You',
     assistant: 'Assistant',
     suggestions: 'Suggested questions',
+    emptyHint: 'Hold the mic, type a question, or tap a suggestion',
     chips: {
       sellOrWait: 'Sell rice now, or wait a month?',
       bestBuyer: 'Which buyer pays the best net?',

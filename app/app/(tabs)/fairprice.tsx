@@ -14,7 +14,8 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
-import { th } from '@/src/i18n/th';
+import type { Strings } from '@/src/i18n';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
 
@@ -25,7 +26,10 @@ const DEFAULT_CROP: Crop = 'jasmine_rice';
 const DEFAULT_QTY_KG = 6000;
 const SLOW_PAYMENT_DAYS = 14;
 
-const t = th.fairprice;
+type FpStrings = Strings['fairprice'];
+
+/** Stored as a kind (not a string) so the message follows the EN/TH toggle. */
+type LoadError = { kind: 'noBuyers'; crop: string } | { kind: 'generic' };
 
 function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) =>
@@ -37,12 +41,16 @@ function formatThb(n: number): string {
   return `฿${new Intl.NumberFormat('th-TH').format(Math.round(n))}`;
 }
 
-function formatPerKg(n: number): string {
-  return `฿${Number.isFinite(n) ? n.toFixed(2) : '-'}${t.perKg}`;
+function formatPerKg(n: number, f: FpStrings): string {
+  return `฿${Number.isFinite(n) ? n.toFixed(2) : '-'}${f.perKg}`;
 }
 
-function reasonLabel(code: string): string {
-  return (t.reasons as Record<string, string>)[code] ?? code;
+function reasonLabel(code: string, f: FpStrings): string {
+  return (f.reasons as Record<string, string>)[code] ?? code;
+}
+
+function cropLabel(crop: string, f: FpStrings): string {
+  return (f.crops as Record<string, string>)[crop] ?? crop;
 }
 
 function parseQty(text: string): number {
@@ -62,10 +70,12 @@ function findHeadlineBuyer(offers: OfferBreakdown[]): OfferBreakdown | undefined
 }
 
 export default function FairPriceScreen() {
+  const { t } = useLanguage();
+  const f = t.fairprice;
   const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const [qtyText, setQtyText] = useState(String(DEFAULT_QTY_KG));
   const [result, setResult] = useState<FairPriceResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
   const [loading, setLoading] = useState(true);
   const requestId = useRef(0);
 
@@ -84,12 +94,8 @@ export default function FairPriceScreen() {
     } catch (e) {
       if (id !== requestId.current) return;
       const msg = e instanceof Error ? e.message : '';
-      const cropLabel =
-        (t.crops as Record<string, string>)[body.crop] ?? body.crop;
       setResult(null);
-      setError(
-        /\b404\b/.test(msg) ? fill(t.noBuyers, { crop: cropLabel }) : th.common.error,
-      );
+      setError(/\b404\b/.test(msg) ? { kind: 'noBuyers', crop: body.crop } : { kind: 'generic' });
     } finally {
       if (id === requestId.current) setLoading(false);
     }
@@ -105,19 +111,24 @@ export default function FairPriceScreen() {
     void compare({ crop, quantity_kg: qty });
   }, [compare, crop, qty, qtyValid]);
 
+  const errorMessage =
+    error?.kind === 'noBuyers'
+      ? fill(f.noBuyers, { crop: cropLabel(error.crop, f) })
+      : t.common.error;
+
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       <View>
-        <Text style={styles.title}>{t.title}</Text>
-        <Text style={styles.sub}>{t.subtitle}</Text>
+        <Text style={styles.title}>{f.title}</Text>
+        <Text style={styles.sub}>{f.subtitle}</Text>
       </View>
 
       {/* Inputs */}
       <Card>
-        <Text style={styles.label}>{t.crop}</Text>
+        <Text style={styles.label}>{f.crop}</Text>
         <View style={styles.chips}>
           {CROPS.map((c) => {
             const active = c === crop;
@@ -129,14 +140,14 @@ export default function FairPriceScreen() {
                 accessibilityState={{ selected: active }}
                 style={[styles.chip, active && styles.chipActive]}>
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {t.crops[c]}
+                  {f.crops[c]}
                 </Text>
               </Pressable>
             );
           })}
         </View>
 
-        <Text style={styles.label}>{t.quantity}</Text>
+        <Text style={styles.label}>{f.quantity}</Text>
         <TextInput
           value={qtyText}
           onChangeText={setQtyText}
@@ -150,8 +161,8 @@ export default function FairPriceScreen() {
         />
         <Text style={qtyValid ? styles.helper : styles.helperError}>
           {qtyValid
-            ? fill(t.tonnes, { t: (qty / 1000).toFixed(1) })
-            : t.invalidQuantity}
+            ? fill(f.tonnes, { t: (qty / 1000).toFixed(1) })
+            : f.invalidQuantity}
         </Text>
 
         <Pressable
@@ -163,7 +174,7 @@ export default function FairPriceScreen() {
             (!qtyValid || loading) && styles.btnDisabled,
             pressed && styles.btnPressed,
           ]}>
-          <Text style={styles.btnText}>{t.compare}</Text>
+          <Text style={styles.btnText}>{f.compare}</Text>
         </Pressable>
       </Card>
 
@@ -174,16 +185,16 @@ export default function FairPriceScreen() {
         </View>
       ) : error || !result ? (
         <View style={styles.stateBox}>
-          <ErrorState message={error ?? undefined} onRetry={onCompare} />
+          <ErrorState message={errorMessage} onRetry={onCompare} />
         </View>
       ) : (
-        <Results result={result} />
+        <Results result={result} f={f} />
       )}
     </ScrollView>
   );
 }
 
-function Results({ result }: { result: FairPriceResult }) {
+function Results({ result, f }: { result: FairPriceResult; f: FpStrings }) {
   const best =
     result.offers.find((o) => o.buyer_id === result.best_buyer_id) ?? result.offers[0];
   const headline = findHeadlineBuyer(result.offers);
@@ -193,23 +204,23 @@ function Results({ result }: { result: FairPriceResult }) {
   return (
     <>
       <Card style={styles.callout}>
-        <Text style={styles.calloutLabel}>{t.bestDeal}</Text>
+        <Text style={styles.calloutLabel}>{f.bestDeal}</Text>
         {showExtra ? (
           <>
             <Text style={styles.calloutTitle}>
-              {fill(t.calloutExtra, { buyer: best.buyer_name, amount: formatThb(extra) })}
+              {fill(f.calloutExtra, { buyer: best.buyer_name, amount: formatThb(extra) })}
             </Text>
             <Text style={styles.calloutSub}>
-              {fill(t.calloutVsHeadline, { buyer: headline.buyer_name })}
+              {fill(f.calloutVsHeadline, { buyer: headline.buyer_name })}
             </Text>
           </>
         ) : (
           <>
             <Text style={styles.calloutTitle}>
-              {fill(t.calloutSimple, { buyer: best.buyer_name })}
+              {fill(f.calloutSimple, { buyer: best.buyer_name })}
             </Text>
             <Text style={styles.calloutSub}>
-              {fill(t.calloutNet, { amount: formatThb(best.net_thb) })}
+              {fill(f.calloutNet, { amount: formatThb(best.net_thb) })}
             </Text>
           </>
         )}
@@ -218,11 +229,12 @@ function Results({ result }: { result: FairPriceResult }) {
         ) : null}
       </Card>
 
-      <Text style={styles.section}>{t.ranking}</Text>
+      <Text style={styles.section}>{f.ranking}</Text>
       {result.offers.map((o) => (
         <OfferCard
           key={o.buyer_id}
           offer={o}
+          f={f}
           isBest={o.buyer_id === best.buyer_id}
           isHeadline={o.buyer_id === headline?.buyer_id}
         />
@@ -233,10 +245,12 @@ function Results({ result }: { result: FairPriceResult }) {
 
 function OfferCard({
   offer: o,
+  f,
   isBest,
   isHeadline,
 }: {
   offer: OfferBreakdown;
+  f: FpStrings;
   isBest: boolean;
   isHeadline: boolean;
 }) {
@@ -254,7 +268,7 @@ function OfferCard({
         </Text>
         {isBest ? (
           <View style={styles.bestBadge}>
-            <Text style={styles.bestBadgeText}>{t.bestBadge}</Text>
+            <Text style={styles.bestBadgeText}>{f.bestBadge}</Text>
           </View>
         ) : null}
       </View>
@@ -262,12 +276,12 @@ function OfferCard({
       <View style={styles.tags}>
         <View style={[styles.tag, slow ? styles.tagWarning : styles.tagNeutral]}>
           <Text style={[styles.tagText, slow && styles.tagTextWarning]}>
-            {fill(t.paymentDays, { days: o.days_to_payment })}
+            {fill(f.paymentDays, { days: o.days_to_payment })}
           </Text>
         </View>
         {isHeadline ? (
           <View style={[styles.tag, styles.tagAccent]}>
-            <Text style={[styles.tagText, styles.tagTextAccent]}>{t.headlineTag}</Text>
+            <Text style={[styles.tagText, styles.tagTextAccent]}>{f.headlineTag}</Text>
           </View>
         ) : null}
         {reasons.map((c) => (
@@ -280,7 +294,7 @@ function OfferCard({
                 c === 'HIGHEST_NET' && styles.tagTextGood,
                 c === 'NET_NEGATIVE' && styles.tagTextDanger,
               ]}>
-              {reasonLabel(c)}
+              {reasonLabel(c, f)}
             </Text>
           </View>
         ))}
@@ -288,16 +302,16 @@ function OfferCard({
 
       <View style={styles.priceRow}>
         <View>
-          <Text style={styles.meta}>{t.sticker}</Text>
-          <Text style={styles.sticker}>{formatPerKg(o.offer_thb_per_kg)}</Text>
+          <Text style={styles.meta}>{f.sticker}</Text>
+          <Text style={styles.sticker}>{formatPerKg(o.offer_thb_per_kg, f)}</Text>
         </View>
         <Text style={styles.arrow}>→</Text>
         <View>
-          <Text style={styles.meta}>{t.netPerKg}</Text>
-          <Text style={styles.netPerKg}>{formatPerKg(o.net_thb_per_kg)}</Text>
+          <Text style={styles.meta}>{f.netPerKg}</Text>
+          <Text style={styles.netPerKg}>{formatPerKg(o.net_thb_per_kg, f)}</Text>
         </View>
         <View style={styles.netTotal}>
-          <Text style={styles.meta}>{t.netTotal}</Text>
+          <Text style={styles.meta}>{f.netTotal}</Text>
           <Money
             amount={o.net_thb}
             style={o.net_thb < 0 ? { color: colors.danger } : undefined}

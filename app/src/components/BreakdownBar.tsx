@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { th } from '../i18n/th';
+import { useLanguage } from '../i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '../theme';
 import type { OfferBreakdown } from '../types';
 
@@ -60,12 +60,13 @@ type Props = { offer: OfferBreakdown };
 
 /** Stacked horizontal bar: gross split into net + each deduction, with a compact legend. */
 export function BreakdownBar({ offer }: Props) {
+  const { t } = useLanguage();
   const segments = getSegments(offer);
   const sum = segments.reduce((acc, s) => acc + s.value, 0);
   // Widths are proportional to gross; if deductions exceed gross (NET_NEGATIVE),
   // fall back to the segment total so the bar still fills exactly 100%.
   const total = Math.max(safe(offer.gross_thb), sum);
-  const L = th.fairprice.breakdown;
+  const L = t.fairprice.breakdown;
 
   return (
     <View style={styles.wrap}>
