@@ -7,7 +7,8 @@
     "yield_kg": { "low": 5100, "expected": 6000, "high": 6900 },
     "forecast_price_thb_per_kg": 14.5,
     "income_thb": { "low": 73950, "expected": 87000, "high": 100050 },
-    "explanation_th": "ข้าวหอมมะลิ 15 ไร่ สภาพดี คาดเก็บเกี่ยวกลางมกราคม ได้ประมาณ 6,000 กก."
+    "explanation_th": "ข้าวหอมมะลิ 15 ไร่ สภาพดี คาดเก็บเกี่ยวกลางมกราคม ได้ประมาณ 6,000 กก.",
+    "explanation_en": "15 rai of jasmine rice in good condition; mid-January harvest expected around 6,000 kg."
   },
   {
     "plot_id": "plot-cassava-1",
@@ -17,6 +18,7 @@
     "yield_kg": { "low": 23800, "expected": 28000, "high": 32200 },
     "forecast_price_thb_per_kg": 2.8,
     "income_thb": { "low": 66640, "expected": 78400, "high": 90160 },
-    "explanation_th": "มันสำปะหลัง 8 ไร่ คาดเก็บเกี่ยวมิถุนายน ได้ประมาณ 28,000 กก."
+    "explanation_th": "มันสำปะหลัง 8 ไร่ คาดเก็บเกี่ยวมิถุนายน ได้ประมาณ 28,000 กก.",
+    "explanation_en": "8 rai of cassava; June harvest expected around 28,000 kg."
   }
 ]

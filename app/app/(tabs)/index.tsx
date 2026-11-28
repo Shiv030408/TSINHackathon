@@ -8,11 +8,12 @@ import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { StatTile } from '@/src/components/StatTile';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { localize } from '@/src/i18n';
 import { colors, spacing, typography } from '@/src/theme';
 import type { AssetOverview, FarmerSummary, InsightsResponse } from '@/src/types';
 
 export default function HomeScreen() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [summary, setSummary] = useState<FarmerSummary | null>(null);
   const [assets, setAssets] = useState<AssetOverview | null>(null);
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
@@ -61,16 +62,19 @@ export default function HomeScreen() {
       </View>
 
       <Text style={styles.section}>{t.home.insights}</Text>
-      {insights.cards.map((card) => (
-        <Card key={card.id}>
-          <Text style={styles.cardTitle}>{card.title_th}</Text>
-          <Text style={styles.cardBody}>{card.body_th}</Text>
-          {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
-          {card.action_th ? (
-            <Text style={styles.action}>{card.action_th}</Text>
-          ) : null}
-        </Card>
-      ))}
+      {insights.cards.map((card) => {
+        const title = localize(lang, card.title_en, card.title_th);
+        const body = localize(lang, card.body_en, card.body_th);
+        const action = localize(lang, card.action_en, card.action_th);
+        return (
+          <Card key={card.id}>
+            <Text style={styles.cardTitle}>{title}</Text>
+            <Text style={styles.cardBody}>{body}</Text>
+            {card.amount_thb != null ? <Money amount={card.amount_thb} /> : null}
+            {action ? <Text style={styles.action}>{action}</Text> : null}
+          </Card>
+        );
+      })}
     </ScrollView>
   );
 }

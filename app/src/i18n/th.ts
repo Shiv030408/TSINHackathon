@@ -1,4 +1,4 @@
-/** Thai UI strings (primary). */
+/** Thai UI strings (toggle). */
 
 export const th = {
   appName: 'HarvestLens',
@@ -22,6 +22,9 @@ export const th = {
     yield: 'ผลผลิต',
     income: 'รายได้ประมาณ',
     harvestDate: 'วันเก็บเกี่ยว',
+    rai: 'ไร่',
+    kg: 'กก.',
+    expected: 'คาด',
   },
   fairprice: {
     title: 'FairPrice Lens',
@@ -73,6 +76,9 @@ export const th = {
     total: 'มูลค่ารวม',
     netWorth: 'มูลค่าสุทธิ',
   },
+  language: {
+    label: 'ภาษา',
+  },
   voice: {
     title: 'ผู้ช่วยเสียง',
     holdToTalk: 'กดค้างเพื่อพูด',
@@ -86,6 +92,9 @@ export const th = {
     assistant: 'ผู้ช่วย',
     suggestions: 'คำถามแนะนำ',
     emptyHint: 'กดค้างไมค์ พิมพ์คำถาม หรือแตะคำถามแนะนำ',
+    openMic: 'เปิดผู้ช่วยเสียง',
+    errorReply: 'ขออภัย ตอบไม่ได้ในตอนนี้ ลองพิมพ์อีกครั้งนะครับ',
+    micUnavailable: 'ไมโครโฟนใช้ไม่ได้ — พิมพ์คำถามหรือแตะคำถามแนะนำได้ครับ',
     chips: {
       sellOrWait: 'ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?',
       bestBuyer: 'ขายให้ใครดี ได้เงินสุทธิมากสุด?',
@@ -98,6 +107,9 @@ export const th = {
     error: 'โหลดไม่สำเร็จ',
     retry: 'ลองอีกครั้ง',
     mockBadge: 'โหมด mock',
+    notFoundTitle: 'ไม่พบหน้า',
+    notFoundBody: 'ไม่พบหน้านี้',
+    goHome: 'กลับหน้าหลัก',
   },
 } as const;
 

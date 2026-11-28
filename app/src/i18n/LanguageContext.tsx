@@ -52,24 +52,29 @@ export function useLanguage(): LanguageContextValue {
 
 /** Compact EN ↔ TH control for headers / settings areas. */
 export function LanguageToggle() {
-  const { lang, setLang } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
 
   return (
-    <View style={styles.row}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Switch to English"
-        onPress={() => setLang('en')}
-        style={[styles.chip, lang === 'en' && styles.chipActive]}>
-        <Text style={[styles.label, lang === 'en' && styles.labelActive]}>EN</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Switch to Thai"
-        onPress={() => setLang('th')}
-        style={[styles.chip, lang === 'th' && styles.chipActive]}>
-        <Text style={[styles.label, lang === 'th' && styles.labelActive]}>TH</Text>
-      </Pressable>
+    <View style={styles.row} accessibilityRole="toolbar" accessibilityLabel={t.language.label}>
+      <Text style={styles.caption}>{t.language.label}</Text>
+      <View style={styles.group}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: lang === 'en' }}
+          accessibilityLabel="Switch to English"
+          onPress={() => setLang('en')}
+          style={[styles.chip, lang === 'en' && styles.chipActive]}>
+          <Text style={[styles.label, lang === 'en' && styles.labelActive]}>EN</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: lang === 'th' }}
+          accessibilityLabel="Switch to Thai"
+          onPress={() => setLang('th')}
+          style={[styles.chip, lang === 'th' && styles.chipActive]}>
+          <Text style={[styles.label, lang === 'th' && styles.labelActive]}>TH</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -78,25 +83,38 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginRight: spacing.sm,
   },
+  caption: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  group: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    padding: 2,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
   chip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
     borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bgElevated,
+    minWidth: 40,
+    alignItems: 'center',
   },
   chipActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.primary,
   },
   labelActive: {
     color: colors.white,

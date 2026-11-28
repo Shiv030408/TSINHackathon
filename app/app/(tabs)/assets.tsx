@@ -8,11 +8,12 @@ import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { StatTile } from '@/src/components/StatTile';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { localize } from '@/src/i18n';
 import { colors, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
 export default function AssetsScreen() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [data, setData] = useState<AssetOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,22 +47,26 @@ export default function AssetsScreen() {
         <StatTile label={t.assets.total} amount={data.total_value_thb} />
         <StatTile label={t.assets.netWorth} amount={data.net_worth_thb} />
       </View>
-      {data.by_type.map((t) => (
-        <Card key={t.type}>
-          <Text style={styles.cardTitle}>{t.type}</Text>
-          <Money amount={t.value_thb} />
+      {data.by_type.map((row) => (
+        <Card key={row.type}>
+          <Text style={styles.cardTitle}>{row.type}</Text>
+          <Money amount={row.value_thb} />
         </Card>
       ))}
-      {data.items.map((item) => (
-        <Card key={item.id}>
-          <Text style={styles.cardTitle}>{item.name}</Text>
-          <Text style={styles.meta}>
-            {item.type} · ×{item.quantity}
-          </Text>
-          <Money amount={item.value_thb} />
-          {item.note_th ? <Text style={styles.meta}>{item.note_th}</Text> : null}
-        </Card>
-      ))}
+      {data.items.map((item) => {
+        const name = localize(lang, item.name_en, item.name);
+        const note = localize(lang, item.note_en, item.note_th);
+        return (
+          <Card key={item.id}>
+            <Text style={styles.cardTitle}>{name}</Text>
+            <Text style={styles.meta}>
+              {item.type} · ×{item.quantity}
+            </Text>
+            <Money amount={item.value_thb} />
+            {note ? <Text style={styles.meta}>{note}</Text> : null}
+          </Card>
+        );
+      })}
     </ScrollView>
   );
 }

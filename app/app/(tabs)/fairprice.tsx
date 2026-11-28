@@ -14,7 +14,8 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
-import type { Strings } from '@/src/i18n';
+import type { Lang, Strings } from '@/src/i18n';
+import { localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, radius, spacing, typography } from '@/src/theme';
 import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
@@ -37,8 +38,9 @@ function fill(template: string, vars: Record<string, string | number>): string {
   );
 }
 
-function formatThb(n: number): string {
-  return `฿${new Intl.NumberFormat('th-TH').format(Math.round(n))}`;
+function formatThb(n: number, lang: Lang): string {
+  const locale = lang === 'en' ? 'en-US' : 'th-TH';
+  return `฿${new Intl.NumberFormat(locale).format(Math.round(n))}`;
 }
 
 function formatPerKg(n: number, f: FpStrings): string {
@@ -51,6 +53,10 @@ function reasonLabel(code: string, f: FpStrings): string {
 
 function cropLabel(crop: string, f: FpStrings): string {
   return (f.crops as Record<string, string>)[crop] ?? crop;
+}
+
+function buyerLabel(o: OfferBreakdown, lang: Lang): string {
+  return localize(lang, o.buyer_name_en, o.buyer_name);
 }
 
 function parseQty(text: string): number {
@@ -70,7 +76,7 @@ function findHeadlineBuyer(offers: OfferBreakdown[]): OfferBreakdown | undefined
 }
 
 export default function FairPriceScreen() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const f = t.fairprice;
   const [crop, setCrop] = useState<Crop>(DEFAULT_CROP);
   const [qtyText, setQtyText] = useState(String(DEFAULT_QTY_KG));
@@ -188,18 +194,27 @@ export default function FairPriceScreen() {
           <ErrorState message={errorMessage} onRetry={onCompare} />
         </View>
       ) : (
-        <Results result={result} f={f} />
+        <Results result={result} f={f} lang={lang} />
       )}
     </ScrollView>
   );
 }
 
-function Results({ result, f }: { result: FairPriceResult; f: FpStrings }) {
+function Results({
+  result,
+  f,
+  lang,
+}: {
+  result: FairPriceResult;
+  f: FpStrings;
+  lang: Lang;
+}) {
   const best =
     result.offers.find((o) => o.buyer_id === result.best_buyer_id) ?? result.offers[0];
   const headline = findHeadlineBuyer(result.offers);
   const extra = Math.round(result.extra_vs_highest_headline_thb ?? 0);
   const showExtra = extra > 0 && headline && headline.buyer_id !== best.buyer_id;
+  const summary = localize(lang, result.summary_en, result.summary_th);
 
   return (
     <>
@@ -208,25 +223,26 @@ function Results({ result, f }: { result: FairPriceResult; f: FpStrings }) {
         {showExtra ? (
           <>
             <Text style={styles.calloutTitle}>
-              {fill(f.calloutExtra, { buyer: best.buyer_name, amount: formatThb(extra) })}
+              {fill(f.calloutExtra, {
+                buyer: buyerLabel(best, lang),
+                amount: formatThb(extra, lang),
+              })}
             </Text>
             <Text style={styles.calloutSub}>
-              {fill(f.calloutVsHeadline, { buyer: headline.buyer_name })}
+              {fill(f.calloutVsHeadline, { buyer: buyerLabel(headline, lang) })}
             </Text>
           </>
         ) : (
           <>
             <Text style={styles.calloutTitle}>
-              {fill(f.calloutSimple, { buyer: best.buyer_name })}
+              {fill(f.calloutSimple, { buyer: buyerLabel(best, lang) })}
             </Text>
             <Text style={styles.calloutSub}>
-              {fill(f.calloutNet, { amount: formatThb(best.net_thb) })}
+              {fill(f.calloutNet, { amount: formatThb(best.net_thb, lang) })}
             </Text>
           </>
         )}
-        {result.summary_th ? (
-          <Text style={styles.summary}>{result.summary_th}</Text>
-        ) : null}
+        {summary ? <Text style={styles.summary}>{summary}</Text> : null}
       </Card>
 
       <Text style={styles.section}>{f.ranking}</Text>
@@ -235,6 +251,7 @@ function Results({ result, f }: { result: FairPriceResult; f: FpStrings }) {
           key={o.buyer_id}
           offer={o}
           f={f}
+          lang={lang}
           isBest={o.buyer_id === best.buyer_id}
           isHeadline={o.buyer_id === headline?.buyer_id}
         />
@@ -246,11 +263,13 @@ function Results({ result, f }: { result: FairPriceResult; f: FpStrings }) {
 function OfferCard({
   offer: o,
   f,
+  lang,
   isBest,
   isHeadline,
 }: {
   offer: OfferBreakdown;
   f: FpStrings;
+  lang: Lang;
   isBest: boolean;
   isHeadline: boolean;
 }) {
@@ -264,7 +283,7 @@ function OfferCard({
           <Text style={[styles.rankText, isBest && styles.rankTextBest]}>{o.rank}</Text>
         </View>
         <Text style={styles.cardTitle} numberOfLines={2}>
-          {o.buyer_name}
+          {buyerLabel(o, lang)}
         </Text>
         {isBest ? (
           <View style={styles.bestBadge}>

@@ -23,8 +23,8 @@ function safe(n: number | undefined): number {
   return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-function formatThb(n: number): string {
-  return `฿${new Intl.NumberFormat('th-TH').format(Math.round(n))}`;
+function formatThb(n: number, locale: string): string {
+  return `฿${new Intl.NumberFormat(locale).format(Math.round(n))}`;
 }
 
 /** Payment-delay cost: optional contract field, else derived as the unexplained remainder. */
@@ -60,7 +60,8 @@ type Props = { offer: OfferBreakdown };
 
 /** Stacked horizontal bar: gross split into net + each deduction, with a compact legend. */
 export function BreakdownBar({ offer }: Props) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const locale = lang === 'en' ? 'en-US' : 'th-TH';
   const segments = getSegments(offer);
   const sum = segments.reduce((acc, s) => acc + s.value, 0);
   // Widths are proportional to gross; if deductions exceed gross (NET_NEGATIVE),
@@ -87,7 +88,7 @@ export function BreakdownBar({ offer }: Props) {
       </View>
       <View style={styles.legend}>
         <Text style={styles.gross}>
-          {L.gross} {formatThb(safe(offer.gross_thb))}
+          {L.gross} {formatThb(safe(offer.gross_thb), locale)}
         </Text>
         {segments
           .filter((s) => s.key === 'net' || s.value > 0)
@@ -96,7 +97,7 @@ export function BreakdownBar({ offer }: Props) {
               <View style={[styles.dot, { backgroundColor: SEGMENT_COLORS[s.key] }]} />
               <Text style={styles.legendText}>
                 {L[s.key]} {s.key === 'net' ? '' : '−'}
-                {formatThb(s.value)}
+                {formatThb(s.value, locale)}
               </Text>
             </View>
           ))}
