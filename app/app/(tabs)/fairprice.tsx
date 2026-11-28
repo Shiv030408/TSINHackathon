@@ -370,8 +370,9 @@ function OfferCard({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
   content: {
-    padding: spacing.md,
-    gap: spacing.md,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
+    gap: spacing.lg,
     paddingBottom: layout.scrollBottomClearance,
     paddingRight: spacing.md + 56,
   },

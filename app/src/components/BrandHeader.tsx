@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useAppFonts } from '../fonts';
 import { useLanguage } from '../i18n/LanguageContext';
-import { colors, spacing, typography } from '../theme';
+import { colors, continuous, radius, spacing, typography } from '../theme';
 
 type Props = {
   title: string;
@@ -19,11 +19,14 @@ export function BrandHeader({ title, subtitle, showBrand = true }: Props) {
   return (
     <View style={styles.wrap}>
       {showBrand ? (
-        <Text
-          style={[styles.brand, { fontFamily: active.displayBold }]}
-          accessibilityRole="header">
-          {t.appName}
-        </Text>
+        <View style={styles.brandRow}>
+          <View style={styles.brandMark} />
+          <Text
+            style={[styles.brand, { fontFamily: active.displayBold }]}
+            accessibilityRole="header">
+            {t.appName}
+          </Text>
+        </View>
       ) : null}
       <Text style={[styles.title, { fontFamily: active.display }]}>{title}</Text>
       {subtitle ? <Text style={styles.sub}>{subtitle}</Text> : null}
@@ -32,18 +35,32 @@ export function BrandHeader({ title, subtitle, showBrand = true }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xs },
+  wrap: { gap: spacing.sm, marginBottom: spacing.xs },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  brandMark: {
+    width: 8,
+    height: 8,
+    borderRadius: radius.pill,
+    ...continuous,
+    backgroundColor: colors.accent,
+  },
   brand: {
-    fontSize: 13,
-    letterSpacing: 1.2,
+    fontSize: 12,
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
     color: colors.accentDeep,
   },
   title: {
     ...typography.title,
+    fontSize: 26,
+    lineHeight: 32,
   },
   sub: {
     ...typography.caption,
-    color: colors.textSecondary,
+    color: colors.textMuted,
   },
 });

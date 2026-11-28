@@ -3,7 +3,7 @@ import { Link } from 'expo-router';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useLanguage } from '../i18n/LanguageContext';
-import { colors, layout, shadows, touchTarget } from '../theme';
+import { colors, continuous, layout, shadows, touchTarget } from '../theme';
 import { AppIcon } from './AppIcon';
 import { PressScale } from './motion';
 
@@ -52,14 +52,15 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   fab: {
-    width: Math.max(58, touchTarget + 14),
-    height: Math.max(58, touchTarget + 14),
-    borderRadius: 29,
+    width: Math.max(56, touchTarget + 12),
+    height: Math.max(56, touchTarget + 12),
+    borderRadius: 999,
+    ...continuous,
     backgroundColor: colors.mic,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(184, 144, 46, 0.38)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(184, 144, 46, 0.42)',
     ...shadows.fab,
   },
 });

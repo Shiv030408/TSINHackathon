@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '../theme';
+import { colors, continuous, radius, spacing } from '../theme';
 import { getStrings, type Lang, type Strings } from './index';
 
 type LanguageContextValue = {
@@ -97,18 +97,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    padding: 2,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    padding: 3,
+    borderRadius: radius.pill,
+    ...continuous,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
     backgroundColor: colors.bgElevated,
   },
   chip: {
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
+    ...continuous,
     minWidth: 36,
-    minHeight: 32,
+    minHeight: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -116,9 +118,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   label: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
-    color: colors.primary,
+    letterSpacing: 0.4,
+    color: colors.textSecondary,
   },
   labelActive: {
     color: colors.textOnPrimary,

@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
 
-import { colors, radius, shadows, spacing } from '../theme';
+import { colors, continuous, radius, shadows, spacing } from '../theme';
 
 type Props = {
   children: ReactNode;
@@ -20,14 +20,15 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.bgElevated,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    ...continuous,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
     padding: spacing.lg,
-    gap: spacing.sm,
+    gap: spacing.md,
     ...shadows.soft,
   },
   elevated: {
     ...shadows.card,
-    borderColor: 'rgba(20, 61, 40, 0.12)',
+    borderColor: 'rgba(20, 61, 40, 0.10)',
   },
 });
