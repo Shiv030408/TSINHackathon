@@ -1,6 +1,6 @@
 // T3 — Asset Overview tab.
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { client } from '@/src/api/client';
 import { AppIcon, Monogram, type AppIconName } from '@/src/components/AppIcon';
@@ -12,6 +12,8 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { ScreenScroll } from '@/src/components/ScreenScroll';
+import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
@@ -22,7 +24,6 @@ import {
   continuous,
   fonts,
   formatThb,
-  layout,
   radius,
   spacing,
   typography,
@@ -161,12 +162,10 @@ export default function AssetsScreen() {
 
   return (
     <ScreenBackground>
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="never"
+    <ScreenScroll
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <Enter>
+        <ScreenTopBar />
         <BrandHeader title={t.assets.title} />
       </Enter>
 
@@ -307,19 +306,12 @@ export default function AssetsScreen() {
         })}
       </Card>
       </StaggerIn>
-    </ScrollView>
+    </ScreenScroll>
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'transparent' },
-  content: {
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.sm,
-    gap: spacing.lg,
-    paddingBottom: layout.scrollBottomClearance,
-  },
   caption: { ...typography.caption, color: colors.textSecondary },
   body: { ...typography.body },
   header: { borderRadius: radius.xl, ...continuous, padding: spacing.lg },

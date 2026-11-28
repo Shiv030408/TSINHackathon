@@ -5,7 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import { FarmerProvider } from '@/src/farmer/FarmerContext';
 import { AppFontsProvider, useAppFonts } from '@/src/fonts';
-import { LanguageProvider, LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
+import { LanguageProvider } from '@/src/i18n/LanguageContext';
 import {
   OnboardingProvider,
   useOnboarding,
@@ -25,7 +25,6 @@ const FORCE_ONBOARDING =
   (process.env.EXPO_PUBLIC_FORCE_ONBOARDING ?? 'false').toLowerCase() === 'true';
 
 function RootNavigator() {
-  const { t } = useLanguage();
   const { fonts: activeFonts } = useAppFonts();
   const { ready, completed, reopening } = useOnboarding();
   const segments = useSegments();
@@ -61,8 +60,8 @@ function RootNavigator() {
           name="voice"
           options={{
             presentation: 'modal',
-            title: t.voice.title,
-            headerRight: () => <LanguageToggle />,
+            // BrandHeader + ScreenTopBar inside voice — avoid double chrome.
+            headerShown: false,
           }}
         />
       </Stack>

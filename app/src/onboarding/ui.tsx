@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 
 import { useAppFonts } from '../fonts';
-import { colors, continuous, radius, shadows, spacing, touchTarget, typography } from '../theme';
+import { colors, continuous, layout, radius, shadows, spacing, touchTarget, typography } from '../theme';
 
 type PrimaryButtonProps = {
   label: string;
@@ -152,8 +152,10 @@ export function StepHint({ label }: { label: string }) {
 const styles = StyleSheet.create({
   shell: {
     flex: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
+    width: '100%',
+    // Match tab screen margins — symmetric, no right strip.
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.md,
     paddingBottom: spacing.lg,
     justifyContent: 'space-between',
   },

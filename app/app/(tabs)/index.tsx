@@ -2,13 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { client, seedData } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -16,16 +14,17 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { Money } from '@/src/components/Money';
 import { Enter, StaticEnter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { ScreenScroll } from '@/src/components/ScreenScroll';
+import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
-import { LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { parcelTotals } from '@/src/onboarding/storage';
 import {
   colors,
   continuous,
   fonts,
-  layout,
   normalizeThbInText,
   radius,
   shadows,
@@ -49,7 +48,6 @@ type QuickAction = {
 
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
-  const insets = useSafeAreaInsets();
   const { farmerId, summary: sharedSummary } = useFarmer();
   const { profile, reopenOnboarding } = useOnboarding();
   const farmTotals = useMemo(
@@ -193,29 +191,20 @@ export default function HomeScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: Math.max(insets.top, spacing.sm) },
-        ]}
-        contentInsetAdjustmentBehavior="never"
-        automaticallyAdjustContentInsets={false}
-        keyboardShouldPersistTaps="handled">
+      <ScreenScroll contentStyle={styles.content}>
         <StaticEnter>
-          <View style={styles.topBar}>
-            {client.useMocks ? (
-              <Text style={styles.badge}>{t.common.mockBadge}</Text>
-            ) : (
-              <View />
-            )}
-            <View style={styles.topBarRight}>
-              {refreshing ? (
+          <ScreenTopBar
+            left={
+              client.useMocks ? (
+                <Text style={styles.badge}>{t.common.mockBadge}</Text>
+              ) : undefined
+            }
+            rightExtra={
+              refreshing ? (
                 <ActivityIndicator size="small" color={colors.primary} />
-              ) : null}
-              <LanguageToggle />
-            </View>
-          </View>
+              ) : null
+            }
+          />
           <BrandHeader
             title={
               profile
@@ -285,28 +274,14 @@ export default function HomeScreen() {
             ))}
           </View>
         </Enter>
-      </ScrollView>
+      </ScreenScroll>
     </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'transparent' },
   content: {
-    paddingHorizontal: layout.screenPadding,
     gap: spacing.md,
-    paddingBottom: layout.scrollBottomClearance,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 36,
-  },
-  topBarRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
   },
   badge: {
     alignSelf: 'flex-start',
