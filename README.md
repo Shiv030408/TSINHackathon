@@ -46,6 +46,14 @@ Check <http://localhost:8000/health> (returns `{"ok":true,"llm_configured":...}`
 
 ### App (Expo)
 
+**iOS Simulator looks stale / missing Welcome + Apple chrome?** Use the hard-reset script (pulls `origin/main`, writes Render `app/.env`, clears `.expo`, `npx expo start -c` — then press `i`):
+
+```bash
+./scripts/run-ios-sim.sh
+```
+
+Verify checklist: [`docs/ios-sim-checklist.md`](./docs/ios-sim-checklist.md) (Welcome **"Let's set up your farm."**, Apple `#F2F2F7` chrome). Do **not** open `tj/HarvestLens.xcodeproj` for the Expo UI.
+
 ```powershell
 cd app
 npm install
