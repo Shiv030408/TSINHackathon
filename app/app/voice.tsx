@@ -20,7 +20,6 @@ import {
 } from 'expo-audio';
 import Constants from 'expo-constants';
 import { cacheDirectory, EncodingType, writeAsStringAsync } from 'expo-file-system/legacy';
-import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, client } from '@/src/api/client';
@@ -158,11 +157,6 @@ export default function VoiceScreen() {
 
   const stopTts = useCallback(() => {
     ttsGen.current += 1;
-    try {
-      Speech.stop();
-    } catch {
-      // ignore
-    }
     const player = ttsPlayer.current;
     ttsPlayer.current = null;
     if (player) {
@@ -175,7 +169,7 @@ export default function VoiceScreen() {
     }
   }, []);
 
-  /** Always POST /agent/tts (ElevenLabs → OpenAI). No silent expo-speech robot. */
+  /** Always POST /agent/tts (ElevenLabs → OpenAI). Text-only if cloud TTS fails. */
   const speakReply = useCallback(
     async (text: string, replyLang: Lang) => {
       const trimmed = text.trim();
@@ -208,9 +202,8 @@ export default function VoiceScreen() {
           return;
         }
       } catch {
-        // Cloud TTS failed — do NOT use expo-speech robot voice.
+        // Cloud TTS failed — keep the text bubble; no on-device robot voice.
       }
-      // Text bubble already shown; skip on-device robot TTS.
       if (gen !== ttsGen.current) return;
       setStatus(null);
     },
@@ -274,7 +267,7 @@ export default function VoiceScreen() {
         const reply = localize(ttsLang, res.reply_en, res.reply_th);
         pushBubble({ role: 'assistant', text: reply });
         // ElevenLabs via /agent/tts — do NOT flip audio session back to
-        // recording here; that cuts off playback (heard as robot/expo-speech).
+        // recording here; that cuts off playback.
         await speakReply(reply, ttsLang);
       } catch (err) {
         pushBubble({
