@@ -12,22 +12,36 @@ export type Strings = DeepStringify<typeof en>;
 export const catalogs: Record<Lang, Strings> = { en, th };
 
 export function getStrings(lang: Lang): Strings {
-  return catalogs[lang];
+  // Only exact 'th' selects Thai; anything else (including typos) stays English.
+  return lang === 'th' ? catalogs.th : catalogs.en;
+}
+
+/** True when the string contains Thai letters/digits (not the ฿ baht sign). */
+export function containsThai(text: string | null | undefined): boolean {
+  // U+0E3F is BAHT SIGN — used in English copy too, so exclude it.
+  return /[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(text ?? '');
 }
 
 /**
- * Prefer the active language field; fall back to the other when empty.
- * When lang==='en', uses English first then Thai; when 'th', Thai then English.
+ * Prefer the active language field.
+ * When lang==='en', never return Thai-script text — even if the "English" API
+ * field accidentally embeds Thai (e.g. expense labels). Callers may synthesize
+ * a structured English fallback when this returns ''.
+ * When lang==='th', prefer Thai then English.
  */
 export function localize(
   lang: Lang,
   enText: string | null | undefined,
   thText: string | null | undefined,
 ): string {
-  const en = (enText ?? '').trim();
-  const th = (thText ?? '').trim();
-  if (lang === 'en') return en || th;
-  return th || en;
+  const english = (enText ?? '').trim();
+  const thai = (thText ?? '').trim();
+  if (lang === 'en') {
+    if (english && !containsThai(english)) return english;
+    if (thai && !containsThai(thai)) return thai;
+    return '';
+  }
+  return thai || english;
 }
 
 export { en, th };

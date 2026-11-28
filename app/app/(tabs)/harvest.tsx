@@ -7,7 +7,7 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { localize } from '@/src/i18n';
+import { harvestExplanation } from '@/src/i18n/content';
 import { colors, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
 
@@ -54,9 +54,7 @@ export default function HarvestScreen() {
           </Text>
           <Text style={styles.meta}>{t.harvest.income}</Text>
           <Money amount={p.income_thb.expected} />
-          <Text style={styles.explain}>
-            {localize(lang, p.explanation_en, p.explanation_th)}
-          </Text>
+          <Text style={styles.explain}>{harvestExplanation(p, lang)}</Text>
         </Card>
       ))}
     </ScrollView>

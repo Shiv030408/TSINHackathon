@@ -38,7 +38,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "HarvestLens ต้องการไมโครโฟนเพื่อถามคำถามด้วยเสียง"
+          "microphonePermission": "HarvestLens needs the microphone so you can ask questions by voice."
         }
       ]
     ],
