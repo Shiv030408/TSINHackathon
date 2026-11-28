@@ -17,6 +17,7 @@ import {
   demoAnalysedFarmUri,
   resolveSatelliteUri,
 } from './demoFarm';
+import { FORCE_ONBOARDING } from './flags';
 import {
   DEMO_FARMER_ID,
   clearOnboardingCompleted,
@@ -86,13 +87,34 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Demo: wipe completion on every cold launch so the route gate re-opens Welcome.
+      // Profile stays so finish can reuse Somchai data; back button still works in-stack.
+      if (FORCE_ONBOARDING) {
+        await clearOnboardingCompleted();
+      }
       const [done, saved] = await Promise.all([
         loadOnboardingCompleted(),
         loadOnboardingProfile(),
       ]);
       if (cancelled) return;
-      // Legacy v1/v2 completion without a v3 profile → re-run onboarding once.
-      if (done && !saved) {
+      if (FORCE_ONBOARDING) {
+        setCompleted(false);
+        setFinishedThisSession(false);
+        setProfile(saved);
+        if (saved) {
+          setDraft({
+            displayName: saved.displayName,
+            province: saved.province,
+            satelliteUri: saved.satelliteUri,
+            parcels: saved.parcels.map((p) => ({ ...p, box: { ...p.box } })),
+            recordImageUris: [...saved.recordImageUris],
+            records: saved.records.map((r) => ({ ...r })),
+            history: { ...saved.history },
+            recordsConfirmed: saved.recordsConfirmed,
+          });
+        }
+      } else if (done && !saved) {
+        // Legacy v1/v2 completion without a v3 profile → re-run onboarding once.
         setCompleted(false);
         setProfile(null);
       } else {
