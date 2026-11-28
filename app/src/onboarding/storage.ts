@@ -235,17 +235,37 @@ export function toApiCrop(crop: PlotCrop): ApiCrop {
   return crop;
 }
 
+/** Crops FairPrice can analyse (matches tab CROPS + NABC/FAOSTAT). */
+const FAIRPRICE_CROPS = [
+  'jasmine_rice',
+  'cassava',
+  'maize',
+  'sugarcane',
+  'rubber',
+  'oil_palm',
+  'pineapple',
+] as const;
+
+type FairPriceCrop = (typeof FAIRPRICE_CROPS)[number];
+
 export function primaryFairPriceDefaults(parcels: OnboardingParcel[]): {
-  crop: 'jasmine_rice' | 'cassava';
+  crop: FairPriceCrop;
   quantity_kg: number;
 } | null {
-  const first = parcels.find(
-    (p) => p.crop === 'jasmine_rice' || p.crop === 'cassava' || p.crop === 'beans',
+  const first = parcels.find((p) =>
+    (FAIRPRICE_CROPS as readonly string[]).includes(p.crop),
   );
-  if (!first) return null;
-  const crop = first.crop === 'cassava' ? 'cassava' : 'jasmine_rice';
+  if (!first) {
+    // beans/other → rice so analyse still has a seeded crop
+    const fallback = parcels.find((p) => p.crop === 'beans' || p.crop === 'other');
+    if (!fallback) return null;
+    return {
+      crop: 'jasmine_rice',
+      quantity_kg: fallback.qty_kg && fallback.qty_kg > 0 ? fallback.qty_kg : 6000,
+    };
+  }
   return {
-    crop,
+    crop: first.crop as FairPriceCrop,
     quantity_kg: first.qty_kg && first.qty_kg > 0 ? first.qty_kg : 6000,
   };
 }
