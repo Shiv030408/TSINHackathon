@@ -32,14 +32,31 @@ import {
 } from '@/src/theme';
 import type { AnalyseOfferResponse, MarketPriceQuote } from '@/src/types';
 
-const CROPS = ['jasmine_rice', 'cassava'] as const;
+const CROPS = [
+  'jasmine_rice',
+  'cassava',
+  'maize',
+  'sugarcane',
+  'rubber',
+  'oil_palm',
+  'pineapple',
+] as const;
 type Crop = (typeof CROPS)[number];
 
 const DEFAULT_CROP: Crop = 'jasmine_rice';
 const DEFAULT_QTY_KG = 6000;
-const DEFAULT_OFFER_RICE = '15.50';
-const DEFAULT_OFFER_CASSAVA = '3.85';
 const DEFAULT_TRANSPORT = '1200';
+
+/** Default offer THB/kg per crop (near NABC / demo levels). */
+const DEFAULT_OFFERS: Record<Crop, string> = {
+  jasmine_rice: '15.50',
+  cassava: '3.85',
+  maize: '10.50',
+  sugarcane: '1.10',
+  rubber: '81.55',
+  oil_palm: '7.00',
+  pineapple: '12.10',
+};
 
 /** ± THB/kg band treated as “around” market. */
 const AROUND_BAND_THB = 0.5;
@@ -91,6 +108,111 @@ const SAMPLE_QUOTES: MarketPriceQuote[] = [
     source_url: '',
     period: 'daily',
   },
+  {
+    crop: 'maize',
+    product: 'maize145',
+    product_name_th: 'ข้าวโพดเลี้ยงสัตว์',
+    product_name_en: 'Maize 14.5% moisture',
+    market_th: 'ตลาดนครสวรรค์',
+    market_en: 'Nakhon Sawan market',
+    province_th: 'นครสวรรค์',
+    province_en: 'Nakhon Sawan',
+    price_thb_per_kg: 10.5,
+    low_thb_per_kg: 10.0,
+    high_thb_per_kg: 11.0,
+    price_raw: 10.5,
+    unit_raw: 'THB/kg',
+    unit: 'THB/kg',
+    date: '2026-11-27',
+    n_markets: 4,
+    source: 'sample',
+    source_url: '',
+    period: 'daily',
+  },
+  {
+    crop: 'sugarcane',
+    product: 'sugarcane',
+    product_name_th: 'อ้อยโรงงาน',
+    product_name_en: 'Factory sugarcane',
+    market_th: 'โรงงานน้ำตาลสุรินทร์',
+    market_en: 'Surin sugar mill',
+    province_th: 'สุรินทร์',
+    province_en: 'Surin',
+    price_thb_per_kg: 1.1,
+    low_thb_per_kg: 1.0,
+    high_thb_per_kg: 1.2,
+    price_raw: 1.1,
+    unit_raw: 'THB/kg',
+    unit: 'THB/kg',
+    date: '2026-11-27',
+    n_markets: 2,
+    source: 'sample',
+    source_url: '',
+    period: 'daily',
+  },
+  {
+    crop: 'rubber',
+    product: 'rubber_sheet3',
+    product_name_th: 'ยางพาราแผ่นดิบ ชั้น 3',
+    product_name_en: 'RSS3 rubber sheet',
+    market_th: 'ตลาดยางสงขลา',
+    market_en: 'Songkhla rubber market',
+    province_th: 'สงขลา',
+    province_en: 'Songkhla',
+    price_thb_per_kg: 81.55,
+    low_thb_per_kg: 79.0,
+    high_thb_per_kg: 84.0,
+    price_raw: 81.55,
+    unit_raw: 'THB/kg',
+    unit: 'THB/kg',
+    date: '2026-11-27',
+    n_markets: 5,
+    source: 'sample',
+    source_url: '',
+    period: 'daily',
+  },
+  {
+    crop: 'oil_palm',
+    product: 'palm_ffb15',
+    product_name_th: 'ปาล์มน้ำมัน',
+    product_name_en: 'Oil palm FFB',
+    market_th: 'ลานเทสุราษฎร์',
+    market_en: 'Surat palm yard',
+    province_th: 'สุราษฎร์ธานี',
+    province_en: 'Surat Thani',
+    price_thb_per_kg: 7.0,
+    low_thb_per_kg: 6.5,
+    high_thb_per_kg: 7.4,
+    price_raw: 7.0,
+    unit_raw: 'THB/kg',
+    unit: 'THB/kg',
+    date: '2026-11-27',
+    n_markets: 3,
+    source: 'sample',
+    source_url: '',
+    period: 'daily',
+  },
+  {
+    crop: 'pineapple',
+    product: 'pineapple',
+    product_name_th: 'สับปะรดโรงงาน',
+    product_name_en: 'Factory pineapple',
+    market_th: 'ตลาดประจวบ',
+    market_en: 'Prachuap market',
+    province_th: 'ประจวบคีรีขันธ์',
+    province_en: 'Prachuap Khiri Khan',
+    price_thb_per_kg: 12.1,
+    low_thb_per_kg: 11.0,
+    high_thb_per_kg: 13.0,
+    price_raw: 12.1,
+    unit_raw: 'THB/kg',
+    unit: 'THB/kg',
+    date: '2026-11-27',
+    n_markets: 2,
+    source: 'sample',
+    source_url: '',
+    period: 'daily',
+  },
 ];
 
 function fill(template: string, vars: Record<string, string | number>): string {
@@ -106,6 +228,45 @@ function formatPerKg(n: number, f: FpStrings): string {
 function parseQty(text: string): number {
   const n = Number(text.replace(/,/g, '').trim());
   return Number.isFinite(n) ? n : NaN;
+}
+
+function isCrop(value: string): value is Crop {
+  return (CROPS as readonly string[]).includes(value);
+}
+
+/** One newest quote per crop, stable crop order. */
+function latestPerCrop(quotes: MarketPriceQuote[]): MarketPriceQuote[] {
+  const byCrop = new Map<string, MarketPriceQuote>();
+  for (const q of quotes) {
+    const key = q.crop || q.product;
+    const prev = byCrop.get(key);
+    if (!prev || (q.date && prev.date && q.date > prev.date) || !prev.date) {
+      byCrop.set(key, q);
+    }
+  }
+  const ordered: MarketPriceQuote[] = [];
+  for (const c of CROPS) {
+    const hit = byCrop.get(c);
+    if (hit) {
+      ordered.push(hit);
+      byCrop.delete(c);
+    }
+  }
+  for (const q of byCrop.values()) ordered.push(q);
+  return ordered;
+}
+
+/** Prefer live NABC rows; fill missing crops from sample so the list stays rich. */
+function mergeWithSample(live: MarketPriceQuote[]): MarketPriceQuote[] {
+  const byCrop = new Map<string, MarketPriceQuote>();
+  for (const q of latestPerCrop(live)) {
+    byCrop.set(q.crop || q.product, q);
+  }
+  for (const s of SAMPLE_QUOTES) {
+    const key = s.crop || s.product;
+    if (!byCrop.has(key)) byCrop.set(key, s);
+  }
+  return latestPerCrop([...byCrop.values()]);
 }
 
 function adviceBand(
@@ -128,16 +289,12 @@ export default function FairPriceScreen() {
   const f = t.fairprice;
   const seeded = primaryFairPriceDefaults(profile?.parcels ?? []);
   const initialCrop: Crop =
-    seeded && (seeded.crop === 'jasmine_rice' || seeded.crop === 'cassava')
-      ? seeded.crop
-      : DEFAULT_CROP;
+    seeded && isCrop(seeded.crop) ? seeded.crop : DEFAULT_CROP;
   const initialQty = seeded?.quantity_kg ?? DEFAULT_QTY_KG;
 
   const [crop, setCrop] = useState<Crop>(initialCrop);
   const [qtyText, setQtyText] = useState(String(initialQty));
-  const [offerText, setOfferText] = useState(
-    initialCrop === 'cassava' ? DEFAULT_OFFER_CASSAVA : DEFAULT_OFFER_RICE,
-  );
+  const [offerText, setOfferText] = useState(DEFAULT_OFFERS[initialCrop]);
   const [transportText, setTransportText] = useState(DEFAULT_TRANSPORT);
 
   const [quotes, setQuotes] = useState<MarketPriceQuote[]>([]);
@@ -156,44 +313,45 @@ export default function FairPriceScreen() {
   const transport = parseQty(transportText);
   const transportValid = Number.isFinite(transport) && transport >= 0;
 
-  const cropQuotes = quotes.filter((q) => !q.crop || q.crop === crop);
-  const displayQuotes = cropQuotes.length > 0 ? cropQuotes : quotes;
+  const displayQuotes = latestPerCrop(quotes);
   const marketRef =
-    displayQuotes.find((q) => q.price_thb_per_kg != null)?.price_thb_per_kg ?? null;
+    displayQuotes.find((q) => q.crop === crop && q.price_thb_per_kg != null)
+      ?.price_thb_per_kg ??
+    displayQuotes.find((q) => q.price_thb_per_kg != null)?.price_thb_per_kg ??
+    null;
 
-  const loadMarket = useCallback(
-    async (c: Crop) => {
-      setMarketLoading(true);
-      try {
-        const res = await client.getMarketPrices({ crop: c, limit: 5 });
-        const list = res.quotes ?? [];
-        if (list.length === 0) {
-          setQuotes(SAMPLE_QUOTES.filter((q) => q.crop === c));
-          setUsingSample(true);
-          setMarketDisclaimer('');
-        } else {
-          setQuotes(list);
-          setUsingSample(false);
-          setMarketDisclaimer(localize(lang, res.disclaimer_en, res.disclaimer_th));
-        }
-      } catch {
-        setQuotes(SAMPLE_QUOTES.filter((q) => q.crop === c));
+  const loadMarket = useCallback(async () => {
+    setMarketLoading(true);
+    try {
+      // No crop filter → one latest quote per NABC-mapped crop.
+      const res = await client.getMarketPrices({ limit: 1 });
+      const list = res.quotes ?? [];
+      if (list.length === 0) {
+        setQuotes(SAMPLE_QUOTES);
         setUsingSample(true);
         setMarketDisclaimer('');
-      } finally {
-        setMarketLoading(false);
+      } else {
+        const merged = mergeWithSample(list);
+        setQuotes(merged);
+        setUsingSample(merged.some((q) => q.source === 'sample'));
+        setMarketDisclaimer(localize(lang, res.disclaimer_en, res.disclaimer_th));
       }
-    },
-    [lang],
-  );
+    } catch {
+      setQuotes(SAMPLE_QUOTES);
+      setUsingSample(true);
+      setMarketDisclaimer('');
+    } finally {
+      setMarketLoading(false);
+    }
+  }, [lang]);
 
   useEffect(() => {
-    void loadMarket(crop);
-  }, [crop, loadMarket]);
+    void loadMarket();
+  }, [loadMarket]);
 
   const onSelectCrop = useCallback((c: Crop) => {
     setCrop(c);
-    setOfferText(c === 'cassava' ? DEFAULT_OFFER_CASSAVA : DEFAULT_OFFER_RICE);
+    setOfferText(DEFAULT_OFFERS[c]);
     setAnalyse(null);
   }, []);
 
@@ -231,7 +389,7 @@ export default function FairPriceScreen() {
           <BrandHeader title={f.title} />
         </Enter>
 
-        {/* 1 — Market Prices */}
+        {/* 1 — Market Prices: one clean list (crop · price/kg · market) */}
         <Enter delayMs={40}>
           <Text style={styles.section}>{f.marketSection}</Text>
           {usingSample ? (
@@ -244,14 +402,27 @@ export default function FairPriceScreen() {
               <Text style={styles.helper}>{f.marketEmpty}</Text>
             </Card>
           ) : (
-            <View style={styles.marketList}>
-              {displayQuotes.slice(0, 4).map((q, i) => (
-                <MarketRow key={`${q.product}-${q.date}-${i}`} quote={q} f={f} lang={lang} />
+            <Card elevated>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.colCrop, styles.headerCell]}>{f.marketColCrop}</Text>
+                <Text style={[styles.colPrice, styles.headerCell]}>{f.marketColPrice}</Text>
+                <Text style={[styles.colMarket, styles.headerCell]}>{f.marketColMarket}</Text>
+              </View>
+              {displayQuotes.map((q, i) => (
+                <MarketTableRow
+                  key={`${q.crop}-${q.product}-${q.date}`}
+                  quote={q}
+                  f={f}
+                  lang={lang}
+                  last={i === displayQuotes.length - 1}
+                />
               ))}
               {marketDisclaimer ? (
-                <Text style={styles.helper}>{marketDisclaimer}</Text>
+                <Text style={[styles.helper, { marginTop: spacing.sm }]}>
+                  {marketDisclaimer}
+                </Text>
               ) : null}
-            </View>
+            </Card>
           )}
         </Enter>
 
@@ -364,37 +535,31 @@ export default function FairPriceScreen() {
   );
 }
 
-function MarketRow({
+function MarketTableRow({
   quote,
   f,
   lang,
+  last,
 }: {
   quote: MarketPriceQuote;
   f: FpStrings;
   lang: Lang;
+  last: boolean;
 }) {
   return (
-    <Card elevated>
-      <Text style={styles.cardTitle}>
+    <View style={[styles.tableRow, !last && styles.tableRowBorder]}>
+      <Text style={styles.colCrop} numberOfLines={2}>
         {localize(lang, quote.product_name_en, quote.product_name_th)}
       </Text>
-      <Text style={styles.priceHero}>
+      <Text style={styles.colPrice}>
         {quote.price_thb_per_kg != null
           ? formatPerKg(quote.price_thb_per_kg, f)
           : '—'}
       </Text>
-      <Text style={styles.helper}>
+      <Text style={styles.colMarket} numberOfLines={2}>
         {localize(lang, quote.market_en, quote.market_th)}
-        {quote.province_en || quote.province_th
-          ? ` · ${localize(lang, quote.province_en, quote.province_th)}`
-          : ''}
       </Text>
-      {quote.source === 'sample' ? null : (
-        <Text style={styles.meta}>
-          {fill(f.marketSource, { source: quote.source, date: quote.date })}
-        </Text>
-      )}
-    </Card>
+    </View>
   );
 }
 
@@ -474,22 +639,55 @@ const styles = StyleSheet.create({
   helperError: { ...typography.caption, color: colors.danger },
   meta: { ...typography.caption, fontSize: 12, color: colors.textSecondary },
 
-  marketList: { gap: spacing.md },
-  cardTitle: { ...typography.subtitle },
-  priceHero: {
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSoft,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  tableRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSoft,
+  },
+  headerCell: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontFamily: fonts.sansMedium,
+  },
+  colCrop: {
+    flex: 1.2,
+    ...typography.body,
+    fontFamily: fonts.sansMedium,
+    color: colors.text,
+  },
+  colPrice: {
+    flex: 0.9,
+    ...typography.body,
     fontFamily: fonts.money,
-    fontSize: 36,
-    lineHeight: 42,
-    letterSpacing: 0.3,
     color: colors.primary,
+    textAlign: 'right',
+  },
+  colMarket: {
+    flex: 1.1,
+    ...typography.caption,
+    color: colors.textSecondary,
+    textAlign: 'right',
   },
 
-  chips: { flexDirection: 'row', gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: touchTarget,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.lg,
     borderWidth: 1,
