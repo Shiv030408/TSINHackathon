@@ -1886,7 +1886,7 @@
       "name_en": "Bangkok Charoen Mill",
       "type": "mill",
       "distance_km": 80,
-      "offer_thb_per_kg": 15.8,
+      "offer_thb_per_kg": 15.5,
       "crop": "jasmine_rice",
       "commission_pct": 3.0,
       "fixed_fees_thb": 2000,

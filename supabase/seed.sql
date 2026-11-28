@@ -354,7 +354,7 @@ insert into market_prices (crop, date, price_thb_per_kg) values ('cassava', '202
 insert into market_prices (crop, date, price_thb_per_kg) values ('cassava', '2026-01-27', 2.52);
 
 -- buyers
-insert into buyers (id, name, type, distance_km, offer_thb_per_kg, crop, commission_pct, fixed_fees_thb, quality_deduction_pct, days_to_payment) values ('buyer-mill-bangkok', 'โรงสีกรุงเทพเจริญ', 'mill', 80, 15.8, 'jasmine_rice', 3.0, 2000, 3.0, 30);
+insert into buyers (id, name, type, distance_km, offer_thb_per_kg, crop, commission_pct, fixed_fees_thb, quality_deduction_pct, days_to_payment) values ('buyer-mill-bangkok', 'โรงสีกรุงเทพเจริญ', 'mill', 80, 15.5, 'jasmine_rice', 3.0, 2000, 3.0, 30);
 insert into buyers (id, name, type, distance_km, offer_thb_per_kg, crop, commission_pct, fixed_fees_thb, quality_deduction_pct, days_to_payment) values ('buyer-coop-ubon', 'สหกรณ์การเกษตรอุบล', 'cooperative', 12, 14.2, 'jasmine_rice', 2.0, 500, 1.0, 3);
 insert into buyers (id, name, type, distance_km, offer_thb_per_kg, crop, commission_pct, fixed_fees_thb, quality_deduction_pct, days_to_payment) values ('buyer-middle-local', 'พ่อค้าคนกลางบ้านดอน', 'middleman', 2, 13.5, 'jasmine_rice', 3.0, 0, 2.0, 1);
 insert into buyers (id, name, type, distance_km, offer_thb_per_kg, crop, commission_pct, fixed_fees_thb, quality_deduction_pct, days_to_payment) values ('buyer-mill-korat', 'โรงสีโคราชทอง', 'mill', 36, 14.0, 'jasmine_rice', 3.0, 1000, 2.0, 14);

@@ -168,6 +168,7 @@ type OfferBreakdown = {
   offer_thb_per_kg: number;
   gross_thb: number; transport_thb: number; commission_thb: number;
   fixed_fees_thb: number; quality_deduction_thb: number;
+  payment_delay_cost_thb: number;
   net_thb: number; net_thb_per_kg: number;
   days_to_payment: number; rank: number;
   reason_codes: string[];   // e.g. ["HIGHEST_NET", "FAR_DISTANCE", "SLOW_PAYMENT"]
