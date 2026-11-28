@@ -1,5 +1,14 @@
+import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon, type AppIconName } from '@/src/components/AppIcon';
@@ -15,6 +24,9 @@ import {
   tabBarLayout,
   touchTarget,
 } from '@/src/theme';
+
+/** True when native BlurView is usable (iOS / Expo Go); else translucent fill. */
+const useNativeBlur = Platform.OS === 'ios';
 
 function tabColor(color: unknown) {
   return typeof color === 'string' ? color : colors.tabInactive;
@@ -65,28 +77,66 @@ function TabIcon({
   );
 }
 
+function GlassDockBackground() {
+  const radiusPx = radius.xl + 6;
+  if (useNativeBlur) {
+    return (
+      <View style={[styles.glassClip, { borderRadius: radiusPx }]}>
+        <BlurView intensity={48} tint="light" style={StyleSheet.absoluteFill} />
+        <View
+          pointerEvents="none"
+          style={[styles.glassSheen, { borderRadius: radiusPx }]}
+        />
+      </View>
+    );
+  }
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.glassFallback,
+        {
+          borderRadius: radiusPx,
+          backgroundColor:
+            Platform.OS === 'android'
+              ? colors.glassFillAndroid
+              : colors.glassFill,
+        },
+      ]}
+    />
+  );
+}
+
 /**
- * Floating pill tab dock — inset horizontally, lifted above the home
- * indicator. Opaque/glass fill (no expo-blur). Mic FAB clearance tracks
- * `tabBarOccupiedHeight` via `fabBottomForInset`.
+ * Floating pill tab dock — truly centered (layout width, not window alone),
+ * liquid-glass fill (BlurView when available), side insets kept.
+ * Mic FAB clearance tracks `tabBarOccupiedHeight` via `fabBottomForInset`.
  */
 function TabNavigator() {
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  const [shellWidth, setShellWidth] = useState(windowWidth);
   const bottomInset = Math.max(insets.bottom, tabBarLayout.minBottomInset);
   const dockBottom = bottomInset + tabBarLayout.floatMargin;
-  // Explicit width beats left/right alone — RN tab bar defaults stretch to edges.
-  const dockWidth = Math.max(
+  // Measure the tab shell so the pill centers in the real container (web
+  // max-width / nested views can diverge from windowWidth).
+  const dockWidth = Math.max(0, shellWidth - tabBarLayout.floatInset * 2);
+  const dockLeft = Math.max(
     0,
-    windowWidth - tabBarLayout.floatInset * 2,
+    Math.round((shellWidth - dockWidth) / 2),
   );
 
+  const onShellLayout = useCallback((e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0) setShellWidth(w);
+  }, []);
+
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={onShellLayout}>
       <Tabs
-        // Dock sits above the home indicator; don't double-pad inside the pill.
-        safeAreaInsets={{ bottom: 0 }}
+        // Zero all insets — we own float margin + horizontal centering.
+        safeAreaInsets={{ top: 0, right: 0, bottom: 0, left: 0 }}
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.tabInactive,
@@ -95,10 +145,11 @@ function TabNavigator() {
           // BrandHeader + ScreenTopBar live in each screen — nav header
           // double-pads with safe area and leaves an empty band under the title.
           headerShown: false,
+          tabBarBackground: () => <GlassDockBackground />,
           tabBarStyle: {
             position: 'absolute',
-            // Width + left (not left/right alone) — tab bar defaults stretch edge-to-edge.
-            left: tabBarLayout.floatInset,
+            // Center via left = (shell − width) / 2 — equal side insets.
+            left: dockLeft,
             right: 'auto' as const,
             width: dockWidth,
             bottom: dockBottom,
@@ -109,10 +160,10 @@ function TabNavigator() {
             ...continuous,
             overflow: 'hidden',
             borderTopWidth: 0,
-            borderWidth: StyleSheet.hairlineWidth,
+            borderWidth: StyleSheet.hairlineWidth * 2,
             borderColor: colors.glassBorder,
-            backgroundColor:
-              Platform.OS === 'ios' ? colors.glassFill : colors.bgElevated,
+            // Transparent so BlurView / glass fill shows through.
+            backgroundColor: 'transparent',
             ...shadows.dock,
           },
           tabBarItemStyle: {
@@ -184,6 +235,22 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  glassClip: {
+    ...StyleSheet.absoluteFill,
+    overflow: 'hidden',
+    backgroundColor: colors.glassFill,
+  },
+  glassSheen: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassHighlight,
+    backgroundColor: 'transparent',
+  },
+  glassFallback: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassHighlight,
+  },
   iconWrap: {
     minWidth: 48,
     height: 26,

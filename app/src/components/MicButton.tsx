@@ -19,7 +19,8 @@ import { PressScale } from './motion';
  * Floating mic that opens the voice modal.
  * Position lives on a wrapper View — not on the Link/Pressable — so expo-router
  * `asChild` Slot cannot drop `bottom` and park the FAB on the Assets tab.
- * Bottom offset tracks the floating dock (content + float margin + safe-area + gap).
+ * Bottom offset = dock occupied height + FAB_TAB_GAP (36) so the FAB clears
+ * the floating glass pill and Assets stays tappable.
  */
 export function MicButton() {
   const { t } = useLanguage();
@@ -51,6 +52,7 @@ const fabSide = Math.max(FAB_SIZE, touchTarget + 12);
 const styles = StyleSheet.create({
   anchor: {
     position: 'absolute',
+    // Match dock floatInset so FAB sits in the side margin above the pill.
     right: 20,
     zIndex: 20,
     alignItems: 'flex-end',
