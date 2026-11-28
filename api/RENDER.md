@@ -57,10 +57,12 @@ curl -sS https://<service>.onrender.com/health
 
 ## Point Expo at Render
 
-In `app/.env` (do not commit):
+Live service: **`https://harvestlens-api-3rqn.onrender.com`**.
+
+`app/.env.example` and `app/src/api/client.ts` already default to that URL — no laptop / LAN API. Optional `app/.env` (do not commit):
 
 ```
-EXPO_PUBLIC_API_URL=https://<service>.onrender.com
+EXPO_PUBLIC_API_URL=https://harvestlens-api-3rqn.onrender.com
 EXPO_PUBLIC_USE_MOCKS=false
 ```
 
@@ -71,4 +73,4 @@ cd app
 npx expo start -c --tunnel
 ```
 
-Restart Expo after every `.env` change (`-c` clears the cache). No Mac LAN IP needed.
+Restart Expo after every `.env` change (`-c` clears the cache).

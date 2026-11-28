@@ -110,7 +110,7 @@ enum HarvestLensAPI {
     private static func endpointURL(_ path: String) throws -> URL {
         let configured = ProcessInfo.processInfo.environment["HARVESTLENS_API_URL"]
             ?? Bundle.main.object(forInfoDictionaryKey: "HARVESTLENS_API_URL") as? String
-            ?? "http://127.0.0.1:8000"
+            ?? "https://harvestlens-api-3rqn.onrender.com"
         guard let baseURL = URL(string: configured.trimmingCharacters(in: CharacterSet(charactersIn: "/"))),
               let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else {
             throw URLError(.badURL)
