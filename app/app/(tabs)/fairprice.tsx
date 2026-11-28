@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { client } from '@/src/api/client';
+import { ApiError, client } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { BreakdownBar } from '@/src/components/BreakdownBar';
 import { Card } from '@/src/components/Card';
@@ -19,9 +19,18 @@ import { Enter, StaggerIn } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import type { Lang, Strings } from '@/src/i18n';
 import { containsThai, localize } from '@/src/i18n';
-import { buyerDisplayName } from '@/src/i18n/content';
+import { buyerDisplayName, cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
+import {
+  colors,
+  fonts,
+  formatThb,
+  layout,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '@/src/theme';
 import type { FairPriceRequest, FairPriceResult, OfferBreakdown } from '@/src/types';
 
 const CROPS = ['jasmine_rice', 'cassava'] as const;
@@ -42,21 +51,25 @@ function fill(template: string, vars: Record<string, string | number>): string {
   );
 }
 
-function formatThb(n: number, lang: Lang): string {
-  const locale = lang === 'en' ? 'en-US' : 'th-TH';
-  return `฿${new Intl.NumberFormat(locale).format(Math.round(n))}`;
-}
-
 function formatPerKg(n: number, f: FpStrings): string {
   return `฿${Number.isFinite(n) ? n.toFixed(2) : '-'}${f.perKg}`;
 }
 
 function reasonLabel(code: string, f: FpStrings): string {
-  return (f.reasons as Record<string, string>)[code] ?? code;
+  return (f.reasons as Record<string, string>)[code] ?? code.replace(/_/g, ' ');
 }
 
-function cropLabel(crop: string, f: FpStrings): string {
-  return (f.crops as Record<string, string>)[crop] ?? crop;
+function cropLabel(crop: string, f: FpStrings, lang: Lang): string {
+  return (f.crops as Record<string, string>)[crop] ?? cropDisplayName(crop, lang);
+}
+
+function isNoBuyersError(e: unknown): boolean {
+  if (e instanceof ApiError) {
+    if (e.status === 404) return true;
+    return /NO_BUYERS_FOR_CROP/i.test(e.message);
+  }
+  const msg = e instanceof Error ? e.message : String(e);
+  return /NO_BUYERS_FOR_CROP/i.test(msg) || /\b404\b/.test(msg);
 }
 
 function buyerLabel(o: OfferBreakdown, lang: Lang): string {
@@ -103,9 +116,8 @@ export default function FairPriceScreen() {
       setResult(res);
     } catch (e) {
       if (id !== requestId.current) return;
-      const msg = e instanceof Error ? e.message : '';
       setResult(null);
-      setError(/\b404\b/.test(msg) ? { kind: 'noBuyers', crop: body.crop } : { kind: 'generic' });
+      setError(isNoBuyersError(e) ? { kind: 'noBuyers', crop: body.crop } : { kind: 'generic' });
     } finally {
       if (id === requestId.current) setLoading(false);
     }
@@ -123,7 +135,7 @@ export default function FairPriceScreen() {
 
   const errorMessage =
     error?.kind === 'noBuyers'
-      ? fill(f.noBuyers, { crop: cropLabel(error.crop, f) })
+      ? fill(f.noBuyers, { crop: cropLabel(error.crop, f, lang) })
       : t.common.error;
 
   return (
@@ -346,10 +358,7 @@ function OfferCard({
         </View>
         <View style={styles.netTotal}>
           <Text style={styles.meta}>{f.netTotal}</Text>
-          <Money
-            amount={o.net_thb}
-            style={o.net_thb < 0 ? { color: colors.danger } : undefined}
-          />
+          <Money amount={o.net_thb} />
         </View>
       </View>
 
@@ -360,8 +369,12 @@ function OfferCard({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
-  label: { ...typography.label, color: colors.textMuted },
+  content: {
+    padding: spacing.md,
+    gap: spacing.md,
+    paddingBottom: layout.scrollBottomClearance,
+  },
+  label: { ...typography.label, color: colors.textSecondary },
 
   chips: { flexDirection: 'row', gap: spacing.sm },
   chip: {
@@ -416,8 +429,8 @@ const styles = StyleSheet.create({
   },
   calloutLabel: { ...typography.label, color: colors.primary },
   calloutTitle: { ...typography.subtitle, fontSize: 18, color: colors.text },
-  calloutSub: { ...typography.caption },
-  summary: { ...typography.body, color: colors.textMuted },
+  calloutSub: { ...typography.caption, color: colors.textSecondary },
+  summary: { ...typography.body, color: colors.textSecondary },
 
   section: { ...typography.subtitle },
 
@@ -432,7 +445,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   rankBest: { backgroundColor: colors.primary },
-  rankText: { fontWeight: '700', color: colors.textMuted },
+  rankText: { fontWeight: '700', color: colors.textSecondary },
   rankTextBest: { color: colors.white },
   cardTitle: { ...typography.subtitle, flex: 1 },
   bestBadge: {
@@ -444,21 +457,21 @@ const styles = StyleSheet.create({
   bestBadgeText: { color: colors.white, fontWeight: '700', fontSize: 12 },
 
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  tag: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.sm },
+  tag: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.sm },
   tagNeutral: { backgroundColor: colors.surface },
   tagWarning: { backgroundColor: colors.warningSoft },
   tagAccent: { backgroundColor: colors.accentSoft },
   tagGood: { backgroundColor: colors.primarySoft },
-  tagText: { fontSize: 12, color: colors.textMuted },
+  tagText: { fontSize: 12, color: colors.textSecondary, fontFamily: fonts.sansMedium },
   tagTextWarning: { color: colors.warning, fontWeight: '700' },
-  tagTextAccent: { color: colors.accent, fontWeight: '700' },
+  tagTextAccent: { color: colors.accentDeep, fontWeight: '700' },
   tagTextGood: { color: colors.primary, fontWeight: '700' },
   tagTextDanger: { color: colors.danger, fontWeight: '700' },
 
   priceRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  meta: { ...typography.caption, fontSize: 12 },
-  sticker: { ...typography.body, color: colors.textMuted },
-  arrow: { ...typography.body, color: colors.textMuted, paddingBottom: 1 },
+  meta: { ...typography.caption, fontSize: 12, color: colors.textSecondary },
+  sticker: { ...typography.body, color: colors.textSecondary },
+  arrow: { ...typography.body, color: colors.textSecondary, paddingBottom: 1 },
   netPerKg: { ...typography.body, fontWeight: '700' },
   netTotal: { flex: 1, alignItems: 'flex-end' },
 });

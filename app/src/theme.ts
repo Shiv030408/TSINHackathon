@@ -12,10 +12,18 @@ export const colors = {
 
   /** Deep rice / ink — 30% */
   text: '#13281A',
-  textSecondary: 'rgba(19, 40, 26, 0.82)',
-  textMuted: 'rgba(19, 40, 26, 0.58)',
+  textSecondary: 'rgba(19, 40, 26, 0.78)',
+  /** ~4.5:1 on bgElevated for captions / uppercase labels */
+  textMuted: 'rgba(19, 40, 26, 0.72)',
   textOnPrimary: '#F7FBF5',
+  textOnPrimaryMuted: 'rgba(247, 251, 245, 0.88)',
   textOnAccent: '#1A1408',
+
+  /** Asset-type accents (land stays brand green) */
+  assetLand: '#1B4D2E',
+  assetEquipment: '#3D6B8C',
+  assetLivestock: '#8B5E3C',
+  assetCrop: '#C49A3C',
 
   /** Brand green — 10% accent moments */
   primary: '#1B4D2E',
@@ -164,6 +172,17 @@ export const hitSlop = {
 /** Minimum touch target (iOS HIG / skill). */
 export const touchTarget = 44;
 
+/** Shared layout — web readability + FAB/tab clearance. */
+export const layout = {
+  contentMaxWidth: 720,
+  /** Scroll padding so last cards clear FAB + tab bar */
+  scrollBottomClearance: 128,
+  /** FAB sits above the tab bar, not flush on it */
+  fabBottomIos: 100,
+  fabBottomAndroid: 84,
+  fabBottomWeb: 88,
+} as const;
+
 export const typography = {
   brand: {
     fontFamily: fonts.displayBold,
@@ -193,7 +212,7 @@ export const typography = {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     lineHeight: 18,
-    color: colors.textMuted,
+    color: colors.textSecondary,
   },
   money: {
     fontFamily: fonts.money,
@@ -214,7 +233,22 @@ export const typography = {
     fontSize: 12,
     lineHeight: 16,
     letterSpacing: 0.4,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     textTransform: 'uppercase' as const,
   },
 };
+
+/** Format integer THB with proper minus sign (−฿600, not ฿-600). */
+export function formatThb(amount: number, lang: 'en' | 'th' = 'th'): string {
+  const locale = lang === 'en' ? 'en-US' : 'th-TH';
+  const abs = Math.abs(Math.round(amount));
+  const body = new Intl.NumberFormat(locale).format(abs);
+  return amount < 0 ? `−฿${body}` : `฿${body}`;
+}
+
+/** Humanize API snake_case keys for UI (jasmine_rice → Jasmine rice). */
+export function humanizeKey(key: string): string {
+  const spaced = key.replace(/_/g, ' ').trim();
+  if (!spaced) return key;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}

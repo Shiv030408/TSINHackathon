@@ -124,5 +124,5 @@ const styles = StyleSheet.create({
   gross: { ...typography.caption, width: '100%', color: colors.text },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, color: colors.textMuted },
+  legendText: { fontSize: 12, color: colors.textSecondary },
 });

@@ -13,14 +13,14 @@ import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, fonts, radius, spacing, typography } from '@/src/theme';
+import { colors, fonts, formatThb, layout, radius, spacing, typography } from '@/src/theme';
 import type { AssetOverview } from '@/src/types';
 
 const TYPE_META: Record<string, { th: string; en: string; icon: string; color: string }> = {
-  land: { th: 'ที่ดิน', en: 'Land', icon: '🏞️', color: colors.primary },
-  equipment: { th: 'เครื่องมือ/เครื่องจักร', en: 'Equipment', icon: '🚜', color: '#2A6B40' },
-  livestock: { th: 'ปศุสัตว์', en: 'Livestock', icon: '🐄', color: '#8B5E3C' },
-  crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: '🌾', color: colors.accent },
+  land: { th: 'ที่ดิน', en: 'Land', icon: '🏞️', color: colors.assetLand },
+  equipment: { th: 'เครื่องมือ/เครื่องจักร', en: 'Equipment', icon: '🚜', color: colors.assetEquipment },
+  livestock: { th: 'ปศุสัตว์', en: 'Livestock', icon: '🐄', color: colors.assetLivestock },
+  crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: '🌾', color: colors.assetCrop },
 };
 
 // Per-item icon from the English name, falling back to the type icon.
@@ -134,7 +134,7 @@ export default function AssetsScreen() {
           <Text style={styles.headerLabel}>{t.assets.netWorth}</Text>
           <Money amount={data.net_worth_thb} style={styles.headerValue} />
           <Text style={styles.headerSub}>
-            {t.assets.total} ฿{new Intl.NumberFormat('th-TH').format(data.total_value_thb)}
+            {t.assets.total} {formatThb(data.total_value_thb, lang)}
           </Text>
           <Text style={styles.headerHint}>{L[lang].formula}</Text>
         </SafeGradient>
@@ -168,14 +168,24 @@ export default function AssetsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
-  caption: { ...typography.caption },
+  content: {
+    padding: spacing.md,
+    gap: spacing.md,
+    paddingBottom: layout.scrollBottomClearance,
+  },
+  caption: { ...typography.caption, color: colors.textSecondary },
   body: { ...typography.body },
   header: { borderRadius: radius.xl, padding: spacing.lg },
-  headerLabel: { color: colors.accentSoft, fontSize: 14, fontFamily: fonts.sansMedium },
+  headerLabel: {
+    color: colors.accentSoft,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    fontFamily: fonts.sansSemi,
+  },
   headerValue: { color: colors.textOnPrimary, fontSize: 32, marginTop: spacing.xs, fontFamily: fonts.money },
-  headerSub: { color: colors.primarySoft, fontSize: 14, marginTop: spacing.sm, fontFamily: fonts.sans },
-  headerHint: { color: colors.primarySoft, fontSize: 12, marginTop: 2, opacity: 0.85, fontFamily: fonts.sans },
+  headerSub: { color: colors.textOnPrimaryMuted, fontSize: 14, marginTop: spacing.sm, fontFamily: fonts.sans },
+  headerHint: { color: colors.textOnPrimaryMuted, fontSize: 12, marginTop: 4, fontFamily: fonts.sans },
   sectionTitle: { ...typography.subtitle },
   stack: { flexDirection: 'row', height: 16, borderRadius: radius.sm, overflow: 'hidden', marginVertical: spacing.xs },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

@@ -20,7 +20,16 @@ import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { StatTile } from '@/src/components/StatTile';
 import { containsThai, localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
-import { colors, fonts, radius, spacing, touchTarget, typography } from '@/src/theme';
+import {
+  colors,
+  fonts,
+  humanizeKey,
+  layout,
+  radius,
+  spacing,
+  touchTarget,
+  typography,
+} from '@/src/theme';
 import type {
   AffordabilityResult,
   AssetOverview,
@@ -216,7 +225,9 @@ export default function HomeScreen() {
               <View style={styles.cardHeading}>
                 <View style={[styles.priorityDot, card.priority === 1 && styles.priorityHigh]} />
                 <Text style={styles.cardTitle}>
-                  {title || (lang === 'en' ? card.type.replace(/_/g, ' ') : card.title_th)}
+                  {title ||
+                    (lang === 'en' ? humanizeKey(card.type) : card.title_th) ||
+                    humanizeKey(card.type)}
                 </Text>
               </View>
               <Text style={styles.cardBody}>{body}</Text>
@@ -305,7 +316,11 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.md, gap: spacing.md, paddingBottom: 100 },
+  content: {
+    padding: spacing.md,
+    gap: spacing.md,
+    paddingBottom: layout.scrollBottomClearance,
+  },
   badge: {
     alignSelf: 'flex-start',
     backgroundColor: colors.accentSoft,
@@ -322,10 +337,10 @@ const styles = StyleSheet.create({
   sectionTitle: { ...typography.subtitle },
   chartCard: { gap: spacing.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  source: { ...typography.caption, fontSize: 11 },
+  source: { ...typography.caption, fontSize: 12, color: colors.textSecondary },
   legend: { flexDirection: 'row', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendText: { ...typography.caption, fontSize: 12 },
+  legendText: { ...typography.caption, fontSize: 12, color: colors.textSecondary },
   incomeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary },
   expenseDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
   chart: {
@@ -339,14 +354,14 @@ const styles = StyleSheet.create({
   bar: { width: 11, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   incomeBar: { backgroundColor: colors.primary },
   expenseBar: { backgroundColor: colors.accent },
-  monthLabel: { ...typography.caption, fontSize: 11 },
-  balanceLabel: { color: colors.text, fontSize: 10, fontFamily: fonts.sansSemi },
-  chartHint: { ...typography.caption, fontSize: 11 },
+  monthLabel: { ...typography.caption, fontSize: 11, color: colors.textSecondary },
+  balanceLabel: { color: colors.text, fontSize: 11, fontFamily: fonts.sansSemi },
+  chartHint: { ...typography.caption, fontSize: 12, color: colors.textSecondary },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   priorityDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.warning },
   priorityHigh: { backgroundColor: colors.danger },
   cardTitle: { ...typography.subtitle, flex: 1 },
-  cardBody: { ...typography.body, color: colors.textMuted },
+  cardBody: { ...typography.body, color: colors.textSecondary },
   action: { ...typography.caption, color: colors.primary, fontFamily: fonts.sansSemi },
   input: {
     minHeight: touchTarget,
@@ -360,9 +375,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
   },
   costRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  currencyPrefix: { ...typography.subtitle, color: colors.textMuted },
+  currencyPrefix: { ...typography.subtitle, color: colors.textSecondary },
   costInput: { flex: 1 },
-  bahtLabel: { ...typography.caption },
+  bahtLabel: { ...typography.caption, color: colors.textSecondary },
   button: {
     minHeight: touchTarget,
     borderRadius: radius.md,

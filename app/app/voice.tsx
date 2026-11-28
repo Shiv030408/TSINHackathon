@@ -255,7 +255,11 @@ export default function VoiceScreen() {
 
   return (
     <ScreenBackground style={{ flex: 1 }}>
-    <View style={[styles.screen, { paddingBottom: insets.bottom + spacing.sm }]}>
+    <View
+      style={[
+        styles.screen,
+        { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.md },
+      ]}>
       <Enter>
         <BrandHeader title={t.voice.title} showBrand />
       </Enter>
@@ -298,7 +302,12 @@ export default function VoiceScreen() {
                   ? styles.bubbleError
                   : styles.bubbleAssistant,
             ]}>
-            <Text style={styles.bubbleRole}>
+            <Text
+              style={[
+                styles.bubbleRole,
+                item.role === 'user' && styles.bubbleRoleUser,
+                item.role === 'error' && styles.bubbleRoleError,
+              ]}>
               {item.role === 'user'
                 ? t.voice.you
                 : item.role === 'error'
@@ -375,7 +384,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chipsBlock: { gap: spacing.xs },
-  chipsLabel: { ...typography.caption, fontWeight: '600' },
+  chipsLabel: { ...typography.caption, color: colors.textSecondary, fontFamily: fonts.sansSemi },
   chipsRow: { gap: spacing.sm, paddingVertical: spacing.xs },
   chip: {
     backgroundColor: colors.primarySoft,
@@ -393,6 +402,7 @@ const styles = StyleSheet.create({
   listContent: { gap: spacing.sm, paddingVertical: spacing.sm, flexGrow: 1 },
   empty: {
     ...typography.caption,
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: spacing.xl,
   },
@@ -420,17 +430,24 @@ const styles = StyleSheet.create({
   bubbleRole: {
     ...typography.caption,
     marginBottom: 2,
-    opacity: 0.85,
+    color: colors.textSecondary,
+    fontFamily: fonts.sansSemi,
+  },
+  bubbleRoleUser: {
+    color: colors.textOnPrimaryMuted,
+  },
+  bubbleRoleError: {
+    color: colors.danger,
   },
   bubbleText: { ...typography.body },
-  bubbleTextUser: { color: colors.white },
+  bubbleTextUser: { color: colors.textOnPrimary },
   bubbleTextError: { color: colors.danger, fontWeight: '600' },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  statusText: { ...typography.caption },
+  statusText: { ...typography.caption, color: colors.textSecondary },
   mic: {
     backgroundColor: colors.mic,
     minHeight: touchTarget + 12,
@@ -443,14 +460,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderWidth: 2,
     borderColor: 'rgba(243, 230, 196, 0.28)',
+    marginTop: spacing.xs,
   },
   micActive: {
     backgroundColor: colors.danger,
   },
   micEmoji: { fontSize: 22 },
   micText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
-  sub: { ...typography.caption },
-  inputRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end' },
+  sub: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.xs },
+  inputRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'flex-end',
+    marginBottom: spacing.sm,
+  },
   input: {
     flex: 1,
     minHeight: touchTarget,

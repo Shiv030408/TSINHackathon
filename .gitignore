@@ -35,6 +35,10 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
+# Agent skills (local install via `npx skills add`)
+.agents/
+skills-lock.json
+
 # OS / IDE
 .DS_Store
 .idea/

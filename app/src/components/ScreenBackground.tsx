@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
-import { StyleSheet, View, ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
 
-import { colors } from '../theme';
+import { colors, layout } from '../theme';
 
 type Props = {
   children: ReactNode;
@@ -56,7 +56,7 @@ export function ScreenBackground({ children, style }: Props) {
           />
         </>
       ) : null}
-      {children}
+      <View style={styles.frame}>{children}</View>
     </View>
   );
 }
@@ -65,8 +65,19 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.bg,
+    ...Platform.select({
+      web: { alignItems: 'center' as const },
+      default: {},
+    }),
   },
   wash: {
     ...StyleSheet.absoluteFill,
+  },
+  /** Cap line length on wide web viewports (expo-design-system / readability). */
+  frame: {
+    flex: 1,
+    width: '100%',
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center',
   },
 });
