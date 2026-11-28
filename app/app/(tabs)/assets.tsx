@@ -36,7 +36,7 @@ const TYPE_META: Record<
 > = {
   land: { th: 'ที่ดิน', en: 'Land', icon: 'land', color: colors.assetLand, mono: 'LD' },
   equipment: {
-    th: 'เครื่องมือ/เครื่องจักร',
+    th: 'เครื่องจักร',
     en: 'Equipment',
     icon: 'equipment',
     color: colors.assetEquipment,
@@ -49,7 +49,7 @@ const TYPE_META: Record<
     color: colors.assetLivestock,
     mono: 'LV',
   },
-  crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: 'crop', color: colors.assetCrop, mono: 'CR' },
+  crop: { th: 'พืช', en: 'Crops', icon: 'crop', color: colors.assetCrop, mono: 'CR' },
 };
 
 // Per-item monogram from the English name, falling back to the type mono.

@@ -189,6 +189,7 @@ def test_engine_result_and_llm_summary(engine_calls, llm_reply):
     assert inp.transport_cost_per_km_thb == 12
     assert inp.truck_capacity_kg == 5000
     assert len(inp.buyers) == 4
+    assert inp.monthly_interest_rate_pct == pytest.approx(6.575 / 12, abs=0.001)  # BAAC MRR
 
     prompt, system = llm_reply["prompts"][0]
     best = body["offers"][0]
@@ -371,6 +372,17 @@ def test_engine_summary_en_matches_template(engine_calls, llm_reply):
     assert f"฿{best['net_thb']:,}" in body["summary_en"]
     assert body["summary_th"] == "ขายให้สหกรณ์ดีที่สุดครับ"  # Thai LLM path unchanged
     assert len(llm_reply["prompts"]) == 1  # no extra LLM call for English
+
+
+def test_real_engine_demo_numbers_with_baac_rate(llm_reply):
+    """Seed demo: 6,000 kg of rice, real engine, BAAC-rate delay cost."""
+    body = client.post("/fairprice/compare", json=REQ).json()
+    assert body["best_buyer_id"] == "buyer-coop-ubon"
+    assert body["offers"][-1]["buyer_id"] == "buyer-mill-bangkok"   # highest sticker, last
+    assert body["extra_vs_highest_headline_thb"] == 14031
+    bangkok = body["offers"][-1]
+    # 30 days at 0.548%/month on what is left after deductions (was 1,338 at 1.5%)
+    assert bangkok["payment_delay_cost_thb"] == 489
 
 
 def test_engine_missing_keeps_mock_english(monkeypatch, llm_reply):

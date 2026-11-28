@@ -76,10 +76,10 @@ def test_chat_english_prefer_lang():
     assert result.reply_en
     assert result.reply_th
     assert len(result.used_tools) >= 1
-    # Canned bilingual fallback should mention January / harvest economics
+    # Canned bilingual fallback should mention harvest economics
     assert any(
         token in result.reply_en.lower()
-        for token in ("january", "harvest", "14.5", "co-op", "ubon", "sell")
+        for token in ("december", "harvest", "15.5", "co-op", "ubon", "sell")
     )
 
 
