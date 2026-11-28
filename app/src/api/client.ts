@@ -11,6 +11,7 @@ import type {
   AnalyseOfferResponse,
   AssetOverview,
   CashShortfallResponse,
+  DetectParcelsResponse,
   ExtractedRecordItem,
   ExtractRecordsResponse,
   FairPriceRequest,
@@ -286,6 +287,56 @@ export const client = {
       throw new ApiError(res.status, '/agent/voice', await readErrorDetail(res));
     }
     return (await res.json()) as AgentVoiceResponse;
+  },
+
+  /** Gemini vision — auto field boxes on a satellite screenshot (farmer labels crops). */
+  async detectParcels(file: {
+    uri: string;
+    name?: string;
+    type?: string;
+  }): Promise<DetectParcelsResponse> {
+    if (USE_MOCKS) {
+      return {
+        parcels: [
+          {
+            id: 'mock-1',
+            box: { x: 0.08, y: 0.12, width: 0.38, height: 0.32 },
+            confidence: 0.7,
+          },
+          {
+            id: 'mock-2',
+            box: { x: 0.52, y: 0.18, width: 0.36, height: 0.28 },
+            confidence: 0.6,
+          },
+          {
+            id: 'mock-3',
+            box: { x: 0.18, y: 0.52, width: 0.55, height: 0.34 },
+            confidence: 0.5,
+          },
+        ],
+        source: 'fallback',
+        disclaimer_th: 'โหมดจำลอง — กรอบตัวอย่าง ปรับ/ลบและติดป้ายพืชได้',
+        disclaimer_en: 'Mock mode — sample boxes; adjust/delete and label crops.',
+      };
+    }
+    const form = new FormData();
+    form.append('file', {
+      uri: file.uri,
+      name: file.name ?? 'satellite.jpg',
+      type: file.type ?? 'image/jpeg',
+    } as unknown as Blob);
+    const res = await fetch(`${API_URL}/onboarding/detect-parcels`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!res.ok) {
+      throw new ApiError(
+        res.status,
+        '/onboarding/detect-parcels',
+        await readErrorDetail(res),
+      );
+    }
+    return (await res.json()) as DetectParcelsResponse;
   },
 
   /** Gemini vision extract — always returns verified:false until the farmer confirms. */

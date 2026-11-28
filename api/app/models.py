@@ -384,3 +384,30 @@ class OrganiseHistoryResponse(BaseModel):
     disclaimer_en: str = (
         "Summary from your confirmed records only — no invented prices."
     )
+
+
+# --- Onboarding satellite parcel detect (Gemini vision) ---
+
+
+class ParcelBoxNorm(BaseModel):
+    """Normalized 0–1 bounding box on the satellite image (top-left origin)."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+class DetectedParcel(BaseModel):
+    """One AI-proposed field box. Crop label is chosen by the farmer in the app."""
+
+    id: str
+    box: ParcelBoxNorm
+    confidence: float | None = None
+
+
+class DetectParcelsResponse(BaseModel):
+    parcels: list[DetectedParcel]
+    source: Literal["gemini", "fallback"] = "fallback"
+    disclaimer_th: str
+    disclaimer_en: str
