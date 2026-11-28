@@ -13,7 +13,18 @@ export type AppIconName =
   | 'equipment'
   | 'livestock'
   | 'crop'
-  | 'leaf';
+  | 'leaf'
+  | 'plus'
+  | 'chevronRight'
+  | 'back'
+  | 'trash'
+  | 'reset'
+  | 'calendar'
+  | 'money'
+  | 'person'
+  | 'receipt'
+  | 'check'
+  | 'alert';
 
 type SymbolNames = {
   ios: SFSymbol;
@@ -33,6 +44,17 @@ const ICONS: Record<AppIconName, SymbolNames> = {
   livestock: { ios: 'pawprint.fill', android: 'pets', web: 'pets' },
   crop: { ios: 'leaf.fill', android: 'eco', web: 'eco' },
   leaf: { ios: 'leaf.fill', android: 'nest_eco_leaf', web: 'nest_eco_leaf' },
+  plus: { ios: 'plus', android: 'add', web: 'add' },
+  chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  back: { ios: 'chevron.left', android: 'arrow_back_ios_new', web: 'arrow_back_ios_new' },
+  trash: { ios: 'trash', android: 'delete', web: 'delete' },
+  reset: { ios: 'arrow.counterclockwise', android: 'restart_alt', web: 'restart_alt' },
+  calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
+  money: { ios: 'banknote', android: 'payments', web: 'payments' },
+  person: { ios: 'person.fill', android: 'person', web: 'person' },
+  receipt: { ios: 'doc.text', android: 'receipt_long', web: 'receipt_long' },
+  check: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
+  alert: { ios: 'exclamationmark.triangle.fill', android: 'error', web: 'error' },
 };
 
 const FALLBACK_GLYPH: Record<AppIconName, string> = {
@@ -46,6 +68,17 @@ const FALLBACK_GLYPH: Record<AppIconName, string> = {
   livestock: 'V',
   crop: 'C',
   leaf: 'Y',
+  plus: '+',
+  chevronRight: '›',
+  back: '‹',
+  trash: 'X',
+  reset: 'R',
+  calendar: 'D',
+  money: '฿',
+  person: 'P',
+  receipt: 'B',
+  check: '✓',
+  alert: '!',
 };
 
 type Props = {

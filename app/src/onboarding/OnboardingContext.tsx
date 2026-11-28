@@ -34,6 +34,7 @@ import {
   type OnboardingParcel,
   type OnboardingProfile,
 } from './storage';
+import { syncOnboardingToServer } from './syncToServer';
 
 type OnboardingContextValue = {
   ready: boolean;
@@ -243,6 +244,18 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setCompleted(true);
     setFinishedThisSession(true);
     setReopening(false);
+    // Background: push the farmer's own data to the server (reset only on the
+    // Somchai demo path). Never awaited — finishing onboarding cannot fail on it.
+    void syncOnboardingToServer(
+      {
+        displayName: draft.displayName,
+        province: draft.province,
+        parcels,
+        records,
+        recordsConfirmed,
+      },
+      DEMO_FARMER_ID,
+    );
   }, [draft, lang]);
 
   const saveParcelsToProfile = useCallback(

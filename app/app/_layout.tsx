@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from 'react';
 import { FarmerProvider } from '@/src/farmer/FarmerContext';
 import { AppFontsProvider, useAppFonts } from '@/src/fonts';
 import { LanguageProvider } from '@/src/i18n/LanguageContext';
+import { SyncNotice } from '@/src/myfarm/SyncNotice';
 import {
   OnboardingProvider,
   useOnboarding,
@@ -110,6 +111,7 @@ export default function RootLayout() {
             <SplashController>
               <StatusBar style="dark" />
               <RootNavigator />
+              <SyncNotice />
             </SplashController>
           </FarmerProvider>
         </OnboardingProvider>

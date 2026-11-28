@@ -28,6 +28,15 @@ import type {
   InsightsResponse,
   MarketPricesResponse,
   OrganiseHistoryResponse,
+  Plot,
+  PlotInput,
+  Asset,
+  AssetInput,
+  SummaryPatch,
+  Transaction,
+  TransactionInput,
+  UpcomingExpense,
+  UpcomingExpenseInput,
 } from '../types';
 
 const USE_MOCKS =
@@ -161,6 +170,33 @@ async function apiFetch<T>(path: string, init?: FetchOpts): Promise<T> {
     clearTimeout(timer);
     outerSignal?.removeEventListener('abort', onOuterAbort);
   }
+}
+
+/** Error detail used when a write is attempted in mock mode (UI maps it to friendly copy). */
+export const MOCK_WRITE_ERROR = 'MOCK_MODE';
+
+/** Writes can hit a cold Render instance — allow longer than dashboard reads. */
+const WRITE_TIMEOUT_MS = 20_000;
+
+function mockWriteGuard(path: string): void {
+  if (USE_MOCKS) {
+    throw new ApiError(0, path, MOCK_WRITE_ERROR);
+  }
+}
+
+function writeJson<T>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown): Promise<T> {
+  mockWriteGuard(path);
+  return apiFetch<T>(path, {
+    method,
+    timeoutMs: WRITE_TIMEOUT_MS,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+/** GET a user-data collection; empty in mock mode (no rows to edit offline). */
+function listRows<T>(path: string): Promise<T[]> {
+  if (USE_MOCKS) return Promise.resolve([]);
+  return apiFetch<T[]>(path, { timeoutMs: WRITE_TIMEOUT_MS });
 }
 
 export const client = {
@@ -370,6 +406,83 @@ export const client = {
       method: 'POST',
       body: JSON.stringify({ records }),
     });
+  },
+
+  // --- Farmer-entered data (write endpoints, PR #68) -------------------------
+
+  /** PATCH only the changed profile/money fields; returns the updated summary. */
+  async updateSummary(patch: SummaryPatch, farmerId = 'demo-somchai'): Promise<FarmerSummary> {
+    return writeJson(`/farmers/${farmerId}/summary`, 'PATCH', patch);
+  },
+
+  async listPlots(farmerId = 'demo-somchai'): Promise<Plot[]> {
+    return listRows(`/farmers/${farmerId}/plots`);
+  },
+  async addPlot(body: PlotInput, farmerId = 'demo-somchai'): Promise<Plot> {
+    return writeJson(`/farmers/${farmerId}/plots`, 'POST', body);
+  },
+  async updatePlot(id: string, body: PlotInput, farmerId = 'demo-somchai'): Promise<Plot> {
+    return writeJson(`/farmers/${farmerId}/plots/${encodeURIComponent(id)}`, 'PUT', body);
+  },
+  async deletePlot(id: string, farmerId = 'demo-somchai'): Promise<{ ok: boolean }> {
+    return writeJson(`/farmers/${farmerId}/plots/${encodeURIComponent(id)}`, 'DELETE');
+  },
+
+  /** Raw asset rows (the editable list) — `getAssets` is the valued overview. */
+  async listAssets(farmerId = 'demo-somchai'): Promise<Asset[]> {
+    return listRows(`/farmers/${farmerId}/assets`);
+  },
+  async addAsset(body: AssetInput, farmerId = 'demo-somchai'): Promise<Asset> {
+    return writeJson(`/farmers/${farmerId}/assets`, 'POST', body);
+  },
+  async updateAsset(id: string, body: AssetInput, farmerId = 'demo-somchai'): Promise<Asset> {
+    return writeJson(`/farmers/${farmerId}/assets/${encodeURIComponent(id)}`, 'PUT', body);
+  },
+  async deleteAsset(id: string, farmerId = 'demo-somchai'): Promise<{ ok: boolean }> {
+    return writeJson(`/farmers/${farmerId}/assets/${encodeURIComponent(id)}`, 'DELETE');
+  },
+
+  async listTransactions(farmerId = 'demo-somchai'): Promise<Transaction[]> {
+    return listRows(`/farmers/${farmerId}/transactions`);
+  },
+  async addTransaction(body: TransactionInput, farmerId = 'demo-somchai'): Promise<Transaction> {
+    return writeJson(`/farmers/${farmerId}/transactions`, 'POST', body);
+  },
+  async updateTransaction(
+    id: string,
+    body: TransactionInput,
+    farmerId = 'demo-somchai',
+  ): Promise<Transaction> {
+    return writeJson(
+      `/farmers/${farmerId}/transactions/${encodeURIComponent(id)}`,
+      'PUT',
+      body,
+    );
+  },
+  async deleteTransaction(id: string, farmerId = 'demo-somchai'): Promise<{ ok: boolean }> {
+    return writeJson(`/farmers/${farmerId}/transactions/${encodeURIComponent(id)}`, 'DELETE');
+  },
+
+  async listExpenses(farmerId = 'demo-somchai'): Promise<UpcomingExpense[]> {
+    return listRows(`/farmers/${farmerId}/expenses`);
+  },
+  async addExpense(body: UpcomingExpenseInput, farmerId = 'demo-somchai'): Promise<UpcomingExpense> {
+    return writeJson(`/farmers/${farmerId}/expenses`, 'POST', body);
+  },
+  async updateExpense(
+    id: string,
+    body: UpcomingExpenseInput,
+    farmerId = 'demo-somchai',
+  ): Promise<UpcomingExpense> {
+    return writeJson(`/farmers/${farmerId}/expenses/${encodeURIComponent(id)}`, 'PUT', body);
+  },
+  async deleteExpense(id: string, farmerId = 'demo-somchai'): Promise<{ ok: boolean }> {
+    return writeJson(`/farmers/${farmerId}/expenses/${encodeURIComponent(id)}`, 'DELETE');
+  },
+
+  /** Clear every user edit — back to the pure Somchai demo. */
+  async resetDemoData(farmerId = 'demo-somchai'): Promise<{ ok: boolean }> {
+    return writeJson(`/farmers/${farmerId}/reset`, 'POST');
   },
 };
 

@@ -27,6 +27,7 @@ import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { newParcel, type OnboardingParcel } from '@/src/onboarding/storage';
+import { useRefetchOnChange } from '@/src/state/dataVersion';
 import {
   colors,
   continuous,
@@ -231,6 +232,7 @@ export default function HarvestScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+  useRefetchOnChange(load);
 
   const onRefresh = async () => {
     setRefreshing(true);

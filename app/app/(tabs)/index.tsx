@@ -20,9 +20,11 @@ import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { MyFarmLink } from '@/src/myfarm/MyFarmLink';
 import { DEMO_ANALYSED_FARM_SOURCE, DEMO_FARM_PARCELS } from '@/src/onboarding/demoFarm';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { parcelTotals } from '@/src/onboarding/storage';
+import { useRefetchOnChange } from '@/src/state/dataVersion';
 import {
   colors,
   continuous,
@@ -124,6 +126,7 @@ export default function HomeScreen() {
     void loadCore();
     void loadInsights();
   }, [loadCore, loadInsights]);
+  useRefetchOnChange(() => Promise.all([loadCore(), loadInsights()]));
 
   const fieldsLine = useMemo(() => {
     if (farmTotals.fields <= 0) return null;
@@ -184,6 +187,7 @@ export default function HomeScreen() {
             subtitle={profile?.province}
           />
           <View style={styles.headerActions}>
+            <MyFarmLink />
             <Pressable
               accessibilityRole="button"
               onPress={() => {
@@ -260,6 +264,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
+    gap: spacing.md,
   },
   setupLink: {
     ...typography.caption,
