@@ -20,25 +20,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { client } from '@/src/api/client';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { localize } from '@/src/i18n';
+import type { Lang } from '@/src/i18n';
 import { colors, radius, spacing, typography } from '@/src/theme';
 
 type Bubble = {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  en?: string;
 };
 
-function speakThai(text: string) {
+function speakReply(text: string, lang: Lang) {
   Speech.stop();
   Speech.speak(text, {
-    language: 'th-TH',
+    language: lang === 'en' ? 'en-US' : 'th-TH',
     rate: 0.92,
   });
 }
 
 export default function VoiceScreen() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [draft, setDraft] = useState('');
@@ -95,25 +96,21 @@ export default function VoiceScreen() {
       setDraft('');
       try {
         const res = await client.agentChat('demo-somchai', trimmed);
-        pushBubble({
-          role: 'assistant',
-          text: res.reply_th,
-          en: res.reply_en,
-        });
+        const reply = localize(lang, res.reply_en, res.reply_th);
+        pushBubble({ role: 'assistant', text: reply });
         setStatus(t.voice.speaking);
-        speakThai(res.reply_th);
+        speakReply(reply, lang);
       } catch {
         pushBubble({
           role: 'assistant',
-          text: 'ขออภัย ตอบไม่ได้ในตอนนี้ ลองพิมพ์อีกครั้งนะครับ',
-          en: 'Sorry, I could not answer just now. Please try again.',
+          text: t.voice.errorReply,
         });
       } finally {
         setBusy(false);
         setStatus(null);
       }
     },
-    [busy, pushBubble, t.voice.speaking, t.voice.thinking],
+    [busy, lang, pushBubble, t.voice.errorReply, t.voice.speaking, t.voice.thinking],
   );
 
   const startHold = useCallback(async () => {
@@ -151,16 +148,14 @@ export default function VoiceScreen() {
     try {
       await recorder.stop();
       const uri = recorder.uri;
-      let replyTh: string;
-      let replyEn: string | undefined;
+      let reply: string;
 
       if (!uri) {
         // Recording unavailable — text agent with the main demo question
         const message = t.voice.chips.sellOrWait;
         pushBubble({ role: 'user', text: message });
         const chat = await client.agentChat('demo-somchai', message);
-        replyTh = chat.reply_th;
-        replyEn = chat.reply_en;
+        reply = localize(lang, chat.reply_en, chat.reply_th);
       } else {
         pushBubble({ role: 'user', text: '🎤 …' });
         const voice = await client.agentVoice({
@@ -172,35 +167,40 @@ export default function VoiceScreen() {
           const copy = [...prev];
           for (let i = copy.length - 1; i >= 0; i -= 1) {
             if (copy[i].role === 'user' && copy[i].text === '🎤 …') {
-              copy[i] = { ...copy[i], text: voice.transcript_th };
+              // Voice transcript is Thai-only from the API today.
+              copy[i] = {
+                ...copy[i],
+                text: lang === 'en' ? '🎤' : voice.transcript_th,
+              };
               break;
             }
           }
           return copy;
         });
-        replyTh = voice.reply_th;
-        replyEn = voice.reply_en;
+        reply = localize(lang, voice.reply_en, voice.reply_th);
       }
 
-      pushBubble({
-        role: 'assistant',
-        text: replyTh,
-        en: replyEn,
-      });
+      pushBubble({ role: 'assistant', text: reply });
       setStatus(t.voice.speaking);
-      speakThai(replyTh);
+      speakReply(reply, lang);
     } catch {
-      // Text fallback path when mic/upload fails
       pushBubble({
         role: 'assistant',
-        text: 'ไมโครโฟนใช้ไม่ได้ — พิมพ์คำถามหรือแตะคำถามแนะนำได้ครับ',
-        en: 'Mic unavailable — type a question or tap a suggestion chip.',
+        text: t.voice.micUnavailable,
       });
     } finally {
       setBusy(false);
       setStatus(null);
     }
-  }, [pushBubble, recorder, t.voice.chips.sellOrWait, t.voice.speaking, t.voice.thinking]);
+  }, [
+    lang,
+    pushBubble,
+    recorder,
+    t.voice.chips.sellOrWait,
+    t.voice.micUnavailable,
+    t.voice.speaking,
+    t.voice.thinking,
+  ]);
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom + spacing.sm }]}>
@@ -250,7 +250,6 @@ export default function VoiceScreen() {
               ]}>
               {item.text}
             </Text>
-            {item.en ? <Text style={styles.bubbleEn}>{item.en}</Text> : null}
           </View>
         )}
       />
@@ -350,11 +349,6 @@ const styles = StyleSheet.create({
   },
   bubbleText: { ...typography.body },
   bubbleTextUser: { color: colors.white },
-  bubbleEn: {
-    ...typography.caption,
-    marginTop: spacing.xs,
-    opacity: 0.9,
-  },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',

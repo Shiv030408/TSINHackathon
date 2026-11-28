@@ -15,4 +15,19 @@ export function getStrings(lang: Lang): Strings {
   return catalogs[lang];
 }
 
+/**
+ * Prefer the active language field; fall back to the other when empty.
+ * When lang==='en', uses English first then Thai; when 'th', Thai then English.
+ */
+export function localize(
+  lang: Lang,
+  enText: string | null | undefined,
+  thText: string | null | undefined,
+): string {
+  const en = (enText ?? '').trim();
+  const th = (thText ?? '').trim();
+  if (lang === 'en') return en || th;
+  return th || en;
+}
+
 export { en, th };

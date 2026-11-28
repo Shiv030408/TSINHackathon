@@ -7,11 +7,12 @@ import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { localize } from '@/src/i18n';
 import { colors, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
 
 export default function HarvestScreen() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [rows, setRows] = useState<HarvestPrediction[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,18 +43,20 @@ export default function HarvestScreen() {
       {rows.map((p) => (
         <Card key={p.plot_id}>
           <Text style={styles.cardTitle}>
-            {p.crop.replace('_', ' ')} · {p.area_rai} ไร่
+            {p.crop.replace('_', ' ')} · {p.area_rai} {t.harvest.rai}
           </Text>
           <Text style={styles.meta}>
             {t.harvest.harvestDate}: {p.expected_harvest_date}
           </Text>
           <Text style={styles.meta}>
-            {t.harvest.yield}: {p.yield_kg.low}–{p.yield_kg.high} กก. (คาด{' '}
-            {p.yield_kg.expected})
+            {t.harvest.yield}: {p.yield_kg.low}–{p.yield_kg.high} {t.harvest.kg} (
+            {t.harvest.expected} {p.yield_kg.expected})
           </Text>
           <Text style={styles.meta}>{t.harvest.income}</Text>
           <Money amount={p.income_thb.expected} />
-          <Text style={styles.explain}>{p.explanation_th}</Text>
+          <Text style={styles.explain}>
+            {localize(lang, p.explanation_en, p.explanation_th)}
+          </Text>
         </Card>
       ))}
     </ScrollView>

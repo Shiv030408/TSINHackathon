@@ -1,13 +1,16 @@
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { useLanguage } from '../i18n/LanguageContext';
 import { colors, spacing } from '../theme';
 
 /** Floating mic that opens the voice modal. */
 export function MicButton() {
+  const { t } = useLanguage();
+
   return (
     <Link href="/voice" asChild>
-      <Pressable style={styles.fab} accessibilityLabel="เปิดผู้ช่วยเสียง">
+      <Pressable style={styles.fab} accessibilityLabel={t.voice.openMic}>
         <Text style={styles.icon}>🎤</Text>
       </Pressable>
     </Link>

@@ -1,4 +1,4 @@
-/** English UI strings (secondary). */
+/** English UI strings (default). */
 
 export const en = {
   appName: 'HarvestLens',
@@ -22,6 +22,9 @@ export const en = {
     yield: 'Yield',
     income: 'Expected income',
     harvestDate: 'Harvest date',
+    rai: 'rai',
+    kg: 'kg',
+    expected: 'expected',
   },
   fairprice: {
     title: 'FairPrice Lens',
@@ -73,6 +76,9 @@ export const en = {
     total: 'Total value',
     netWorth: 'Net worth',
   },
+  language: {
+    label: 'Language',
+  },
   voice: {
     title: 'Voice assistant',
     holdToTalk: 'Hold to talk',
@@ -86,6 +92,9 @@ export const en = {
     assistant: 'Assistant',
     suggestions: 'Suggested questions',
     emptyHint: 'Hold the mic, type a question, or tap a suggestion',
+    openMic: 'Open voice assistant',
+    errorReply: 'Sorry, I could not answer just now. Please try again.',
+    micUnavailable: 'Mic unavailable — type a question or tap a suggestion chip.',
     chips: {
       sellOrWait: 'Sell rice now, or wait a month?',
       bestBuyer: 'Which buyer pays the best net?',
@@ -98,5 +107,8 @@ export const en = {
     error: 'Something went wrong',
     retry: 'Retry',
     mockBadge: 'Mock mode',
+    notFoundTitle: 'Page not found',
+    notFoundBody: 'This screen does not exist.',
+    goHome: 'Go to home',
   },
 } as const;
