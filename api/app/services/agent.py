@@ -53,7 +53,52 @@ class AgentLlmTimeout(AgentLlmUnavailable):
 
     status_code = 504
 
-_THAI_CHARS = re.compile(r"[\u0E00-\u0E7F]")
+# Thai letters, vowels, tone marks and digits. Not U+0E3F (฿): "Afford ฿45k?" is English.
+_THAI_CHARS = re.compile(r"[\u0E01-\u0E3A\u0E40-\u0E5B]")
+
+# "ซื้อ" (buy) but not inside "ผู้ซื้อ" / "รับซื้อ" (buyer): the Thai "best buyer?"
+# chip must reach FairPrice, not the affordability check.
+_THAI_BUY = re.compile(r"(?<!ผู้)(?<!รับ)ซื้อ")
+
+# A number with an optional multiplier: 45k, 45,000, ฿45k, 4.5 หมื่น, 1.2 ล้าน.
+_AMOUNT = re.compile(
+    r"(\d[\d,]*(?:\.\d+)?)\s*(k|K|พัน|หมื่น|แสน|ล้าน|thousand|million|m\b|M\b)?"
+)
+_MULTIPLIER = {"k": 1_000, "พัน": 1_000, "thousand": 1_000, "หมื่น": 10_000,
+               "แสน": 100_000, "ล้าน": 1_000_000, "million": 1_000_000, "m": 1_000_000}
+
+# Crop words -> crop id for the FairPrice tool (first match wins).
+_CROP_WORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("cassava", ("มันสำปะหลัง", "มันสด", "cassava", "tapioca")),
+    ("sugarcane", ("อ้อย", "sugarcane", "cane")),
+    ("maize", ("ข้าวโพด", "maize", "corn")),
+    ("rubber", ("ยางพารา", "rubber", "น้ำยาง")),
+    ("oil_palm", ("ปาล์ม", "oil palm", "palm")),
+    ("pineapple", ("สับปะรด", "pineapple")),
+    ("jasmine_rice", ("ข้าว", "rice", "paddy")),
+)
+
+
+def _parse_cost_thb(message: str, default: int = 45000) -> int:
+    """Largest money amount in the message ("2 tractors at 45k" -> 45000)."""
+    best = 0.0
+    for num, unit in _AMOUNT.findall(message or ""):
+        try:
+            value = float(num.replace(",", ""))
+        except ValueError:
+            continue
+        value *= _MULTIPLIER.get(unit.lower() if unit else "", 1)
+        best = max(best, value)
+    # Bare counts ("2 tractors") are not prices: require at least ฿100.
+    return int(round(best)) if best >= 100 else default
+
+
+def _detect_crop(message: str) -> str:
+    m = (message or "").lower()
+    for crop, words in _CROP_WORDS:
+        if any(w in m for w in words):
+            return crop
+    return "jasmine_rice"
 
 SYSTEM_PROMPT_TH = """คุณคือผู้ช่วยการเงินของเกษตรกรไทยชื่อสมชาย
 ตอบสั้นมาก แบบพูดได้ ไม่เกิน 2 ประโยค ใช้ตัวเลขจริงจากเครื่องมือเท่านั้น ห้ามแต่งราคา
@@ -175,6 +220,10 @@ def _tool_compare_prices(
     **_: Any,
 ) -> Any:
     _ = farmer_id
+    # The canned comparison is for jasmine rice; never show rice mills for cassava.
+    fallback = load_mock("fairprice.json") if crop == "jasmine_rice" else {
+        "crop": crop, "quantity_kg": quantity_kg, "offers": [], "best_buyer_id": None,
+        "note": "NO_BUYERS"}
     fn = _try_import("app.services.fairprice", "compare_offers")
     if fn is not None:
         try:
@@ -194,6 +243,8 @@ def _tool_compare_prices(
             )
             if Buyer and CompareInput:
                 buyers = [Buyer.model_validate(b) for b in buyers_raw]
+                if not buyers:
+                    return fallback
                 result = fn(
                     CompareInput(crop=crop, quantity_kg=quantity_kg, buyers=buyers)
                 )
@@ -203,7 +254,7 @@ def _tool_compare_prices(
                 return result
         except Exception:
             pass
-    return load_mock("fairprice.json")
+    return fallback
 
 
 def _fill_buyer_names_en(result: Any, buyers_raw: list[dict[str, Any]]) -> None:
@@ -225,10 +276,26 @@ def _fill_buyer_names_en(result: Any, buyers_raw: list[dict[str, Any]]) -> None:
 
 
 def _tool_get_insights(farmer_id: str, **_: Any) -> Any:
-    # Seed/mock only — do NOT call services.insights.get_insights here: that fires
-    # a second LLM round and was a common cause of agent ReadTimeout under 30s.
-    _ = farmer_id
-    return load_mock("insights.json")
+    # Do NOT call services.insights.get_insights here: that fires a second LLM
+    # round and was a common cause of agent ReadTimeout under 30s. The cashflow
+    # projection and facts are plain arithmetic, so the agent quotes the same
+    # numbers as the Home screen (the mock said ฿4,500 while Home said ฿5,722).
+    try:
+        from app.services import insights
+
+        cashflow = insights.project_cashflow(farmer_id)
+        facts = insights._facts(farmer_id, cashflow)
+        return {
+            "cashflow_6m": facts["cashflow_6m"],
+            "suggested_monthly_saving_thb": facts["suggested_monthly_saving_thb"],
+            "lowest_balance_month": facts["lowest_balance_month"],
+            "lowest_balance_thb": facts["lowest_balance_thb"],
+            "next_large_expense": facts["next_large_expense"],
+            "harvest_sales": facts["harvest_sales"],
+        }
+    except Exception:
+        logger.warning("agent: insights facts failed, using mock", exc_info=True)
+        return load_mock("insights.json")
 
 
 def _tool_check_affordability(
@@ -265,11 +332,10 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
     m = message.lower()
     tools: list[dict[str, Any]] = []
 
-    afford_hit = any(
+    afford_hit = bool(_THAI_BUY.search(m)) or any(
         k in m
         for k in (
             "afford",
-            "ซื้อ",
             "พอไหม",
             "พอซื้อ",
             "tractor",
@@ -291,6 +357,10 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
             "fairprice",
             "best net",
             "which buyer",
+            "who buys",
+            "buys ",
+            "รับซื้อ",
+            "best price",
             "pays the best",
         )
     )
@@ -316,14 +386,9 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
     cash_hit = any(k in m for k in ("เงินสด", "cash", "หนี้", "debt", "สรุป"))
 
     if afford_hit:
-        cost = 45000
-        cost_match = re.search(r"(\d[\d,]*)", message.replace("฿", ""))
-        if cost_match:
-            try:
-                cost = int(cost_match.group(1).replace(",", ""))
-            except ValueError:
-                pass
-        item = "walk-behind tractor" if detect_lang(message) == "en" else "รถไถเดินตาม"
+        cost = _parse_cost_thb(message)
+        # Thai name always: reply_en maps it to "walk-behind tractor" (_item_name_en).
+        item = "รถไถเดินตาม"
         tools.append(
             {
                 "name": "check_affordability",
@@ -336,7 +401,7 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
         tools.append(
             {
                 "name": "compare_prices",
-                "args": {"crop": "jasmine_rice", "quantity_kg": 6000},
+                "args": {"crop": _detect_crop(message), "quantity_kg": 6000},
             }
         )
 
@@ -488,20 +553,23 @@ def _template_reply(
             (o for o in offers if o.get("buyer_id") == fp.get("best_buyer_id")),
             offers[0] if offers else None,
         )
-        extra = fp.get("extra_vs_highest_headline_thb", 0)
+        extra = int(fp.get("extra_vs_highest_headline_thb") or 0)
         if best:
             name_th = best.get("buyer_name") or best.get("buyer_id")
             name_en = best.get("buyer_name_en") or name_th
-            th = (
-                f"เลือก{name_th}ได้เงินสุทธิมากสุด "
-                f"ประมาณ ฿{best['net_thb']:,} "
-                f"มากกว่าโรงสีราคาสูงสุดราว ฿{extra:,}"
-            )
-            en = (
-                f"{name_en} pays the best net ≈ ฿{best['net_thb']:,}, "
-                f"about ฿{extra:,} more than the highest sticker-price mill."
-            )
+            if extra > 0:
+                th_tail = f" มากกว่าผู้ซื้อที่ให้ราคาป้ายสูงสุดราว ฿{extra:,}"
+                en_tail = f", about ฿{extra:,} more than the highest sticker-price buyer."
+            else:
+                # The best net buyer is also the highest sticker price: no "฿0 more".
+                th_tail = " และให้ราคาป้ายสูงสุดด้วย"
+                en_tail = "; it also has the highest sticker price."
+            th = f"เลือก{name_th}ได้เงินสุทธิมากสุด ประมาณ ฿{best['net_thb']:,}{th_tail}"
+            en = f"{name_en} pays the best net ≈ ฿{best['net_thb']:,}{en_tail}"
             return th, en
+        th = "ยังไม่มีข้อมูลผู้ซื้อสำหรับพืชนี้ครับ ลองเทียบราคาในหน้า FairPrice"
+        en = "No buyer offers are on file for this crop yet. Try the FairPrice screen."
+        return th, en
 
     if "get_insights" in used_tools and any(
         k in message.lower()
