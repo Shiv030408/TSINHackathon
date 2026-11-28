@@ -28,6 +28,10 @@ function RootNavigator() {
   );
 }
 
+/**
+ * LanguageProvider must wrap the entire navigator tree (Stack + tabs + modals).
+ * Screens/components also tolerate a missing provider via useLanguage's EN fallback.
+ */
 export default function RootLayout() {
   return (
     <LanguageProvider>

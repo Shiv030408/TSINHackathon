@@ -21,7 +21,8 @@ function TabIcon({ emoji, color }: { emoji: string; color: unknown }) {
   return <Text style={{ color: tabColor(color), fontSize: 18 }}>{emoji}</Text>;
 }
 
-export default function TabLayout() {
+function TabNavigator() {
+  // Safe even if a parent layout briefly mounts tabs outside LanguageProvider.
   const { t } = useLanguage();
 
   return (
@@ -80,6 +81,10 @@ export default function TabLayout() {
       <MicButton />
     </View>
   );
+}
+
+export default function TabLayout() {
+  return <TabNavigator />;
 }
 
 const styles = StyleSheet.create({

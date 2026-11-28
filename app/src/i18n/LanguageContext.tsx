@@ -20,6 +20,16 @@ type LanguageContextValue = {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
+/** Hackathon-safe English default when a screen renders outside the provider. */
+function englishFallback(): LanguageContextValue {
+  return {
+    lang: 'en',
+    setLang: () => {},
+    toggleLang: () => {},
+    t: getStrings('en'),
+  };
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
   // English is the product default; Thai only after an explicit toggle.
   const [lang, setLang] = useState<Lang>('en');
@@ -45,10 +55,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
 export function useLanguage(): LanguageContextValue {
   const ctx = useContext(LanguageContext);
-  if (!ctx) {
-    throw new Error('useLanguage must be used within LanguageProvider');
-  }
-  return ctx;
+  // Prefer the real provider; never crash tabs/screens if a layout bypasses it.
+  return ctx ?? englishFallback();
 }
 
 /** Compact EN ↔ TH control for headers / settings areas. */
