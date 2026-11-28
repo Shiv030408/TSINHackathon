@@ -429,7 +429,7 @@ Open a PR from branch t4.1-codex-fairprice.
 1. **Hook (20s):** Thai smallholders often sell at the wrong time to the wrong buyer, and they have no clear view of their own finances.
 2. **Home (40s):** Somchai's net worth, 6-month cashflow, and an insight card warning about the school-fees month, with a suggested monthly saving.
 3. **Harvest (20s):** rice harvest in N days, income range.
-4. **FairPrice (40s):** 6,000 kg of rice → the highest sticker-price buyer is ranked 3rd; the cooperative pays ฿X more net. *This is the wow moment.*
+4. **FairPrice (40s):** 6,000 kg of rice → the highest sticker-price buyer is ranked last; the cooperative pays ฿14,802 more net. *This is the wow moment.*
 5. **Voice (40s):** tap 🎤 → "ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?" → spoken Thai answer using real numbers. Then the "can I afford a tractor?" chip.
 6. **Close (20s):** Assets screen → impact + what's next (real price feeds, co-op partnerships, credit access using the asset profile).
 

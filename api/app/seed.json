@@ -1874,7 +1874,7 @@
       "id": "buyer-mill-bangkok",
       "name": "โรงสีกรุงเทพเจริญ",
       "type": "mill",
-      "distance_km": 80,
+      "distance_km": 400,
       "offer_thb_per_kg": 15.8,
       "crop": "jasmine_rice",
       "commission_pct": 3.0,

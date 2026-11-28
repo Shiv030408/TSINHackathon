@@ -45,6 +45,7 @@ export type OfferBreakdown = {
   commission_thb: number;
   fixed_fees_thb: number;
   quality_deduction_thb: number;
+  payment_delay_cost_thb?: number;
   net_thb: number;
   net_thb_per_kg: number;
   days_to_payment: number;
