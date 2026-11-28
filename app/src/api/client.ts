@@ -11,6 +11,8 @@ import type {
   AnalyseOfferResponse,
   AssetOverview,
   CashShortfallResponse,
+  ExtractedRecordItem,
+  ExtractRecordsResponse,
   FairPriceRequest,
   FairPriceResult,
   FarmerSummary,
@@ -20,6 +22,7 @@ import type {
   HealthResponse,
   InsightsResponse,
   MarketPricesResponse,
+  OrganiseHistoryResponse,
 } from '../types';
 
 const USE_MOCKS =
@@ -227,6 +230,63 @@ export const client = {
       throw new ApiError(res.status, '/agent/voice', await readErrorDetail(res));
     }
     return (await res.json()) as AgentVoiceResponse;
+  },
+
+  /** Gemini vision extract — always returns verified:false until the farmer confirms. */
+  async extractRecords(
+    files: { uri: string; name?: string; type?: string }[],
+    hint?: string,
+  ): Promise<ExtractRecordsResponse> {
+    if (USE_MOCKS) {
+      return {
+        records: [],
+        history: {
+          total_sales_thb: 0,
+          total_expenses_thb: 0,
+          total_debt_thb: 0,
+          sale_count: 0,
+          expense_count: 0,
+          loan_count: 0,
+          offer_count: 0,
+        },
+        source: 'fallback',
+        verified: false,
+        disclaimer_th:
+          'โหมดจำลอง — ยังไม่ได้ยืนยัน อย่าใช้เป็นข้อเท็จจริง',
+        disclaimer_en:
+          'Mock mode — unverified; do not treat as fact.',
+      };
+    }
+    const form = new FormData();
+    if (hint) form.append('hint', hint);
+    for (const f of files) {
+      form.append('files', {
+        uri: f.uri,
+        name: f.name ?? 'record.jpg',
+        type: f.type ?? 'image/jpeg',
+      } as unknown as Blob);
+    }
+    const res = await fetch(`${API_URL}/onboarding/extract-records`, {
+      method: 'POST',
+      body: form,
+    });
+    if (!res.ok) {
+      throw new ApiError(
+        res.status,
+        '/onboarding/extract-records',
+        await readErrorDetail(res),
+      );
+    }
+    return (await res.json()) as ExtractRecordsResponse;
+  },
+
+  async organiseHistory(
+    records: ExtractedRecordItem[],
+  ): Promise<OrganiseHistoryResponse> {
+    return apiFetch('/onboarding/organise-history', {
+      method: 'POST',
+      body: JSON.stringify({ records }),
+    });
   },
 };
 

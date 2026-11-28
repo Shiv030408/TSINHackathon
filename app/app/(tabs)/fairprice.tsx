@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
@@ -106,7 +107,7 @@ export default function FairPriceScreen() {
   const { t, lang } = useLanguage();
   const { profile } = useOnboarding();
   const f = t.fairprice;
-  const seeded = primaryFairPriceDefaults(profile?.plots ?? []);
+  const seeded = primaryFairPriceDefaults(profile?.parcels ?? []);
   const initialCrop: Crop =
     seeded && (seeded.crop === 'jasmine_rice' || seeded.crop === 'cassava')
       ? seeded.crop
@@ -136,6 +137,8 @@ export default function FairPriceScreen() {
   const [analyse, setAnalyse] = useState<AnalyseOfferResponse | null>(null);
   const [analyseLoading, setAnalyseLoading] = useState(false);
   const [analyseError, setAnalyseError] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNote, setPhotoNote] = useState<string | null>(null);
 
   const qty = parseQty(qtyText);
   const qtyValid = qty > 0;
@@ -295,6 +298,62 @@ export default function FairPriceScreen() {
         </View>
 
         <Text style={styles.section}>{f.analyseSection}</Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={photoBusy}
+          onPress={() => {
+            void (async () => {
+              setPhotoBusy(true);
+              setPhotoNote(null);
+              try {
+                const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                if (!perm.granted) {
+                  setPhotoNote(t.onboarding.photoPermission);
+                  return;
+                }
+                const picked = await ImagePicker.launchImageLibraryAsync({
+                  mediaTypes: ['images'],
+                  quality: 0.85,
+                });
+                if (picked.canceled || !picked.assets[0]?.uri) return;
+                const res = await client.extractRecords([
+                  {
+                    uri: picked.assets[0].uri,
+                    name: 'buyer-offer.jpg',
+                    type: 'image/jpeg',
+                  },
+                ], 'buyer offer');
+                const offerRec =
+                  res.records.find((r) => r.kind === 'buyer_offer') ??
+                  res.records.find((r) => r.price_thb_per_kg != null) ??
+                  res.records[0];
+                if (offerRec?.price_thb_per_kg != null) {
+                  setOfferText(String(offerRec.price_thb_per_kg));
+                }
+                if (offerRec?.quantity_kg != null) {
+                  setQtyText(String(offerRec.quantity_kg));
+                }
+                if (offerRec?.notes) setTermsText(offerRec.notes);
+                setPhotoNote(f.photoOfferDone);
+              } catch (e) {
+                setPhotoNote(e instanceof Error ? e.message : t.common.error);
+              } finally {
+                setPhotoBusy(false);
+              }
+            })();
+          }}
+          style={({ pressed }) => [
+            styles.btn,
+            { marginBottom: spacing.sm, backgroundColor: colors.primaryMid },
+            pressed && styles.btnPressed,
+            photoBusy && styles.btnDisabled,
+          ]}>
+          <Text style={styles.btnText}>
+            {photoBusy ? f.photoOfferBusy : f.photoOffer}
+          </Text>
+        </Pressable>
+        <Text style={styles.helper}>{f.photoOfferHint}</Text>
+        {photoNote ? <Text style={styles.helper}>{photoNote}</Text> : null}
         <Text style={styles.label}>{f.quantity}</Text>
         <TextInput
           value={qtyText}

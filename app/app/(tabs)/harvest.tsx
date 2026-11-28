@@ -24,6 +24,8 @@ import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
 import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useOnboarding } from '@/src/onboarding/OnboardingContext';
+import { newParcel, type OnboardingParcel } from '@/src/onboarding/storage';
 import {
   colors,
   continuous,
@@ -191,7 +193,17 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
 export default function HarvestScreen() {
   const { lang, t } = useLanguage();
   const { farmerId, recordIncomeCalc } = useFarmer();
+  const { profile, saveParcelsToProfile } = useOnboarding();
+  const [localParcels, setLocalParcels] = useState<OnboardingParcel[]>(
+    () => profile?.parcels?.map((p) => ({ ...p, box: { ...p.box } })) ?? [],
+  );
   const h = t.harvest;
+
+  useEffect(() => {
+    setLocalParcels(
+      profile?.parcels?.map((p) => ({ ...p, box: { ...p.box } })) ?? [],
+    );
+  }, [profile?.parcels]);
   const [rows, setRows] = useState<HarvestPrediction[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -274,6 +286,120 @@ export default function HarvestScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <Enter>
         <BrandHeader title={t.harvest.title} />
+      </Enter>
+
+      <Enter delayMs={40}>
+        <Card elevated>
+          <Text style={styles.label}>{h.yourFields}</Text>
+          {!localParcels.length ? (
+            <Text style={styles.caption}>{h.noFields}</Text>
+          ) : (
+            localParcels.map((p, i) => {
+              const profit =
+                p.income_thb != null || p.costs_thb != null
+                  ? (p.income_thb ?? 0) - (p.costs_thb ?? 0)
+                  : null;
+              return (
+                <View key={p.id} style={{ gap: 6, marginTop: spacing.sm }}>
+                  <Text style={styles.cropName}>
+                    {t.onboarding.fieldLabel} {i + 1}:{' '}
+                    {t.onboarding.plotCrops[p.crop]}
+                  </Text>
+                  <Text style={styles.caption}>
+                    {t.onboarding.areaLabel}:{' '}
+                    {p.area_rai != null ? String(p.area_rai) : '—'} ·{' '}
+                    {t.onboarding.qtyLabel}:{' '}
+                    {p.qty_kg != null ? String(p.qty_kg) : '—'}
+                  </Text>
+                  <TextInput
+                    value={p.qty_kg != null ? String(p.qty_kg) : ''}
+                    placeholder={t.onboarding.qtyLabel}
+                    placeholderTextColor={colors.tabInactive}
+                    keyboardType="numeric"
+                    style={styles.input}
+                    onChangeText={(v) => {
+                      const n = Number(v.replace(/,/g, ''));
+                      setLocalParcels((prev) =>
+                        prev.map((x) =>
+                          x.id === p.id
+                            ? {
+                                ...x,
+                                qty_kg:
+                                  v.trim() && Number.isFinite(n) ? n : null,
+                              }
+                            : x,
+                        ),
+                      );
+                    }}
+                  />
+                  <TextInput
+                    value={p.income_thb != null ? String(p.income_thb) : ''}
+                    placeholder={t.onboarding.incomeLabel}
+                    placeholderTextColor={colors.tabInactive}
+                    keyboardType="number-pad"
+                    style={styles.input}
+                    onChangeText={(v) => {
+                      const n = Number(v.replace(/[^\d]/g, ''));
+                      setLocalParcels((prev) =>
+                        prev.map((x) =>
+                          x.id === p.id
+                            ? {
+                                ...x,
+                                income_thb:
+                                  v.trim() && Number.isFinite(n)
+                                    ? Math.round(n)
+                                    : null,
+                              }
+                            : x,
+                        ),
+                      );
+                    }}
+                  />
+                  <TextInput
+                    value={p.costs_thb != null ? String(p.costs_thb) : ''}
+                    placeholder={t.onboarding.costsLabel}
+                    placeholderTextColor={colors.tabInactive}
+                    keyboardType="number-pad"
+                    style={styles.input}
+                    onChangeText={(v) => {
+                      const n = Number(v.replace(/[^\d]/g, ''));
+                      setLocalParcels((prev) =>
+                        prev.map((x) =>
+                          x.id === p.id
+                            ? {
+                                ...x,
+                                costs_thb:
+                                  v.trim() && Number.isFinite(n)
+                                    ? Math.round(n)
+                                    : null,
+                              }
+                            : x,
+                        ),
+                      );
+                    }}
+                  />
+                  {profit != null ? (
+                    <Text style={styles.strong}>
+                      {t.onboarding.profitLabel}: {formatThb(profit, lang)}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+          <Pressable
+            onPress={() => void saveParcelsToProfile(localParcels)}
+            style={[styles.btn, { marginTop: spacing.sm }]}>
+            <Text style={styles.btnText}>{h.saveField}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              setLocalParcels((prev) => [...prev, newParcel()])
+            }
+            style={[styles.btn, { marginTop: spacing.xs, backgroundColor: colors.surfaceMuted }]}>
+            <Text style={[styles.btnText, { color: colors.text }]}>{h.addField}</Text>
+          </Pressable>
+        </Card>
       </Enter>
 
       <Enter delayMs={50}>

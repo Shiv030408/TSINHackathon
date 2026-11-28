@@ -16,6 +16,7 @@ import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
 import { assetDisplayName, assetDisplayNote } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import {
   colors,
   continuous,
@@ -122,7 +123,10 @@ function Breakdown({ data }: { data: AssetOverview }) {
 export default function AssetsScreen() {
   const { lang, t } = useLanguage();
   const { farmerId } = useFarmer();
+  const { profile } = useOnboarding();
   const a = t.assets;
+  const confirmed = (profile?.records ?? []).filter((r) => r.verified);
+  const history = profile?.history;
   const [data, setData] = useState<AssetOverview | null>(null);
   const [shortfall, setShortfall] = useState<CashShortfallResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +169,62 @@ export default function AssetsScreen() {
       <Enter>
         <BrandHeader title={t.assets.title} />
       </Enter>
+
+      {profile?.recordsConfirmed ? (
+        <Enter delayMs={40}>
+          <Card elevated>
+            <Text style={styles.sectionTitle}>{a.statementTitle}</Text>
+            <Text style={styles.caption}>{a.unverifiedNote}</Text>
+            <View style={styles.itemRow}>
+              <Text style={[styles.body, { flex: 1 }]}>{a.sales}</Text>
+              <Money
+                amount={history?.total_sales_thb ?? 0}
+                style={styles.rowMoney}
+              />
+            </View>
+            <View style={styles.itemRow}>
+              <Text style={[styles.body, { flex: 1 }]}>{a.expenses}</Text>
+              <Money
+                amount={history?.total_expenses_thb ?? 0}
+                style={styles.rowMoney}
+              />
+            </View>
+            <View style={styles.itemRow}>
+              <Text style={[styles.body, { flex: 1 }]}>{a.loans}</Text>
+              <Money
+                amount={history?.total_debt_thb ?? 0}
+                style={styles.rowMoney}
+              />
+            </View>
+          </Card>
+          <Card elevated>
+            <Text style={styles.sectionTitle}>{a.recordsTitle}</Text>
+            {!confirmed.length ? (
+              <Text style={styles.body}>{a.recordsEmpty}</Text>
+            ) : (
+              confirmed.map((r) => (
+                <View key={r.id} style={styles.itemRow}>
+                  <Text style={[styles.body, { flex: 1 }]}>
+                    {t.onboarding.recordKinds[r.kind]}
+                    {r.date ? ` · ${r.date}` : ''}
+                    {r.crop ? ` · ${r.crop}` : ''}
+                  </Text>
+                  <Money
+                    amount={
+                      r.amount_thb ??
+                      r.debt_thb ??
+                      (r.quantity_kg != null && r.price_thb_per_kg != null
+                        ? Math.round(r.quantity_kg * r.price_thb_per_kg)
+                        : 0)
+                    }
+                    style={styles.rowMoney}
+                  />
+                </View>
+              ))
+            )}
+          </Card>
+        </Enter>
+      ) : null}
 
       <Enter delayMs={80}>
         <SafeGradient

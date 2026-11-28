@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "HarvestLens needs Photos to upload your satellite farm screenshot and receipts."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -39,6 +42,12 @@
         "expo-audio",
         {
           "microphonePermission": "HarvestLens needs the microphone so you can ask questions by voice."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "HarvestLens needs Photos to upload your satellite farm screenshot and receipts."
         }
       ]
     ],
