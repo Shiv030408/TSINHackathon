@@ -181,6 +181,12 @@ export const th = {
     llmUnavailable: 'ยังไม่มี OPENAI_API_KEY ใน api/.env',
     fallbackNotice: 'คำตอบสำรอง (ไม่ใช้ OpenAI)',
     micUnavailable: 'ไมค์ใช้ไม่ได้ — พิมพ์แทน',
+    micPermissionDenied:
+      'ไม่อนุญาตไมโครโฟน — เปิดใน Settings หรือพิมพ์คำถามแทน',
+    micNotReady:
+      'ไมค์ยังไม่พร้อม — กดค้างนานขึ้น หรือพิมพ์คำถามแทน',
+    micSimulatorHint:
+      'ซิมูเลเตอร์ไม่มีไมค์ — พิมพ์คำถาม หรือลองบน iPhone จริง',
     chips: {
       sellOrWait: 'ขายข้าวตอนนี้หรือรอ?',
       bestBuyer: 'ผู้ซื้อสุทธิสูงสุด?',

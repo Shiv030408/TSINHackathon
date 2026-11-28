@@ -11,6 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
+        "NSMicrophoneUsageDescription": "HarvestLens needs the microphone so you can ask questions by voice.",
         "NSPhotoLibraryUsageDescription": "HarvestLens needs Photos to upload your satellite farm screenshot and receipts."
       }
     },

@@ -73,7 +73,7 @@ Don't apologise at length. Say one line ("Let me show you the backup") and move 
 
 | Problem | What you see | Do this | Say |
 |---|---|---|---|
-| Mic / speech-to-text fails | "Mic unavailable…" bubble, or a wrong transcript | Tap a **chip**, or type in the **"Or type a question"** box and tap **Send** | "Noisy room. Same thing by text." |
+| Mic / speech-to-text fails | Clear error bubble (permission denied, mic not ready, simulator hint, or API/STT error) | Tap a **chip**, or type in the **"Or type"** box and tap **Send** | "Noisy room. Same thing by text." |
 | No spoken audio | Reply bubble appears, no sound | Phone volume up, silent switch off. Otherwise just read the bubble aloud | (read the answer) |
 | API down / Render asleep | Spinner, then error + **Retry** | Tap Retry once. If it still fails, restart Expo with `EXPO_PUBLIC_USE_MOCKS=true` (or switch to the backup video) | "Let me switch to offline mode." |
 | LLM slow or down | Short wait | Home and FairPrice: nothing to do. They have an **8 s timeout** and fall back to cached/template answers, and Home shows the "Fallback insights" label | (keep talking over it) |

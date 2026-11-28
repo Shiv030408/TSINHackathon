@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +16,7 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
+import Constants from 'expo-constants';
 import * as Speech from 'expo-speech';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,24 +40,48 @@ type Bubble = {
   text: string;
 };
 
-function agentErrorText(
-  err: unknown,
-  t: {
-    llmUnavailable: string;
-    errorReply: string;
-    micUnavailable: string;
-  },
-  fallbackToMic = false,
-): string {
-  if (err instanceof ApiError && err.status === 503) {
+type VoiceStrings = {
+  llmUnavailable: string;
+  errorReply: string;
+  micUnavailable: string;
+  micPermissionDenied: string;
+  micNotReady: string;
+  micSimulatorHint: string;
+};
+
+/** True on iOS Simulator / Android emulator (no reliable hardware mic). */
+function isEmulator(): boolean {
+  if (Platform.OS === 'web') return false;
+  // expo-constants still exposes isDevice at runtime (typed as optional legacy).
+  const deviceFlag = (Constants as { isDevice?: boolean }).isDevice;
+  if (typeof deviceFlag === 'boolean') return !deviceFlag;
+  return false;
+}
+
+function agentErrorText(err: unknown, t: VoiceStrings): string {
+  if (err instanceof ApiError && (err.status === 503 || err.status === 504)) {
     return err.message.includes('OPENAI_API_KEY')
       ? t.llmUnavailable
       : err.message || t.llmUnavailable;
   }
-  if (err instanceof Error && /503|OPENAI_API_KEY|LLM/i.test(err.message)) {
-    return t.llmUnavailable;
+  if (err instanceof Error && /503|504|OPENAI_API_KEY|LLM|Speech-to-text|timed out/i.test(err.message)) {
+    return /OPENAI_API_KEY/i.test(err.message) ? t.llmUnavailable : err.message || t.errorReply;
   }
-  return fallbackToMic ? t.micUnavailable : t.errorReply;
+  return t.errorReply;
+}
+
+function micFailureText(err: unknown, t: VoiceStrings): string {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (/permission|denied|NSMicrophone/i.test(msg)) {
+    return t.micPermissionDenied;
+  }
+  if (isEmulator()) {
+    return t.micSimulatorHint;
+  }
+  if (/Recording not allowed|allowsRecording|setAudioModeAsync/i.test(msg)) {
+    return t.micUnavailable;
+  }
+  return t.micUnavailable;
 }
 
 function speakReply(text: string, lang: Lang) {
@@ -64,6 +90,13 @@ function speakReply(text: string, lang: Lang) {
     // Match UI language: English STT/TTS uses "en"; Thai uses th-TH
     language: lang === 'en' ? 'en' : 'th-TH',
     rate: 0.92,
+  });
+}
+
+async function enableRecordingMode() {
+  await setAudioModeAsync({
+    allowsRecording: true,
+    playsInSilentMode: true,
   });
 }
 
@@ -78,7 +111,12 @@ export default function VoiceScreen() {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const listRef = useRef<FlatList<Bubble>>(null);
+  /** Finger is down / hold session active. */
   const holdStarted = useRef(false);
+  /** Native recorder.record() succeeded for this hold. */
+  const recordingActive = useRef(false);
+  /** Bumps on each press/release so in-flight startHold can abort. */
+  const holdEpoch = useRef(0);
 
   const chips = useMemo(
     () => [
@@ -93,11 +131,10 @@ export default function VoiceScreen() {
   useEffect(() => {
     void (async () => {
       try {
-        await setAudioModeAsync({
-          allowsRecording: true,
-          playsInSilentMode: true,
-        });
-        await requestRecordingPermissionsAsync();
+        // Permission BEFORE setAudioMode — required by expo-audio on iOS.
+        const perm = await requestRecordingPermissionsAsync();
+        if (!perm.granted) return;
+        await enableRecordingMode();
       } catch {
         // Mic optional — text + chips still work
       }
@@ -144,123 +181,135 @@ export default function VoiceScreen() {
         setStatus(null);
       }
     },
-    [
-      busy,
-      farmerId,
-      lang,
-      pushBubble,
-      t.voice,
-      t.voice.errorReply,
-      t.voice.fallbackNotice,
-      t.voice.llmUnavailable,
-      t.voice.speaking,
-      t.voice.thinking,
-    ],
+    [busy, farmerId, lang, pushBubble, t.voice],
   );
 
   const startHold = useCallback(async () => {
     if (busy) return;
+    const epoch = ++holdEpoch.current;
     holdStarted.current = true;
+    recordingActive.current = false;
     setHolding(true);
     setStatus(t.voice.listening);
+
     try {
+      // Free the audio session from any in-progress TTS before recording.
+      Speech.stop();
+
       const perm = await requestRecordingPermissionsAsync();
+      if (epoch !== holdEpoch.current) return;
       if (!perm.granted) {
+        holdStarted.current = false;
         setHolding(false);
         setStatus(null);
-        holdStarted.current = false;
+        pushBubble({
+          role: 'error',
+          text: isEmulator() ? t.voice.micSimulatorHint : t.voice.micPermissionDenied,
+        });
         return;
       }
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
+
+      // Must enable allowsRecording on the audio session before prepare/record.
+      await enableRecordingMode();
+      if (epoch !== holdEpoch.current) return;
+
       await recorder.prepareToRecordAsync();
+      if (epoch !== holdEpoch.current) return;
+
       recorder.record();
-    } catch {
+      if (!recorder.isRecording) {
+        throw new Error('Recording not allowed on iOS. Enable with Audio.setAudioModeAsync');
+      }
+      recordingActive.current = true;
+    } catch (err) {
+      if (epoch !== holdEpoch.current) return;
+      holdStarted.current = false;
+      recordingActive.current = false;
       setHolding(false);
       setStatus(null);
-      holdStarted.current = false;
+      pushBubble({ role: 'error', text: micFailureText(err, t.voice) });
     }
-  }, [busy, recorder, t.voice.listening]);
+  }, [busy, pushBubble, recorder, t.voice]);
 
   const endHold = useCallback(async () => {
+    // Cancel any in-flight startHold (permission / prepare still pending).
+    holdEpoch.current += 1;
+
     if (!holdStarted.current) return;
     holdStarted.current = false;
     setHolding(false);
+
+    const wasRecording = recordingActive.current;
+    recordingActive.current = false;
+
+    if (!wasRecording) {
+      // Released before prepare/record finished — do NOT call stop() (throws /
+      // mislabels as "Mic unavailable" when permission was actually granted).
+      setStatus(null);
+      pushBubble({
+        role: 'error',
+        text: isEmulator() ? t.voice.micSimulatorHint : t.voice.micNotReady,
+      });
+      return;
+    }
+
     setBusy(true);
     setStatus(t.voice.thinking);
     try {
       await recorder.stop();
       const uri = recorder.uri;
-      let reply: string;
-
       if (!uri) {
-        // Recording unavailable — text agent with the main demo question
-        const message = t.voice.chips.sellOrWait;
-        pushBubble({ role: 'user', text: message });
-        const chat = await client.agentChat(farmerId, message, lang);
-        if (chat.source === 'fallback') {
-          pushBubble({ role: 'error', text: t.voice.fallbackNotice });
-        }
-        reply = localize(lang, chat.reply_en, chat.reply_th);
-      } else {
-        pushBubble({ role: 'user', text: VOICE_PENDING });
-        const voice = await client.agentVoice(
-          {
-            uri,
-            name: 'clip.m4a',
-            type: 'audio/mp4',
-          },
-          farmerId,
-          lang,
-        );
-        if (voice.source === 'fallback') {
-          pushBubble({ role: 'error', text: t.voice.fallbackNotice });
-        }
-        setBubbles((prev) => {
-          const copy = [...prev];
-          for (let i = copy.length - 1; i >= 0; i -= 1) {
-            if (copy[i].role === 'user' && copy[i].text === VOICE_PENDING) {
-              // transcript_th holds STT text in the spoken/preferred language
-              copy[i] = {
-                ...copy[i],
-                text: voice.transcript_th || t.voice.listening,
-              };
-              break;
-            }
-          }
-          return copy;
+        pushBubble({
+          role: 'error',
+          text: isEmulator() ? t.voice.micSimulatorHint : t.voice.micUnavailable,
         });
-        reply = localize(lang, voice.reply_en, voice.reply_th);
+        return;
       }
 
+      pushBubble({ role: 'user', text: VOICE_PENDING });
+      const voice = await client.agentVoice(
+        {
+          uri,
+          name: 'clip.m4a',
+          type: 'audio/mp4',
+        },
+        farmerId,
+        lang,
+      );
+      if (voice.source === 'fallback') {
+        pushBubble({ role: 'error', text: t.voice.fallbackNotice });
+      }
+      setBubbles((prev) => {
+        const copy = [...prev];
+        for (let i = copy.length - 1; i >= 0; i -= 1) {
+          if (copy[i].role === 'user' && copy[i].text === VOICE_PENDING) {
+            // transcript_th holds STT text in the spoken/preferred language
+            copy[i] = {
+              ...copy[i],
+              text: voice.transcript_th || t.voice.listening,
+            };
+            break;
+          }
+        }
+        return copy;
+      });
+      const reply = localize(lang, voice.reply_en, voice.reply_th);
       pushBubble({ role: 'assistant', text: reply });
       setStatus(t.voice.speaking);
       speakReply(reply, lang);
     } catch (err) {
+      // API / STT failures are NOT mic failures — permission was already granted.
       pushBubble({
         role: 'error',
-        text: agentErrorText(err, t.voice, true),
+        text: agentErrorText(err, t.voice),
       });
     } finally {
       setBusy(false);
       setStatus(null);
+      // Keep session ready for the next hold (TTS may have flipped category).
+      void enableRecordingMode().catch(() => undefined);
     }
-  }, [
-    farmerId,
-    lang,
-    pushBubble,
-    recorder,
-    t.voice,
-    t.voice.chips.sellOrWait,
-    t.voice.fallbackNotice,
-    t.voice.llmUnavailable,
-    t.voice.micUnavailable,
-    t.voice.listening,
-    t.voice.speaking,
-    t.voice.thinking,
-  ]);
+  }, [farmerId, lang, pushBubble, recorder, t.voice]);
 
   return (
     <ScreenBackground style={{ flex: 1 }}>
