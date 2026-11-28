@@ -319,3 +319,68 @@ class AgentVoiceResponse(BaseModel):
     reply_th: str
     reply_en: str
     source: Literal["llm", "fallback"] = "fallback"
+
+
+# --- Onboarding records extract (Gemini vision) ---
+
+RecordKind = Literal["sale", "buyer_offer", "expense", "loan"]
+
+
+class ExtractedRecordItem(BaseModel):
+    """One line item from a receipt / offer / loan photo.
+
+    Always ship with verified=False until the farmer confirms in the app.
+    Never treat unverified amounts as factual balances.
+    """
+
+    id: str
+    kind: RecordKind
+    date: str | None = None  # YYYY-MM-DD
+    crop: str | None = None
+    quantity_kg: float | None = None
+    price_thb_per_kg: float | None = None
+    amount_thb: int | None = None
+    counterparty: str | None = None
+    repayment_terms: str | None = None
+    debt_thb: int | None = None
+    notes: str | None = None
+    verified: bool = False
+    source_image: str | None = None
+
+
+class FinancialHistorySummary(BaseModel):
+    """Rolled-up digital financial history from extracted records."""
+
+    total_sales_thb: int = 0
+    total_expenses_thb: int = 0
+    total_debt_thb: int = 0
+    sale_count: int = 0
+    expense_count: int = 0
+    loan_count: int = 0
+    offer_count: int = 0
+
+
+class ExtractRecordsResponse(BaseModel):
+    records: list[ExtractedRecordItem]
+    history: FinancialHistorySummary
+    source: Literal["gemini", "fallback"] = "fallback"
+    verified: bool = False
+    disclaimer_th: str
+    disclaimer_en: str
+
+
+class OrganiseHistoryRequest(BaseModel):
+    """Re-roll confirmed/edited records into a financial history summary."""
+
+    records: list[ExtractedRecordItem]
+
+
+class OrganiseHistoryResponse(BaseModel):
+    history: FinancialHistorySummary
+    verified: bool = False
+    disclaimer_th: str = (
+        "สรุปจากรายการที่คุณยืนยันแล้วเท่านั้น — ไม่มีการแต่งราคา"
+    )
+    disclaimer_en: str = (
+        "Summary from your confirmed records only — no invented prices."
+    )

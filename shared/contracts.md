@@ -32,6 +32,8 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `POST /insights/{id}/afford` | T2 | `AffordabilityResult` for `{ item, cost_thb }` |
 | `POST /agent/chat` | T5 | `{ reply_th, reply_en, used_tools[], source: "llm"\|"fallback" }` for `{ farmer_id, message, prefer_lang?: "en"\|"th" }` — requires OPENAI_API_KEY (HTTP 503 if missing / empty reply, 504 on timeout) unless `USE_AGENT_FALLBACK=true`; reply language follows prefer_lang or detected input |
 | `POST /agent/voice` | T5 | `{ transcript_th, reply_th, reply_en, source }` multipart audio + `farmer_id` + optional `prefer_lang=en\|th` — same LLM key rules as chat |
+| `POST /onboarding/extract-records` | T1 | Multipart `files` (images) + optional `hint` → `ExtractRecordsResponse` via Gemini vision (`GEMINI_API_KEY`). Always `verified: false`. Empty template fallback when key missing. |
+| `POST /onboarding/organise-history` | T1 | `{ records: ExtractedRecordItem[] }` → rolled-up `FinancialHistorySummary` (sums only; no invented prices) |
 
 ## Response shapes
 
@@ -169,5 +171,40 @@ type AffordabilityResult = {
   verdict: "yes" | "wait" | "no";
   best_month_to_buy?: string;
   reasoning_th: string; reasoning_en: string;
+};
+
+type ExtractedRecordItem = {
+  id: string;
+  kind: "sale" | "buyer_offer" | "expense" | "loan";
+  date?: string;            // YYYY-MM-DD
+  crop?: string;
+  quantity_kg?: number;
+  price_thb_per_kg?: number;
+  amount_thb?: number;      // integer THB
+  counterparty?: string;
+  repayment_terms?: string;
+  debt_thb?: number;
+  notes?: string;
+  verified: boolean;        // false until farmer confirms — never treat as fact
+  source_image?: string;
+};
+
+type FinancialHistorySummary = {
+  total_sales_thb: number;
+  total_expenses_thb: number;
+  total_debt_thb: number;
+  sale_count: number;
+  expense_count: number;
+  loan_count: number;
+  offer_count: number;
+};
+
+type ExtractRecordsResponse = {
+  records: ExtractedRecordItem[];
+  history: FinancialHistorySummary;
+  source: "gemini" | "fallback";
+  verified: false;
+  disclaimer_th: string;
+  disclaimer_en: string;
 };
 ```

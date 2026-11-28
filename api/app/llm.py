@@ -51,10 +51,15 @@ def _provider() -> str:
     return provider_name()
 
 
+def gemini_configured() -> bool:
+    """True when GEMINI_API_KEY is set (vision / records extract). Never returns the secret."""
+    return bool(os.getenv("GEMINI_API_KEY", "").strip())
+
+
 def llm_configured() -> bool:
     """True when the active provider has an API key set (never returns the secret)."""
     if _provider() == "gemini":
-        return bool(os.getenv("GEMINI_API_KEY", "").strip())
+        return gemini_configured()
     return bool(os.getenv("OPENAI_API_KEY", "").strip())
 
 
@@ -243,3 +248,77 @@ def _complete_gemini(
         resp.raise_for_status()
         parts = resp.json()["candidates"][0]["content"]["parts"]
         return parts[0].get("text", "") or ""
+
+
+def complete_vision(
+    prompt: str,
+    *,
+    image_bytes: bytes,
+    mime_type: str = "image/jpeg",
+    json_schema: dict[str, Any] | None = None,
+    system: str | None = None,
+    timeout: float | None = None,
+    raise_on_error: bool = False,
+) -> str:
+    """Gemini multimodal completion for receipt / offer photos.
+
+    Uses GEMINI_API_KEY (independent of LLM_PROVIDER). Returns "{}" / "" when
+    the key is missing unless raise_on_error=True.
+    """
+    empty = "{}" if json_schema else ""
+    wait = LLM_TIMEOUT_S if timeout is None else timeout
+    if not gemini_configured():
+        logger.info("llm.complete_vision skipped: GEMINI_API_KEY not set")
+        if raise_on_error:
+            raise LlmError("GEMINI_API_KEY not configured")
+        return empty
+    if not image_bytes:
+        if raise_on_error:
+            raise LlmError("empty image")
+        return empty
+
+    try:
+        import base64
+
+        import httpx
+
+        text = prompt if not system else f"{system}\n\n{prompt}"
+        if json_schema:
+            text += "\n\nRespond with JSON only."
+
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        mime = (mime_type or "image/jpeg").split(";")[0].strip() or "image/jpeg"
+        model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={api_key}"
+        )
+        body = {
+            "contents": [
+                {
+                    "parts": [
+                        {"text": text},
+                        {"inline_data": {"mime_type": mime, "data": b64}},
+                    ]
+                }
+            ]
+        }
+        with httpx.Client(timeout=httpx.Timeout(wait)) as client:
+            resp = client.post(url, json=body)
+            resp.raise_for_status()
+            parts = resp.json()["candidates"][0]["content"]["parts"]
+            result = parts[0].get("text", "") or ""
+        if not result.strip():
+            logger.warning("llm.complete_vision returned empty content")
+            return empty
+        return result
+    except Exception as exc:
+        logger.exception("llm.complete_vision failed (timeout=%ss)", wait)
+        if raise_on_error:
+            if _is_timeout(exc):
+                raise LlmTimeoutError(
+                    f"Gemini vision timed out after {wait}s"
+                ) from exc
+            raise LlmError(f"Gemini vision failed: {exc}") from exc
+        return empty

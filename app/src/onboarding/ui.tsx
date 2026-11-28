@@ -111,15 +111,31 @@ export function ProgressDots({ step, total = 3 }: { step: number; total?: number
   );
 }
 
+export function BackLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const { fonts: active } = useAppFonts();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={12}
+      style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+      <Text style={[styles.backLabel, { fontFamily: active.sansMedium }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function OnboardingShell({
   children,
   footer,
+  header,
 }: {
   children: ReactNode;
   footer?: ReactNode;
+  header?: ReactNode;
 }) {
   return (
     <View style={styles.shell}>
+      {header ? <View style={styles.header}>{header}</View> : null}
       <View style={styles.body}>{children}</View>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
@@ -141,6 +157,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
     justifyContent: 'space-between',
   },
+  header: {
+    marginBottom: spacing.sm,
+  },
   body: {
     flex: 1,
     gap: spacing.lg,
@@ -148,6 +167,17 @@ const styles = StyleSheet.create({
   footer: {
     gap: spacing.sm,
     paddingTop: spacing.md,
+  },
+  back: {
+    alignSelf: 'flex-start',
+    minHeight: touchTarget,
+    justifyContent: 'center',
+    paddingVertical: spacing.xs,
+  },
+  backLabel: {
+    fontSize: 17,
+    lineHeight: 22,
+    color: colors.primary,
   },
   primary: {
     minHeight: Math.max(touchTarget + 12, 56),

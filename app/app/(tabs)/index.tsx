@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +24,7 @@ import { containsThai, localize } from '@/src/i18n';
 import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
+import { parcelTotals } from '@/src/onboarding/storage';
 import {
   colors,
   fonts,
@@ -60,7 +62,11 @@ function SkeletonBlock({ style }: { style?: object }) {
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
   const { farmerId, lastIncome, summary: sharedSummary } = useFarmer();
-  const { profile } = useOnboarding();
+  const { profile, reopenOnboarding } = useOnboarding();
+  const farmTotals = useMemo(
+    () => parcelTotals(profile?.parcels ?? []),
+    [profile?.parcels],
+  );
   const [summary, setSummary] = useState<FarmerSummary | null>(sharedSummary);
   const [assets, setAssets] = useState<AssetOverview | null>(null);
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
@@ -191,24 +197,120 @@ export default function HomeScreen() {
                   : profile.displayName
                 : displayName
             }
-            subtitle={
-              profile?.mode === 'demo'
-                ? lang === 'th'
-                  ? 'ฟาร์มตัวอย่าง'
-                  : 'Demo farm'
-                : profile?.province
-            }
+            subtitle={profile?.province}
           />
-          <Text style={styles.demoNote}>{t.home.demoSeedNote}</Text>
+          <View style={styles.headerActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                void reopenOnboarding().then(() => router.push('/(onboarding)'));
+              }}
+              hitSlop={8}
+              style={({ pressed }) => pressed && styles.buttonPressed}>
+              <Text style={styles.setupLink}>{t.home.farmSetup}</Text>
+            </Pressable>
+          </View>
+          {profile?.recordsConfirmed ? (
+            <Text style={styles.demoNote}>{t.home.unverifiedBanner}</Text>
+          ) : (
+            <Text style={styles.demoNote}>{t.home.demoSeedNote}</Text>
+          )}
         </Enter>
 
-        <Enter delayMs={40}>
+        <Enter delayMs={30}>
+          <Card elevated>
+            <Text style={styles.sectionTitle}>{t.home.satelliteTitle}</Text>
+            {profile?.satelliteUri ? (
+              <View style={styles.mapWrap}>
+                <Image
+                  source={{ uri: profile.satelliteUri }}
+                  style={styles.mapImage}
+                  resizeMode="cover"
+                />
+                {(profile.parcels ?? []).map((p) => (
+                  <View
+                    key={p.id}
+                    pointerEvents="none"
+                    style={[
+                      styles.parcelBox,
+                      {
+                        left: `${p.box.x * 100}%`,
+                        top: `${p.box.y * 100}%`,
+                        width: `${p.box.width * 100}%`,
+                        height: `${p.box.height * 100}%`,
+                      },
+                    ]}>
+                    <Text style={styles.parcelLabel} numberOfLines={1}>
+                      {t.onboarding.plotCrops[p.crop]}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text style={styles.cardBody}>{t.home.noSatellite}</Text>
+            )}
+            {profile?.parcels?.length ? (
+              <Text style={styles.action}>
+                {t.home.fieldsArea
+                  .replace('{fields}', String(farmTotals.fields))
+                  .replace('{rai}', String(farmTotals.area_rai || '—'))}
+              </Text>
+            ) : null}
+            {farmTotals.qty_kg > 0 ? (
+              <Text style={styles.cardBody}>
+                {t.home.expectedHarvest}: {farmTotals.qty_kg} {t.onboarding.kg}
+              </Text>
+            ) : null}
+            {farmTotals.income_thb > 0 ? (
+              <Text style={styles.cardBody}>
+                {t.home.expectedIncome}: ฿
+                {new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-GB').format(
+                  farmTotals.income_thb,
+                )}
+              </Text>
+            ) : null}
+          </Card>
+        </Enter>
+
+        {profile?.recordsConfirmed ? (
+          <Enter delayMs={40}>
+            <View style={styles.row}>
+              <StatTile
+                label={t.home.confirmedSales}
+                amount={profile.history.total_sales_thb}
+              />
+              <StatTile
+                label={t.home.confirmedExpenses}
+                amount={profile.history.total_expenses_thb}
+              />
+            </View>
+            <View style={[styles.row, { marginTop: spacing.sm }]}>
+              <StatTile
+                label={t.home.confirmedDebt}
+                amount={profile.history.total_debt_thb}
+              />
+            </View>
+          </Enter>
+        ) : null}
+
+        <Enter delayMs={50}>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/(tabs)/fairprice')}
             style={({ pressed }) => [styles.cta, pressed && styles.buttonPressed]}>
             <Text style={styles.ctaTitle}>{t.home.offerCta}</Text>
             <Text style={styles.ctaHint}>{t.home.offerCtaHint}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/voice')}
+            style={({ pressed }) => [
+              styles.cta,
+              styles.voiceCta,
+              pressed && styles.buttonPressed,
+            ]}>
+            <Text style={styles.ctaTitle}>{t.home.voiceCta}</Text>
+            <Text style={styles.ctaHint}>{t.home.voiceCtaHint}</Text>
           </Pressable>
         </Enter>
 
@@ -451,6 +553,39 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   demoNote: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
+  headerActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: spacing.xs,
+  },
+  setupLink: {
+    ...typography.caption,
+    color: colors.primary,
+    fontFamily: fonts.sansSemi,
+    fontSize: 15,
+  },
+  mapWrap: {
+    marginTop: spacing.sm,
+    height: 180,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceMuted,
+  },
+  mapImage: { width: '100%', height: '100%' },
+  parcelBox: {
+    position: 'absolute',
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: 'rgba(45,106,79,0.18)',
+    padding: 2,
+  },
+  parcelLabel: {
+    fontSize: 10,
+    color: colors.textOnPrimary,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 4,
+    overflow: 'hidden',
+  },
   cta: {
     backgroundColor: colors.primary,
     borderRadius: radius.lg,
@@ -458,6 +593,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     minHeight: touchTarget,
     justifyContent: 'center',
+  },
+  voiceCta: {
+    marginTop: spacing.sm,
+    backgroundColor: colors.primaryMid ?? colors.primary,
   },
   ctaTitle: {
     color: colors.textOnPrimary,

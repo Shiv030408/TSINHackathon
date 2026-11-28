@@ -11,34 +11,52 @@ import {
 import { saveFarmerId, savePreferredCrop } from '../farmer/storage';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
-  DEMO_FARM,
   DEMO_FARMER_ID,
+  clearOnboardingCompleted,
   emptyDraft,
+  emptyHistory,
   loadOnboardingCompleted,
   loadOnboardingProfile,
+  newParcel,
+  rollHistory,
   saveOnboardingComplete,
+  toApiCrop,
   type Draft,
-  type FarmMode,
-  type OnboardingPlot,
+  type ExtractedRecord,
+  type FinancialHistory,
+  type OnboardingParcel,
   type OnboardingProfile,
 } from './storage';
 
 type OnboardingContextValue = {
   ready: boolean;
   completed: boolean;
+  /** True while user reopened setup from Home — allows onboarding while completed. */
+  reopening: boolean;
   profile: OnboardingProfile | null;
   draft: Draft;
-  /** API farmer id — always Somchai seed for demo; own path also uses seed for now. */
   farmerId: string;
-  startDemo: () => void;
-  startOwn: () => void;
   setDisplayName: (name: string) => void;
   setProvince: (province: string) => void;
-  setPlots: (plots: OnboardingPlot[]) => void;
-  updatePlot: (id: string, patch: Partial<OnboardingPlot>) => void;
-  addPlot: (plot: OnboardingPlot) => void;
-  removePlot: (id: string) => void;
+  setSatelliteUri: (uri: string | null) => void;
+  setParcels: (parcels: OnboardingParcel[]) => void;
+  updateParcel: (id: string, patch: Partial<OnboardingParcel>) => void;
+  addParcel: (parcel?: Partial<OnboardingParcel>) => void;
+  removeParcel: (id: string) => void;
+  setRecordImageUris: (uris: string[]) => void;
+  setRecords: (records: ExtractedRecord[]) => void;
+  updateRecord: (id: string, patch: Partial<ExtractedRecord>) => void;
+  setRecordsConfirmed: (confirmed: boolean) => void;
+  setHistory: (history: FinancialHistory) => void;
+  reopenOnboarding: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
+  /** Persist parcel edits after onboarding (Harvest tab). */
+  saveParcelsToProfile: (parcels: OnboardingParcel[]) => Promise<void>;
+  /** Persist confirmed records after onboarding (Assets / FairPrice). */
+  saveRecordsToProfile: (
+    records: ExtractedRecord[],
+    opts?: { confirmed?: boolean },
+  ) => Promise<void>;
 };
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
@@ -47,6 +65,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   const { lang, setLang } = useLanguage();
   const [ready, setReady] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
 
@@ -58,13 +77,25 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         loadOnboardingProfile(),
       ]);
       if (cancelled) return;
-      // Legacy v1 completion without a v2 profile → re-run onboarding once.
+      // Legacy v1/v2 completion without a v3 profile → re-run onboarding once.
       if (done && !saved) {
         setCompleted(false);
         setProfile(null);
       } else {
         setCompleted(done && !!saved);
         setProfile(saved);
+        if (saved) {
+          setDraft({
+            displayName: saved.displayName,
+            province: saved.province,
+            satelliteUri: saved.satelliteUri,
+            parcels: saved.parcels.map((p) => ({ ...p, box: { ...p.box } })),
+            recordImageUris: [...saved.recordImageUris],
+            records: saved.records.map((r) => ({ ...r })),
+            history: { ...saved.history },
+            recordsConfirmed: saved.recordsConfirmed,
+          });
+        }
       }
       if (saved?.lang === 'en' || saved?.lang === 'th') {
         setLang(saved.lang);
@@ -78,37 +109,6 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     };
   }, [setLang]);
 
-  const startDemo = useCallback(() => {
-    setDraft({
-      mode: 'demo',
-      displayName: DEMO_FARM.displayName,
-      province: DEMO_FARM.province,
-      latitude: DEMO_FARM.latitude,
-      longitude: DEMO_FARM.longitude,
-      plots: DEMO_FARM.plots.map((p) => ({ ...p })),
-    });
-  }, []);
-
-  const startOwn = useCallback(() => {
-    setDraft({
-      mode: 'own',
-      displayName: '',
-      province: '',
-      latitude: null,
-      longitude: null,
-      plots: [
-        {
-          id: `plot-${Date.now()}`,
-          crop: 'jasmine_rice',
-          area_rai: 10,
-          planted_on: null,
-          harvest_on: null,
-          qty_kg: null,
-        },
-      ],
-    });
-  }, []);
-
   const setDisplayName = useCallback((name: string) => {
     setDraft((prev) => ({ ...prev, displayName: name }));
   }, []);
@@ -117,64 +117,152 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setDraft((prev) => ({ ...prev, province }));
   }, []);
 
-  const setPlots = useCallback((plots: OnboardingPlot[]) => {
-    setDraft((prev) => ({ ...prev, plots }));
+  const setSatelliteUri = useCallback((uri: string | null) => {
+    setDraft((prev) => ({ ...prev, satelliteUri: uri }));
   }, []);
 
-  const updatePlot = useCallback((id: string, patch: Partial<OnboardingPlot>) => {
+  const setParcels = useCallback((parcels: OnboardingParcel[]) => {
+    setDraft((prev) => ({ ...prev, parcels }));
+  }, []);
+
+  const updateParcel = useCallback((id: string, patch: Partial<OnboardingParcel>) => {
     setDraft((prev) => ({
       ...prev,
-      plots: prev.plots.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      parcels: prev.parcels.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     }));
   }, []);
 
-  const addPlot = useCallback((plot: OnboardingPlot) => {
-    setDraft((prev) => ({ ...prev, plots: [...prev.plots, plot] }));
-  }, []);
-
-  const removePlot = useCallback((id: string) => {
+  const addParcel = useCallback((partial?: Partial<OnboardingParcel>) => {
     setDraft((prev) => ({
       ...prev,
-      plots: prev.plots.filter((p) => p.id !== id),
+      parcels: [...prev.parcels, newParcel(partial)],
     }));
   }, []);
+
+  const removeParcel = useCallback((id: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      parcels: prev.parcels.filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  const setRecordImageUris = useCallback((uris: string[]) => {
+    setDraft((prev) => ({ ...prev, recordImageUris: uris }));
+  }, []);
+
+  const setRecords = useCallback((records: ExtractedRecord[]) => {
+    setDraft((prev) => ({
+      ...prev,
+      records,
+      history: rollHistory(records),
+    }));
+  }, []);
+
+  const updateRecord = useCallback((id: string, patch: Partial<ExtractedRecord>) => {
+    setDraft((prev) => {
+      const records = prev.records.map((r) => (r.id === id ? { ...r, ...patch } : r));
+      return { ...prev, records, history: rollHistory(records) };
+    });
+  }, []);
+
+  const setRecordsConfirmed = useCallback((confirmed: boolean) => {
+    setDraft((prev) => ({ ...prev, recordsConfirmed: confirmed }));
+  }, []);
+
+  const setHistory = useCallback((history: FinancialHistory) => {
+    setDraft((prev) => ({ ...prev, history }));
+  }, []);
+
+  const reopenOnboarding = useCallback(async () => {
+    await clearOnboardingCompleted();
+    setCompleted(false);
+    setReopening(true);
+    if (profile) {
+      setDraft({
+        displayName: profile.displayName,
+        province: profile.province,
+        satelliteUri: profile.satelliteUri,
+        parcels: profile.parcels.map((p) => ({ ...p, box: { ...p.box } })),
+        recordImageUris: [...profile.recordImageUris],
+        records: profile.records.map((r) => ({ ...r })),
+        history: { ...profile.history },
+        recordsConfirmed: profile.recordsConfirmed,
+      });
+    } else {
+      setDraft(emptyDraft());
+    }
+  }, [profile]);
 
   const completeOnboarding = useCallback(async () => {
-    const mode: FarmMode = draft.mode ?? 'demo';
-    const isDemo = mode === 'demo';
-    const plots = draft.plots.length
-      ? draft.plots
-      : isDemo
-        ? DEMO_FARM.plots.map((p) => ({ ...p }))
-        : [];
+    const parcels = draft.parcels.length ? draft.parcels : [];
+    const records = draft.recordsConfirmed
+      ? draft.records.map((r) => ({ ...r, verified: true }))
+      : draft.records;
+    const history = rollHistory(records);
     const next = await saveOnboardingComplete({
-      mode,
       farmerId: DEMO_FARMER_ID,
-      displayName: isDemo
-        ? DEMO_FARM.displayName
-        : draft.displayName.trim() || 'Farmer',
-      displayNameTh: isDemo
-        ? DEMO_FARM.displayNameTh
-        : draft.displayName.trim() || 'เกษตรกร',
-      province: isDemo
-        ? DEMO_FARM.province
-        : draft.province.trim() || 'ประเทศไทย',
-      latitude: isDemo ? DEMO_FARM.latitude : draft.latitude,
-      longitude: isDemo ? DEMO_FARM.longitude : draft.longitude,
-      plots,
+      displayName: draft.displayName.trim() || 'Farmer',
+      displayNameTh: draft.displayName.trim() || 'เกษตรกร',
+      province: draft.province.trim() || 'ประเทศไทย',
       lang,
+      satelliteUri: draft.satelliteUri,
+      parcels,
+      recordImageUris: draft.recordImageUris,
+      records,
+      history,
+      recordsConfirmed: draft.recordsConfirmed,
     });
-    // Keep FarmerContext / tabs aligned with the onboarding farmer id + crop.
     await saveFarmerId(DEMO_FARMER_ID);
-    const preferred = plots.find(
-      (p) => p.crop === 'jasmine_rice' || p.crop === 'cassava',
+    const preferred = parcels.find(
+      (p) => p.crop === 'jasmine_rice' || p.crop === 'cassava' || p.crop === 'beans',
     );
     if (preferred) {
-      await savePreferredCrop(preferred.crop);
+      await savePreferredCrop(toApiCrop(preferred.crop));
     }
     setProfile(next);
     setCompleted(true);
+    setReopening(false);
   }, [draft, lang]);
+
+  const saveParcelsToProfile = useCallback(
+    async (parcels: OnboardingParcel[]) => {
+      if (!profile) return;
+      const next = await saveOnboardingComplete({
+        ...profile,
+        parcels,
+        lang,
+      });
+      setProfile(next);
+      setDraft((prev) => ({ ...prev, parcels }));
+    },
+    [profile, lang],
+  );
+
+  const saveRecordsToProfile = useCallback(
+    async (records: ExtractedRecord[], opts?: { confirmed?: boolean }) => {
+      if (!profile) return;
+      const confirmed = opts?.confirmed ?? profile.recordsConfirmed;
+      const normalized = confirmed
+        ? records.map((r) => ({ ...r, verified: true }))
+        : records;
+      const history = rollHistory(normalized);
+      const next = await saveOnboardingComplete({
+        ...profile,
+        records: normalized,
+        history,
+        recordsConfirmed: confirmed,
+        lang,
+      });
+      setProfile(next);
+      setDraft((prev) => ({
+        ...prev,
+        records: normalized,
+        history,
+        recordsConfirmed: confirmed,
+      }));
+    },
+    [profile, lang],
+  );
 
   const farmerId = profile?.farmerId ?? DEMO_FARMER_ID;
 
@@ -182,34 +270,50 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     () => ({
       ready,
       completed,
+      reopening,
       profile,
       draft,
       farmerId,
-      startDemo,
-      startOwn,
       setDisplayName,
       setProvince,
-      setPlots,
-      updatePlot,
-      addPlot,
-      removePlot,
+      setSatelliteUri,
+      setParcels,
+      updateParcel,
+      addParcel,
+      removeParcel,
+      setRecordImageUris,
+      setRecords,
+      updateRecord,
+      setRecordsConfirmed,
+      setHistory,
+      reopenOnboarding,
       completeOnboarding,
+      saveParcelsToProfile,
+      saveRecordsToProfile,
     }),
     [
       ready,
       completed,
+      reopening,
       profile,
       draft,
       farmerId,
-      startDemo,
-      startOwn,
       setDisplayName,
       setProvince,
-      setPlots,
-      updatePlot,
-      addPlot,
-      removePlot,
+      setSatelliteUri,
+      setParcels,
+      updateParcel,
+      addParcel,
+      removeParcel,
+      setRecordImageUris,
+      setRecords,
+      updateRecord,
+      setRecordsConfirmed,
+      setHistory,
+      reopenOnboarding,
       completeOnboarding,
+      saveParcelsToProfile,
+      saveRecordsToProfile,
     ],
   );
 

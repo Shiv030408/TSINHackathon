@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 
 import { colors } from '@/src/theme';
 
-/** Root `_layout` owns the completed↔tabs redirect; Welcome → demo|find → crops → confirm. */
+/** Root `_layout` owns the completed↔tabs redirect; lang → photo → parcels → records → review → confirm. */
 export default function OnboardingLayout() {
   return (
     <Stack

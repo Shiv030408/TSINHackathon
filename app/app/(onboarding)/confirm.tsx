@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Enter } from '@/src/components/motion';
@@ -8,22 +8,24 @@ import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
-import { totalRai } from '@/src/onboarding/storage';
-import { OnboardingShell, PrimaryButton, StepHint } from '@/src/onboarding/ui';
+import { parcelTotals, totalRai } from '@/src/onboarding/storage';
+import {
+  BackLink,
+  OnboardingShell,
+  PrimaryButton,
+  StepHint,
+} from '@/src/onboarding/ui';
 import { colors, continuous, radius, shadows, spacing, typography } from '@/src/theme';
 
 export default function ConfirmScreen() {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const { fonts: active } = useAppFonts();
   const { draft, completeOnboarding } = useOnboarding();
   const [busy, setBusy] = useState(false);
 
-  const isDemo = draft.mode === 'demo';
-  const name =
-    lang === 'th' && isDemo
-      ? 'สมชาย'
-      : draft.displayName.trim() || (isDemo ? 'Somchai' : t.onboarding.farmerFallback);
-  const rai = totalRai(draft.plots);
+  const rai = totalRai(draft.parcels);
+  const totals = parcelTotals(draft.parcels);
+  const verifiedCount = draft.records.filter((r) => r.verified).length;
 
   const finish = async () => {
     if (busy) return;
@@ -40,6 +42,9 @@ export default function ConfirmScreen() {
     <ScreenBackground>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <OnboardingShell
+          header={
+            <BackLink label={t.onboarding.back} onPress={() => router.back()} />
+          }
           footer={
             <PrimaryButton
               label={t.onboarding.openApp}
@@ -64,29 +69,47 @@ export default function ConfirmScreen() {
 
             <Enter delayMs={60}>
               <View style={styles.card}>
-                {isDemo ? (
-                  <Text style={[styles.badge, { fontFamily: active.sansSemi }]}>
-                    {t.onboarding.demoBadge}
-                  </Text>
+                {draft.satelliteUri ? (
+                  <Image
+                    source={{ uri: draft.satelliteUri }}
+                    style={styles.sat}
+                    resizeMode="cover"
+                  />
                 ) : null}
-                <Text style={[styles.name, { fontFamily: active.display }]}>{name}</Text>
                 <Text style={[styles.meta, { fontFamily: active.sans }]}>
-                  {(draft.province || (isDemo ? 'อุบลราชธานี' : '—')) +
-                    ` · ${rai} ${t.onboarding.rai}`}
+                  {totals.fields} {t.onboarding.fieldsCount}
+                  {rai > 0 ? ` · ${rai} ${t.onboarding.rai}` : ''}
                 </Text>
                 <View style={styles.plots}>
-                  {draft.plots.map((plot) => (
+                  {draft.parcels.map((plot, i) => (
                     <View key={plot.id} style={styles.plotRow}>
                       <Text style={[styles.plotCrop, { fontFamily: active.sansSemi }]}>
+                        {t.onboarding.fieldLabel} {i + 1}:{' '}
                         {t.onboarding.plotCrops[plot.crop]}
                       </Text>
                       <Text style={[styles.plotArea, { fontFamily: active.sans }]}>
-                        {plot.area_rai} {t.onboarding.rai}
-                        {plot.qty_kg != null ? ` · ${plot.qty_kg} ${t.onboarding.kg}` : ''}
+                        {plot.area_rai != null
+                          ? `${plot.area_rai} ${t.onboarding.rai}`
+                          : '—'}
                       </Text>
                     </View>
                   ))}
                 </View>
+                <Text style={[styles.meta, { fontFamily: active.sans, marginTop: spacing.md }]}>
+                  {draft.recordsConfirmed
+                    ? t.onboarding.recordsConfirmedNote.replace(
+                        '{n}',
+                        String(verifiedCount),
+                      )
+                    : t.onboarding.recordsUnconfirmedNote}
+                </Text>
+                {draft.recordsConfirmed ? (
+                  <Text style={[styles.meta, { fontFamily: active.sans }]}>
+                    {t.onboarding.historySales}: ฿{draft.history.total_sales_thb} ·{' '}
+                    {t.onboarding.historyExpenses}: ฿{draft.history.total_expenses_thb} ·{' '}
+                    {t.onboarding.historyDebt}: ฿{draft.history.total_debt_thb}
+                  </Text>
+                ) : null}
               </View>
             </Enter>
           </ScrollView>
@@ -117,17 +140,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     ...shadows.soft,
   },
-  badge: {
-    alignSelf: 'flex-start',
-    color: colors.accentDeep,
-    fontSize: 12,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    marginBottom: spacing.xs,
+  sat: {
+    width: '100%',
+    height: 140,
+    borderRadius: radius.lg,
+    marginBottom: spacing.sm,
   },
-  name: { ...typography.title, fontSize: 24, lineHeight: 30 },
   meta: { ...typography.body, color: colors.textSecondary },
-  plots: { marginTop: spacing.md, gap: spacing.sm },
+  plots: { marginTop: spacing.sm, gap: spacing.sm },
   plotRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
