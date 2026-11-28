@@ -120,12 +120,14 @@ export type AgentChatResponse = {
   reply_th: string;
   reply_en: string;
   used_tools: string[];
+  source?: 'llm' | 'fallback';
 };
 
 export type AgentVoiceResponse = {
   transcript_th: string;
   reply_th: string;
   reply_en: string;
+  source?: 'llm' | 'fallback';
 };
 
-export type HealthResponse = { ok: boolean };
+export type HealthResponse = { ok: boolean; llm_configured?: boolean };

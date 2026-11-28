@@ -11,6 +11,7 @@ follows prefer_lang (from the app LanguageContext) or detected input language.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Callable, Literal
 
@@ -18,7 +19,22 @@ from app import llm
 from app.mock_loader import load_mock
 from app.models import AgentChatResponse
 
+logger = logging.getLogger(__name__)
+
 Lang = Literal["en", "th"]
+
+_LLM_MISSING_MSG = (
+    "OPENAI_API_KEY is not configured. Set it in api/.env (or the process env), "
+    "restart the API, then retry. For offline demo only, set USE_AGENT_FALLBACK=true."
+)
+_LLM_FAILED_MSG = (
+    "LLM call failed or returned empty. Check OPENAI_API_KEY, network, and API logs. "
+    "For offline demo only, set USE_AGENT_FALLBACK=true."
+)
+
+
+class AgentLlmUnavailable(RuntimeError):
+    """Raised when the agent needs a real LLM and none is available."""
 
 _THAI_CHARS = re.compile(r"[\u0E00-\u0E7F]")
 
@@ -484,6 +500,10 @@ def _template_reply(
 def _llm_reply(
     message: str, results: dict[str, Any], lang: Lang
 ) -> tuple[str, str] | None:
+    """Ask the LLM for a bilingual reply. Returns None when empty / unparseable."""
+    if not llm.llm_configured():
+        return None
+
     primary = "reply_en" if lang == "en" else "reply_th"
     prompt = (
         "Using ONLY these tool results, answer the farmer.\n"
@@ -497,6 +517,11 @@ def _llm_reply(
     raw = llm.complete(
         prompt, json_schema=REPLY_SCHEMA, system=_system_prompt(lang)
     )
+    if not (raw or "").strip() or raw.strip() in ("{}", ""):
+        logger.warning(
+            "agent._llm_reply: LLM returned empty; using template fallback"
+        )
+        return None
     try:
         data = json.loads(raw) if raw else {}
         th = (data.get("reply_th") or "").strip()
@@ -507,8 +532,24 @@ def _llm_reply(
         if th or en:
             return th or en, en or th
     except Exception:
-        pass
+        logger.warning(
+            "agent._llm_reply: failed to parse LLM JSON; using template fallback"
+        )
     return None
+
+
+def _require_llm_or_fallback(reason: str) -> None:
+    """Raise unless USE_AGENT_FALLBACK=true allows canned replies."""
+    if llm.agent_fallback_allowed():
+        logger.warning(
+            "agent: %s — USE_AGENT_FALLBACK=true, using canned/template reply",
+            reason,
+        )
+        return
+    logger.error("agent: %s — refusing silent fallback (HTTP 503)", reason)
+    if not llm.llm_configured():
+        raise AgentLlmUnavailable(_LLM_MISSING_MSG)
+    raise AgentLlmUnavailable(_LLM_FAILED_MSG)
 
 
 def chat(
@@ -516,11 +557,22 @@ def chat(
     message: str,
     prefer_lang: str | None = None,
 ) -> AgentChatResponse:
-    """Run the tool-calling agent for a text message."""
+    """Run the tool-calling agent for a text message.
+
+    Prefers llm.complete() (OpenAI when OPENAI_API_KEY is set). Canned/template
+    replies only when USE_AGENT_FALLBACK=true; otherwise raises AgentLlmUnavailable.
+    """
     message = (message or "").strip()
     if not message:
+        if not llm.llm_configured() and not llm.agent_fallback_allowed():
+            raise AgentLlmUnavailable(_LLM_MISSING_MSG)
         mock = load_mock("agent-chat.json")
-        return AgentChatResponse.model_validate(mock)
+        return AgentChatResponse.model_validate(
+            {**mock, "source": mock.get("source", "fallback")}
+        )
+
+    if not llm.llm_configured() and not llm.agent_fallback_allowed():
+        raise AgentLlmUnavailable(_LLM_MISSING_MSG)
 
     lang = detect_lang(message, prefer_lang)
     tool_calls = _select_tools(message, lang)
@@ -529,13 +581,19 @@ def chat(
     llm_pair = _llm_reply(message, results, lang)
     if llm_pair:
         reply_th, reply_en = llm_pair
+        source: Literal["llm", "fallback"] = "llm"
     else:
+        _require_llm_or_fallback(
+            f"LLM reply empty/unavailable (used_tools={used_tools})"
+        )
         reply_th, reply_en = _template_reply(message, used_tools, results)
+        source = "fallback"
 
     return AgentChatResponse(
         reply_th=reply_th,
         reply_en=reply_en,
         used_tools=used_tools,
+        source=source,
     )
 
 
@@ -545,10 +603,21 @@ def handle_voice(
     prefer_lang: str | None = None,
 ) -> dict[str, str]:
     """Transcribe audio (language-aware STT) then run the chat agent."""
+    if not llm.llm_configured() and not llm.agent_fallback_allowed():
+        raise AgentLlmUnavailable(_LLM_MISSING_MSG)
+
     # Prefer explicit UI language for STT; default Thai when unset
     stt_lang: Lang = prefer_lang if prefer_lang in ("en", "th") else "th"  # type: ignore[assignment]
     transcript = llm.transcribe(audio_bytes, lang=stt_lang).strip()
     if not transcript:
+        if not llm.agent_fallback_allowed():
+            # Key may be set but Whisper failed — still fail loudly unless opted in
+            if llm.llm_configured():
+                raise AgentLlmUnavailable(
+                    "Speech-to-text returned empty. Check OPENAI_API_KEY and audio input. "
+                    "For offline demo only, set USE_AGENT_FALLBACK=true."
+                )
+            raise AgentLlmUnavailable(_LLM_MISSING_MSG)
         # Mic/STT unavailable — bilingual canned demo question
         mock_voice = load_mock("agent-voice.json")
         if stt_lang == "en":
@@ -565,4 +634,5 @@ def handle_voice(
         "transcript_th": transcript,
         "reply_th": result.reply_th,
         "reply_en": result.reply_en,
+        "source": result.source,
     }

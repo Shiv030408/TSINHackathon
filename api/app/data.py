@@ -10,7 +10,12 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# Same absolute-path loading as llm.py so cwd does not matter
+_API_DIR = Path(__file__).resolve().parents[1]
+_ROOT_DIR = _API_DIR.parent
+load_dotenv(_API_DIR / ".env")
+load_dotenv(_ROOT_DIR / ".env")
+load_dotenv(_ROOT_DIR / ".env.example")
 
 SEED_PATH = Path(__file__).with_name("seed.json")
 
