@@ -741,7 +741,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.lg,
     paddingBottom: layout.scrollBottomClearance,
-    paddingRight: spacing.md + 56,
   },
   label: { ...typography.label, color: colors.textSecondary },
 

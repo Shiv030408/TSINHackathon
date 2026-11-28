@@ -60,11 +60,16 @@ const styles = StyleSheet.create({
       default: {},
     }),
   },
-  /** Cap line length on wide web viewports. */
+  /** Cap line length on wide web only — never shrink phone / iOS Simulator width. */
   frame: {
     flex: 1,
     width: '100%',
-    maxWidth: layout.contentMaxWidth,
-    alignSelf: 'center',
+    ...Platform.select({
+      web: {
+        maxWidth: layout.contentMaxWidth,
+        alignSelf: 'center' as const,
+      },
+      default: {},
+    }),
   },
 });

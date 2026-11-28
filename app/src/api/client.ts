@@ -49,6 +49,41 @@ const mocks = {
   voice: require('../../../shared/mock/agent-voice.json') as AgentVoiceResponse,
 };
 
+/** Bundled demo seed — paint Home instantly; never wait on Render cold start. */
+const seedShortfall: CashShortfallResponse = {
+  cash_on_hand_thb: mocks.summary.cash_on_hand_thb,
+  savings_thb: mocks.summary.savings_thb,
+  debt_thb: mocks.summary.debt_thb,
+  liquid_thb: mocks.summary.cash_on_hand_thb + mocks.summary.savings_thb,
+  next_expense: {
+    due_date: '2026-02-15',
+    label_th: 'ค่าเทอม',
+    label_en: 'School fees',
+    amount_thb: 18000,
+  },
+  shortfall_vs_next_expense_thb: 0,
+  lowest_balance_month: '2025-12',
+  lowest_balance_thb: 5000,
+  projected_shortfall_thb: 0,
+  suggested_monthly_saving_thb: mocks.insights.suggested_monthly_saving_thb,
+  summary_th: 'เงินสดสภาพคล่อง ฿23,200 — ค่าเทอม ก.พ. ฿18,000 ยังพอจ่ายได้',
+  summary_en:
+    'Liquid now ฿23,200 — February school fees ฿18,000 are covered from cash + savings.',
+  source_note_th: 'จาก seed / mock',
+  source_note_en: 'From local seed / mock',
+};
+
+export const seedData = {
+  summary: mocks.summary,
+  assets: mocks.assets,
+  insights: { ...mocks.insights, source: 'cached' as const },
+  shortfall: seedShortfall,
+  harvest: mocks.harvest,
+};
+
+/** Home / dashboard fetches abort after this so a cold Render never hangs the UI. */
+export const HOME_FETCH_TIMEOUT_MS = 6_000;
+
 export class ApiError extends Error {
   status: number;
   path: string;
@@ -80,19 +115,39 @@ async function readErrorDetail(res: Response): Promise<string | undefined> {
   return undefined;
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    throw new ApiError(res.status, path, await readErrorDetail(res));
+type FetchOpts = RequestInit & { timeoutMs?: number };
+
+async function apiFetch<T>(path: string, init?: FetchOpts): Promise<T> {
+  const timeoutMs = init?.timeoutMs ?? HOME_FETCH_TIMEOUT_MS;
+  const { timeoutMs: _drop, signal: outerSignal, ...rest } = init ?? {};
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const onOuterAbort = () => ctrl.abort();
+  outerSignal?.addEventListener('abort', onOuterAbort);
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      ...rest,
+      signal: ctrl.signal,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(rest.headers ?? {}),
+      },
+    });
+    if (!res.ok) {
+      throw new ApiError(res.status, path, await readErrorDetail(res));
+    }
+    return (await res.json()) as T;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new ApiError(504, path, 'Request timed out');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    outerSignal?.removeEventListener('abort', onOuterAbort);
   }
-  return (await res.json()) as T;
 }
 
 export const client = {
@@ -127,6 +182,7 @@ export const client = {
   },
 
   async getShortfall(farmerId = 'demo-somchai'): Promise<CashShortfallResponse> {
+    if (USE_MOCKS) return seedData.shortfall;
     return apiFetch(`/assets/${farmerId}/shortfall`);
   },
 
