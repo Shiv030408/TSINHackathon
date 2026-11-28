@@ -1,10 +1,14 @@
-import { Stack } from 'expo-router';
+import { Redirect, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 
 import { AppFontsProvider, useAppFonts } from '@/src/fonts';
 import { LanguageProvider, LanguageToggle, useLanguage } from '@/src/i18n/LanguageContext';
+import {
+  OnboardingProvider,
+  useOnboarding,
+} from '@/src/onboarding/OnboardingContext';
 import { colors, fonts } from '@/src/theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -18,41 +22,56 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function RootNavigator() {
   const { t } = useLanguage();
   const { fonts: activeFonts } = useAppFonts();
+  const { ready, completed } = useOnboarding();
+  const segments = useSegments();
 
+  if (!ready) return null;
+
+  const inOnboarding = segments[0] === '(onboarding)';
+
+  // Gate once: send first-run users into onboarding, keep them there while
+  // they step Welcome → Farm → Savings, then land on existing tabs.
+  // Always mount Stack so in-group navigation (farm/savings) keeps working.
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.atmosphereTop },
-        headerTintColor: colors.text,
-        headerTitleStyle: {
-          fontFamily: activeFonts.sansSemi || fonts.sansSemi,
-          color: colors.text,
-        },
-        contentStyle: { backgroundColor: colors.bg },
-      }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen
-        name="voice"
-        options={{
-          presentation: 'modal',
-          title: t.voice.title,
-          headerRight: () => <LanguageToggle />,
-        }}
-      />
-    </Stack>
+    <>
+      {!completed && !inOnboarding ? <Redirect href="/(onboarding)" /> : null}
+      {completed && inOnboarding ? <Redirect href="/(tabs)" /> : null}
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.atmosphereTop },
+          headerTintColor: colors.text,
+          headerTitleStyle: {
+            fontFamily: activeFonts.sansSemi || fonts.sansSemi,
+            color: colors.text,
+          },
+          contentStyle: { backgroundColor: colors.bg },
+        }}>
+        <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="voice"
+          options={{
+            presentation: 'modal',
+            title: t.voice.title,
+            headerRight: () => <LanguageToggle />,
+          }}
+        />
+      </Stack>
+    </>
   );
 }
 
 function SplashController({ children }: { children: ReactNode }) {
   const { settled } = useAppFonts();
+  const { ready } = useOnboarding();
 
   useEffect(() => {
-    if (settled) {
+    if (settled && ready) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [settled]);
+  }, [settled, ready]);
 
-  // Failsafe: never leave splash up forever if font state stalls.
+  // Failsafe: never leave splash up forever if font/onboarding state stalls.
   useEffect(() => {
     const id = setTimeout(() => {
       SplashScreen.hideAsync().catch(() => {});
@@ -65,18 +84,19 @@ function SplashController({ children }: { children: ReactNode }) {
 
 /**
  * LanguageProvider must wrap the entire navigator tree (Stack + tabs + modals).
+ * OnboardingProvider gates first-run Welcome → Farm → Savings, then existing tabs.
  * Fonts never gate the tree — system fallbacks keep iPhone text visible.
- * (#23 removed `if (!loaded) return null`; this PR also stops baking unloaded
- * PostScript font names into StyleSheets and soft-fails LinearGradient / reanimated.)
  */
 export default function RootLayout() {
   return (
     <AppFontsProvider>
       <LanguageProvider>
-        <SplashController>
-          <StatusBar style="dark" />
-          <RootNavigator />
-        </SplashController>
+        <OnboardingProvider>
+          <SplashController>
+            <StatusBar style="dark" />
+            <RootNavigator />
+          </SplashController>
+        </OnboardingProvider>
       </LanguageProvider>
     </AppFontsProvider>
   );

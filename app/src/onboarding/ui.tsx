@@ -1,0 +1,206 @@
+import { ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+
+import { useAppFonts } from '../fonts';
+import { colors, radius, spacing, touchTarget, typography } from '../theme';
+
+type PrimaryButtonProps = {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+};
+
+export function PrimaryButton({ label, onPress, disabled }: PrimaryButtonProps) {
+  const { fonts: active } = useAppFonts();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.primary,
+        pressed && !disabled && styles.pressed,
+        disabled && styles.disabled,
+      ]}>
+      <Text style={[styles.primaryLabel, { fontFamily: active.sansSemi }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+type GhostButtonProps = {
+  label: string;
+  onPress: () => void;
+};
+
+export function GhostButton({ label, onPress }: GhostButtonProps) {
+  const { fonts: active } = useAppFonts();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={12}
+      style={({ pressed }) => [styles.ghost, pressed && styles.pressed]}>
+      <Text style={[styles.ghostLabel, { fontFamily: active.sansMedium }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+type ChoiceChipProps = {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  glyph?: string;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** Large selectable row — glyph is a short letter, not emoji. */
+export function ChoiceChip({ label, selected, onPress, glyph, style }: ChoiceChipProps) {
+  const { fonts: active } = useAppFonts();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.chip,
+        selected && styles.chipSelected,
+        pressed && styles.pressed,
+        style,
+      ]}>
+      {glyph ? (
+        <View style={[styles.glyph, selected && styles.glyphSelected]}>
+          <Text
+            style={[
+              styles.glyphText,
+              { fontFamily: active.sansBold },
+              selected && styles.glyphTextSelected,
+            ]}>
+            {glyph}
+          </Text>
+        </View>
+      ) : null}
+      <Text
+        style={[
+          styles.chipLabel,
+          { fontFamily: active.sansSemi },
+          selected && styles.chipLabelSelected,
+        ]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function OnboardingShell({
+  children,
+  footer,
+}: {
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <View style={styles.shell}>
+      <View style={styles.body}>{children}</View>
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  shell: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
+    justifyContent: 'space-between',
+  },
+  body: {
+    flex: 1,
+    gap: spacing.lg,
+  },
+  footer: {
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+  },
+  primary: {
+    minHeight: Math.max(touchTarget + 12, 56),
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  primaryLabel: {
+    fontSize: 18,
+    lineHeight: 24,
+    color: colors.textOnPrimary,
+  },
+  ghost: {
+    minHeight: touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+  },
+  ghostLabel: {
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.textSecondary,
+  },
+  chip: {
+    minHeight: Math.max(touchTarget + 8, 52),
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.bgElevated,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  chipSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  chipLabel: {
+    ...typography.subtitle,
+    fontSize: 17,
+    lineHeight: 24,
+    flex: 1,
+  },
+  chipLabelSelected: {
+    color: colors.primary,
+  },
+  glyph: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glyphSelected: {
+    backgroundColor: colors.primary,
+  },
+  glyphText: {
+    fontSize: 16,
+    color: colors.primary,
+  },
+  glyphTextSelected: {
+    color: colors.textOnPrimary,
+  },
+  pressed: {
+    opacity: 0.88,
+  },
+  disabled: {
+    opacity: 0.45,
+  },
+});
