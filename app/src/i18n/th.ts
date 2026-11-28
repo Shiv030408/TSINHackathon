@@ -111,6 +111,10 @@ export const th = {
     emptyHint: 'กดค้างไมค์ พิมพ์คำถาม หรือแตะคำถามแนะนำ',
     openMic: 'เปิดผู้ช่วยเสียง',
     errorReply: 'ขออภัย ตอบไม่ได้ในตอนนี้ ลองพิมพ์อีกครั้งนะครับ',
+    llmUnavailable:
+      'ยังไม่ได้ตั้งค่า OPENAI_API_KEY — ใส่ใน api/.env แล้วรีสตาร์ท API (หรือตั้ง USE_AGENT_FALLBACK=true สำหรับโหมดเดโม)',
+    fallbackNotice:
+      'กำลังใช้คำตอบสำรอง (ไม่ได้เรียก OpenAI) — ตรวจ OPENAI_API_KEY และรีสตาร์ท API',
     micUnavailable: 'ไมโครโฟนใช้ไม่ได้ — พิมพ์คำถามหรือแตะคำถามแนะนำได้ครับ',
     chips: {
       sellOrWait: 'ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?',

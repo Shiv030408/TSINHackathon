@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.mock_loader import load_mock
+from app import llm
 from app.models import HealthResponse
 from app.routers import assets, fairprice, farmers, harvest, insights, voice
 
@@ -29,4 +29,4 @@ app.include_router(voice.router)
 
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
-    return HealthResponse.model_validate(load_mock("health.json"))
+    return HealthResponse(ok=True, llm_configured=llm.llm_configured())

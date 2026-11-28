@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -59,6 +61,7 @@ def test_chat_uses_tools_and_thai_reply():
     )
     assert result.reply_th
     assert result.reply_en
+    assert result.source == "fallback"
     assert len(result.used_tools) >= 1
     assert "get_harvest" in result.used_tools or "get_insights" in result.used_tools
 
@@ -145,3 +148,73 @@ def test_voice_endpoint_prefer_lang_en_fallback():
     assert "Sell" in body["transcript_th"] or "rice" in body["transcript_th"].lower()
     assert body["reply_en"]
     assert body["reply_th"]
+    assert body["source"] == "fallback"
+
+
+def test_agent_status_reports_llm_flag():
+    r = client.get("/agent/status")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True
+    assert isinstance(body["llm_configured"], bool)
+    assert body["provider"]
+
+
+def test_chat_503_when_no_key_and_fallback_disabled(monkeypatch):
+    monkeypatch.setenv("USE_AGENT_FALLBACK", "false")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with patch("app.llm.llm_configured", return_value=False), patch(
+        "app.llm.agent_fallback_allowed", return_value=False
+    ):
+        r = client.post(
+            "/agent/chat",
+            json={
+                "farmer_id": "demo-somchai",
+                "message": "ขายข้าวตอนนี้ดีไหม",
+            },
+        )
+    assert r.status_code == 503
+    assert "OPENAI_API_KEY" in r.json()["detail"]
+
+
+def test_voice_503_when_no_key_and_fallback_disabled():
+    with patch("app.llm.llm_configured", return_value=False), patch(
+        "app.llm.agent_fallback_allowed", return_value=False
+    ):
+        r = client.post(
+            "/agent/voice",
+            files={"audio": ("clip.m4a", b"fake-audio", "audio/mp4")},
+            data={"farmer_id": "demo-somchai"},
+        )
+    assert r.status_code == 503
+    assert "OPENAI_API_KEY" in r.json()["detail"]
+
+
+def test_chat_uses_openai_complete_when_configured():
+    """Tool select + reply both go through llm.complete (OpenAI path)."""
+    calls: list[str] = []
+
+    def fake_complete(prompt, json_schema=None, *, system=None):
+        calls.append(prompt[:80])
+        if json_schema and "tools" in str(json_schema):
+            return (
+                '{"tools":[{"name":"get_harvest","args":{}},'
+                '{"name":"get_insights","args":{}}]}'
+            )
+        return (
+            '{"reply_th":"ขายหลังเกี่ยวได้ครับ",'
+            '"reply_en":"Sell after harvest."}'
+        )
+
+    with patch("app.llm.llm_configured", return_value=True), patch(
+        "app.llm.agent_fallback_allowed", return_value=False
+    ), patch("app.llm.complete", side_effect=fake_complete):
+        result = agent_service.chat(
+            "demo-somchai", "ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?"
+        )
+
+    assert result.source == "llm"
+    assert "Sell after harvest" in result.reply_en
+    assert len(calls) >= 2  # tool selection + final reply
+    assert "get_harvest" in result.used_tools or "get_insights" in result.used_tools
