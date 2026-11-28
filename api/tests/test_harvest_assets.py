@@ -173,3 +173,37 @@ def test_assets_endpoint_uses_seed(client):
 def test_unknown_farmer_404(client):
     assert client.get("/harvest/nobody").status_code == 404
     assert client.get("/assets/nobody").status_code == 404
+
+
+# ---------- robustness: one bad row must not break the endpoint ----------
+
+def test_bad_plots_are_skipped_not_fatal():
+    good = {"id": "ok", "farmer_id": FID, "crop": "jasmine_rice", "area_rai": "15",
+            "planted_on": "2026-09-01", "condition": None}
+    bad = [
+        {"id": "no-date", "farmer_id": FID, "crop": "jasmine_rice", "area_rai": 10},
+        {"id": "null-date", "farmer_id": FID, "crop": "jasmine_rice", "area_rai": 10, "planted_on": None},
+        {"id": "durian", "farmer_id": FID, "crop": "durian", "area_rai": 3, "planted_on": "2026-01-01"},
+        {"id": "null-area", "farmer_id": FID, "crop": "cassava", "area_rai": None, "planted_on": "2026-05-01"},
+    ]
+    preds = harvest.predict(FID, plots=bad + [good], market_prices=PRICES, today=TODAY)
+    assert [p["plot_id"] for p in preds] == ["ok"]
+    assert preds[0]["yield_kg"]["expected"] == 6000  # string area, null condition -> factor 1.0
+
+
+def test_assets_tolerate_strings_nulls_and_unknown_types():
+    rows = [
+        {"id": "eq", "farmer_id": FID, "type": "equipment", "name": "x", "quantity": "1",
+         "unit_value_thb": "50000", "purchase_year": "2022", "useful_life_years": "10"},
+        {"id": "car", "farmer_id": FID, "type": "vehicle", "name": "pickup", "quantity": 1,
+         "unit_value_thb": 100000},
+        {"id": "blank", "farmer_id": FID, "type": "equipment", "name": "y", "quantity": None,
+         "unit_value_thb": None, "purchase_year": None, "useful_life_years": None},
+    ]
+    ov = assets.overview(FID, farmer={"cash_on_hand_thb": "100", "savings_thb": None,
+                                      "debt_thb": 0}, assets=rows, harvest=[], today=TODAY)
+    values = {i["id"]: i["value_thb"] for i in ov["items"]}
+    assert values == {"eq": 30000, "car": 100000, "blank": 0}
+    # every listed item is counted: by_type, total and net worth agree with the list
+    assert ov["total_value_thb"] == sum(values.values()) == sum(b["value_thb"] for b in ov["by_type"])
+    assert ov["net_worth_thb"] == ov["total_value_thb"] + 100

@@ -42,10 +42,24 @@ ASSET_NAME_EN: dict[str, str] = {
 }
 
 
+def _num(value, default: float = 0.0) -> float:
+    """float() that tolerates None / '' / numeric strings from Supabase."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _int_or_none(value) -> int | None:
+    n = _num(value, default=0.0)
+    return int(n) if n else None
+
+
 def equipment_value(unit_value: float, quantity: float, purchase_year: int | None,
                     useful_life_years: int | None, today: date) -> tuple[float, int]:
     """(value, depreciation % applied)."""
-    new_value = float(unit_value) * float(quantity)
+    new_value = _num(unit_value) * _num(quantity)
+    purchase_year, useful_life_years = _int_or_none(purchase_year), _int_or_none(useful_life_years)
     if not purchase_year or not useful_life_years or useful_life_years <= 0:
         return new_value, 0
     age = max(0, today.year - int(purchase_year))
@@ -54,16 +68,20 @@ def equipment_value(unit_value: float, quantity: float, purchase_year: int | Non
 
 
 def _item(asset: dict, today: date) -> dict:
-    a_type = asset["type"]
-    qty = float(asset.get("quantity", 1) or 0)
-    unit = float(asset.get("unit_value_thb", 0) or 0)
+    a_type = asset.get("type")
+    if a_type not in ASSET_TYPES:
+        # Unknown types (e.g. "vehicle") are machinery-like: value them as
+        # equipment so they count in by_type, total and net worth.
+        a_type = "equipment"
+    qty = _num(asset.get("quantity"), default=1.0) if asset.get("quantity") is not None else 1.0
+    unit = _num(asset.get("unit_value_thb"))
     note = note_en = None
 
     if a_type == "equipment":
         value, dep = equipment_value(unit, qty, asset.get("purchase_year"),
                                      asset.get("useful_life_years"), today)
-        if asset.get("purchase_year"):
-            year = int(asset["purchase_year"])
+        year = _int_or_none(asset.get("purchase_year"))
+        if year:
             note = f"ซื้อปี {year + 543} · ค่าเสื่อม {dep}%"
             note_en = f"Bought {year} · {dep}% depreciated"
     elif a_type == "land":
@@ -76,9 +94,9 @@ def _item(asset: dict, today: date) -> dict:
             note = f"{qty:g} ตัว × ฿{round_half_up(unit):,}"
             note_en = f"{qty:g} head × ฿{round_half_up(unit):,}"
 
-    name = asset.get("name", a_type)
+    name = asset.get("name") or a_type
     item = {
-        "id": str(asset["id"]),
+        "id": str(asset.get("id") or name),
         "name": name,
         "type": a_type,
         "quantity": qty,
