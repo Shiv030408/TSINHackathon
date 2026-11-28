@@ -137,6 +137,28 @@ def nearest_price(crop: str, target: date, market_prices: Iterable[dict]) -> flo
     return best[2]
 
 
+def use_real_prices() -> bool:
+    """USE_REAL_PRICES=true switches the forecast price from the seed's
+    market_prices to app.services.price_model (real NABC farm-gate data)."""
+    return os.getenv("USE_REAL_PRICES", "false").lower() in {"1", "true", "yes"}
+
+
+def _real_price(crop: str, target: date, as_of: date) -> tuple[float, float, float] | None:
+    """(price, low, high) THB/kg from the trained model, or None to keep the seed."""
+    if not use_real_prices():
+        return None
+    try:
+        from app.services import price_model
+
+        f = price_model.forecast(crop, target, as_of=as_of)
+    except Exception as exc:  # missing/corrupt dataset must never break /harvest
+        log.warning("real price model unavailable for %s: %s", crop, exc)
+        return None
+    if f is None:
+        return None
+    return f.price_thb_per_kg, f.low, f.high
+
+
 def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict:
     crop = plot["crop"]
     area = float(plot["area_rai"])
@@ -144,6 +166,10 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
     y_exp = expected_yield_kg(crop, area, plot.get("condition", "average"))
     y_low, y_high = y_exp * (1 - YIELD_SPREAD), y_exp * (1 + YIELD_SPREAD)
     price = round(nearest_price(crop, h_date, market_prices), 2)
+    price_low = price_high = price
+    real = _real_price(crop, h_date, today)
+    if real is not None:
+        price, price_low, price_high = real
 
     yield_kg = {
         "low": round_half_up(y_low),
@@ -151,9 +177,9 @@ def predict_plot(plot: dict, market_prices: Iterable[dict], today: date) -> dict
         "high": round_half_up(y_high),
     }
     income = {
-        "low": round_half_up(y_low * price),
+        "low": round_half_up(y_low * price_low),
         "expected": round_half_up(y_exp * price),
-        "high": round_half_up(y_high * price),
+        "high": round_half_up(y_high * price_high),
     }
 
     days_left = (h_date - today).days

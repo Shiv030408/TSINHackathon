@@ -207,3 +207,34 @@ def test_assets_tolerate_strings_nulls_and_unknown_types():
     # every listed item is counted: by_type, total and net worth agree with the list
     assert ov["total_value_thb"] == sum(values.values()) == sum(b["value_thb"] for b in ov["by_type"])
     assert ov["net_worth_thb"] == ov["total_value_thb"] + 100
+
+
+# ---------- real-price switch (USE_REAL_PRICES) ----------
+
+def test_real_prices_off_by_default_keeps_seed(monkeypatch):
+    monkeypatch.delenv("USE_REAL_PRICES", raising=False)
+    rice = harvest.predict(FID, plots=PLOTS, market_prices=PRICES, today=TODAY)[0]
+    assert rice["forecast_price_thb_per_kg"] == 15.2      # seed price, unchanged
+
+
+def test_real_prices_on_uses_model_and_widens_income_range(monkeypatch):
+    from app.services import price_model
+
+    monkeypatch.setenv("USE_REAL_PRICES", "true")
+    fake = price_model.Forecast("jasmine_rice", date(2026, 12, 30), 16.0, 15.0, 17.0,
+                                "naive", 6.25, TODAY)
+    monkeypatch.setattr(price_model, "forecast", lambda crop, target, as_of=None: fake)
+    rice = harvest.predict(FID, plots=PLOTS, market_prices=PRICES, today=TODAY)[0]
+    assert rice["forecast_price_thb_per_kg"] == 16.0
+    assert rice["income_thb"] == {"low": 5610 * 15, "expected": 6600 * 16, "high": 7590 * 17}
+
+
+def test_real_prices_failure_falls_back_to_seed(monkeypatch):
+    from app.services import price_model
+
+    monkeypatch.setenv("USE_REAL_PRICES", "true")
+    def boom(*a, **k):
+        raise OSError("dataset missing")
+    monkeypatch.setattr(price_model, "forecast", boom)
+    rice = harvest.predict(FID, plots=PLOTS, market_prices=PRICES, today=TODAY)[0]
+    assert rice["forecast_price_thb_per_kg"] == 15.2

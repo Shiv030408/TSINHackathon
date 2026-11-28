@@ -83,6 +83,16 @@ def test_drift_follows_trend_and_naive_does_not():
     assert price_model.drift(s, origin, target, "cassava") > 3.99
 
 
+def test_drift_needs_history_and_is_capped():
+    short = _series(date(2026, 1, 1), [2.30, 2.10, 2.20, 2.25])     # 4 days of noise
+    o = short[-1][0]
+    assert price_model.drift(short, o, o + timedelta(days=200), "cassava") == 2.25
+    steep = _series(date(2026, 1, 1), [1.0 + 0.05 * i for i in range(90)])
+    o = steep[-1][0]
+    assert price_model.drift(steep, o, o + timedelta(days=365), "cassava") == pytest.approx(
+        steep[-1][1] * 1.25)
+
+
 def test_best_model_requires_real_gain(monkeypatch):
     fake = [price_model.Score("cassava", "naive", 30, 5.0, 10),
             price_model.Score("cassava", "drift", 30, 4.8, 10)]

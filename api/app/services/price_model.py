@@ -40,6 +40,8 @@ WB_PATH = NABC_PATH.parent / "worldbank_thai_rice_monthly.csv"
 SEASON_YEARS = ("2011-01", "2025-12")
 DRIFT_WINDOW_DAYS = 60
 DRIFT_DAMPING = 0.5          # use half the recent slope: trends rarely persist fully
+DRIFT_MIN_DAYS = 30          # need this much recent history, else fall back to naive
+DRIFT_MAX_CHANGE = 0.25      # cap the total drift at +/-25% of the last price
 SEASONAL_K = (1.0, 2.0, 3.0)  # candidate amplitude multipliers (export -> farm-gate)
 HORIZONS = (30, 60, 90)
 MIN_HISTORY_DAYS = 60
@@ -103,11 +105,13 @@ def naive(hist: Series, origin: date, target: date, crop: str) -> float:
 def drift(hist: Series, origin: date, target: date, crop: str) -> float:
     window = [p for p in hist if p[0] > origin - timedelta(days=DRIFT_WINDOW_DAYS)]
     last = hist[-1][1]
-    if len(window) < 2:
-        return last
-    span = (window[-1][0] - window[0][0]).days or 1
+    span = (window[-1][0] - window[0][0]).days if len(window) >= 2 else 0
+    if span < DRIFT_MIN_DAYS:
+        return last  # too little history: a few days of noise is not a trend
     slope = (window[-1][1] - window[0][1]) / span
-    return max(0.01, last + DRIFT_DAMPING * slope * (target - origin).days)
+    change = DRIFT_DAMPING * slope * (target - origin).days
+    cap = DRIFT_MAX_CHANGE * last
+    return last + max(-cap, min(cap, change))
 
 
 def seasonal_factory(k: float) -> Callable[[Series, date, date, str], float]:
