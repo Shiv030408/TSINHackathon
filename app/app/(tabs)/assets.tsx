@@ -19,6 +19,23 @@ const TYPE_META: Record<string, { th: string; en: string; icon: string; color: s
   crop: { th: 'พืชในแปลง', en: 'Crops in field', icon: '🌾', color: colors.accent },
 };
 
+// Per-item icon from the English name, falling back to the type icon.
+const ITEM_ICONS: [RegExp, string][] = [
+  [/chicken|poultry/i, '🐔'],
+  [/buffalo/i, '🐃'],
+  [/pig/i, '🐖'],
+  [/pump/i, '💧'],
+  [/truck|e-taen/i, '🛻'],
+  [/spray/i, '🧴'],
+  [/harvester/i, '🌾'],
+];
+
+function itemIcon(item: AssetOverview['items'][number]): string {
+  const key = `${item.name_en ?? ''} ${item.id}`;
+  const hit = ITEM_ICONS.find(([re]) => re.test(key));
+  return hit ? hit[1] : TYPE_META[item.type]?.icon ?? '•';
+}
+
 // T3-only labels (shared ones come from t.assets via useLanguage)
 const L = {
   th: {
@@ -117,7 +134,7 @@ export default function AssetsScreen() {
         <Text style={styles.sectionTitle}>{L[lang].items}</Text>
         {data.items.map((i) => (
           <View key={i.id} style={styles.itemRow}>
-            <Text style={styles.itemIcon}>{TYPE_META[i.type]?.icon ?? '•'}</Text>
+            <Text style={styles.itemIcon}>{itemIcon(i)}</Text>
             <View style={{ flex: 1 }}>
               <Text style={styles.itemName}>{assetDisplayName(i, lang)}</Text>
               {assetDisplayNote(i, lang) ? (
