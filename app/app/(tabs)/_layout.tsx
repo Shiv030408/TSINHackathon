@@ -1,13 +1,10 @@
 import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
-import { useCallback, useState } from 'react';
 import {
   Platform,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -58,8 +55,8 @@ function TabLabel({
 }
 
 /**
- * Filled SF Symbols (HIG tab-bars) + soft pill when selected so the active
- * tab reads clearly on the floating dock.
+ * Filled SF Symbols + soft pill when selected so the active tab reads
+ * clearly on the floating dock (black / high-contrast tint).
  */
 function TabIcon({
   name,
@@ -82,7 +79,7 @@ function GlassDockBackground() {
   if (useNativeBlur) {
     return (
       <View style={[styles.glassClip, { borderRadius: radiusPx }]}>
-        <BlurView intensity={48} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurView intensity={56} tint="light" style={StyleSheet.absoluteFill} />
         <View
           pointerEvents="none"
           style={[styles.glassSheen, { borderRadius: radiusPx }]}
@@ -108,37 +105,29 @@ function GlassDockBackground() {
 }
 
 /**
- * Floating pill tab dock — truly centered (layout width, not window alone),
- * liquid-glass fill (BlurView when available), side insets kept.
- * Mic FAB clearance tracks `tabBarOccupiedHeight` via `fabBottomForInset`.
+ * Floating pill tab dock — horizontally centered with side insets.
+ *
+ * BottomTabBar defaults to `start: 0; end: 0`. Setting only `left`/`width`
+ * does not clear those, so the pill still looked edge-to-edge / off-centre.
+ * Override `start` + `end` to the same float inset so the dock is truly
+ * centered. Liquid glass + high-contrast black icons.
  */
 function TabNavigator() {
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
-  const [shellWidth, setShellWidth] = useState(windowWidth);
   const bottomInset = Math.max(insets.bottom, tabBarLayout.minBottomInset);
   const dockBottom = bottomInset + tabBarLayout.floatMargin;
-  // Measure the tab shell so the pill centers in the real container (web
-  // max-width / nested views can diverge from windowWidth).
-  const dockWidth = Math.max(0, shellWidth - tabBarLayout.floatInset * 2);
-  const dockLeft = Math.max(
-    0,
-    Math.round((shellWidth - dockWidth) / 2),
-  );
-
-  const onShellLayout = useCallback((e: LayoutChangeEvent) => {
-    const w = e.nativeEvent.layout.width;
-    if (w > 0) setShellWidth(w);
-  }, []);
+  // Equal start/end (and left/right) override BottomTabBar's start/end:0.
+  const side = tabBarLayout.floatInset;
 
   return (
-    <View style={styles.root} onLayout={onShellLayout}>
+    <View style={styles.root}>
       <Tabs
         // Zero all insets — we own float margin + horizontal centering.
         safeAreaInsets={{ top: 0, right: 0, bottom: 0, left: 0 }}
         screenOptions={{
-          tabBarActiveTintColor: colors.primary,
+          // High-contrast dock: solid black active, muted black-gray idle.
+          tabBarActiveTintColor: colors.tabActive,
           tabBarInactiveTintColor: colors.tabInactive,
           tabBarLabelPosition: 'below-icon',
           tabBarHideOnKeyboard: true,
@@ -148,10 +137,11 @@ function TabNavigator() {
           tabBarBackground: () => <GlassDockBackground />,
           tabBarStyle: {
             position: 'absolute',
-            // Center via left = (shell − width) / 2 — equal side insets.
-            left: dockLeft,
-            right: 'auto' as const,
-            width: dockWidth,
+            // Override BottomTabBar's start/end:0 — equal insets = centered.
+            start: side,
+            end: side,
+            left: side,
+            right: side,
             bottom: dockBottom,
             height: tabBarLayout.contentHeight,
             paddingTop: spacing.xs,
@@ -162,7 +152,6 @@ function TabNavigator() {
             borderTopWidth: 0,
             borderWidth: StyleSheet.hairlineWidth * 2,
             borderColor: colors.glassBorder,
-            // Transparent so BlurView / glass fill shows through.
             backgroundColor: 'transparent',
             ...shadows.dock,
           },
@@ -260,6 +249,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconWrapActive: {
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.tabActiveSoft,
   },
 });

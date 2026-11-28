@@ -10,6 +10,7 @@ import {
   FAB_SIZE,
   fabBottomForInset,
   shadows,
+  tabBarLayout,
   touchTarget,
 } from '../theme';
 import { AppIcon } from './AppIcon';
@@ -17,10 +18,10 @@ import { PressScale } from './motion';
 
 /**
  * Floating mic that opens the voice modal.
- * Position lives on a wrapper View — not on the Link/Pressable — so expo-router
- * `asChild` Slot cannot drop `bottom` and park the FAB on the Assets tab.
- * Bottom offset = dock occupied height + FAB_TAB_GAP (36) so the FAB clears
- * the floating glass pill and Assets stays tappable.
+ * Position lives on a fixed-size wrapper View — not on the Link/Pressable —
+ * so expo-router `asChild` Slot cannot drop `bottom` and park the FAB on the
+ * Assets tab. Explicit width/height keeps the hit target off the dock;
+ * bottom = occupied dock height + FAB_TAB_GAP.
  */
 export function MicButton() {
   const { t } = useLanguage();
@@ -29,7 +30,9 @@ export function MicButton() {
   const bottom = fabBottomForInset(insets.bottom);
 
   return (
-    <View pointerEvents="box-none" style={[styles.anchor, { bottom }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.anchor, { bottom, right: tabBarLayout.floatInset }]}>
       <Link href="/voice" asChild>
         <Pressable
           style={styles.fab}
@@ -37,7 +40,7 @@ export function MicButton() {
           accessibilityRole="button"
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
-          hitSlop={8}>
+          hitSlop={6}>
           <PressScale pressed={pressed}>
             <AppIcon name="mic" size={26} color={colors.textOnPrimary} />
           </PressScale>
@@ -52,10 +55,10 @@ const fabSide = Math.max(FAB_SIZE, touchTarget + 12);
 const styles = StyleSheet.create({
   anchor: {
     position: 'absolute',
-    // Match dock floatInset so FAB sits in the side margin above the pill.
-    right: 20,
+    // Fixed box — never stretch across the dock / Assets tab.
+    width: fabSide,
+    height: fabSide,
     zIndex: 20,
-    alignItems: 'flex-end',
   },
   fab: {
     width: fabSide,

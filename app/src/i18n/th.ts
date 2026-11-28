@@ -16,6 +16,11 @@ export const th = {
     fieldsArea: '{fields} แปลง · {rai} ไร่',
     statusReady: 'ภาพรวมฟาร์ม',
     noSatellite: 'เพิ่มรูปฟาร์ม',
+    alertTitle: 'ต้องระวัง',
+    nextExpense: '{label} · {date}',
+    shortBy: 'ขาด ฿{amount}',
+    covered: 'พอจ่าย',
+    tipsTitle: 'เคล็ดลับ',
   },
   harvest: {
     title: 'ผลผลิต',
