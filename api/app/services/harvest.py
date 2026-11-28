@@ -138,9 +138,9 @@ def nearest_price(crop: str, target: date, market_prices: Iterable[dict]) -> flo
 
 
 def use_real_prices() -> bool:
-    """USE_REAL_PRICES=true switches the forecast price from the seed's
-    market_prices to app.services.price_model (real NABC farm-gate data)."""
-    return os.getenv("USE_REAL_PRICES", "false").lower() in {"1", "true", "yes"}
+    """Forecast prices come from app.services.price_model (real NABC farm-gate
+    data) by default; USE_REAL_PRICES=false falls back to the seed's market_prices."""
+    return os.getenv("USE_REAL_PRICES", "true").lower() in {"1", "true", "yes"}
 
 
 def _real_price(crop: str, target: date, as_of: date) -> tuple[float, float, float] | None:
