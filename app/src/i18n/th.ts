@@ -16,10 +16,6 @@ export const th = {
     fieldsArea: '{fields} แปลง · {rai} ไร่',
     statusReady: 'ภาพรวมฟาร์ม',
     noSatellite: 'เพิ่มรูปฟาร์ม',
-    goHarvest: 'ผลผลิต',
-    goFairPrice: 'ราคาเป็นธรรม',
-    goAssets: 'ทรัพย์สิน',
-    goVoice: 'เสียง',
   },
   harvest: {
     title: 'ผลผลิต',

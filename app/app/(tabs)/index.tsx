@@ -31,7 +31,6 @@ import {
   radius,
   shadows,
   spacing,
-  touchTarget,
   typography,
 } from '@/src/theme';
 import type {
@@ -40,13 +39,6 @@ import type {
   FarmerSummary,
   InsightsResponse,
 } from '@/src/types';
-
-type QuickAction = {
-  key: string;
-  label: string;
-  onPress: () => void;
-  primary?: boolean;
-};
 
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
@@ -133,12 +125,14 @@ export default function HomeScreen() {
     void loadInsights();
   }, [loadCore, loadInsights]);
 
+  const fieldsLine = useMemo(() => {
+    if (farmTotals.fields <= 0) return null;
+    return t.home.fieldsArea
+      .replace('{fields}', String(farmTotals.fields))
+      .replace('{rai}', String(farmTotals.area_rai || '—'));
+  }, [farmTotals.area_rai, farmTotals.fields, t.home.fieldsArea]);
+
   const statusLine = useMemo(() => {
-    if (farmTotals.fields > 0) {
-      return t.home.fieldsArea
-        .replace('{fields}', String(farmTotals.fields))
-        .replace('{rai}', String(farmTotals.area_rai || '—'));
-    }
     const top = insights?.cards
       ?.slice()
       .sort((a, b) => a.priority - b.priority)[0];
@@ -153,15 +147,7 @@ export default function HomeScreen() {
       if (summaryText) return summaryText;
     }
     return t.home.statusReady;
-  }, [
-    farmTotals.area_rai,
-    farmTotals.fields,
-    insights?.cards,
-    lang,
-    shortfall,
-    t.home.fieldsArea,
-    t.home.statusReady,
-  ]);
+  }, [insights?.cards, lang, shortfall, t.home.statusReady]);
 
   if (coreError && !summary && !assets && !loadingCore) {
     return <ErrorState message={coreError} onRetry={retryLoad} />;
@@ -170,31 +156,6 @@ export default function HomeScreen() {
   const displayName =
     localize(lang, summary?.name_en ?? sharedSummary?.name_en, summary?.name) ||
     t.home.greeting;
-
-  const actions: QuickAction[] = [
-    {
-      key: 'harvest',
-      label: t.home.goHarvest,
-      onPress: () => router.push('/(tabs)/harvest'),
-      primary: true,
-    },
-    {
-      key: 'fairprice',
-      label: t.home.goFairPrice,
-      onPress: () => router.push('/(tabs)/fairprice'),
-      primary: true,
-    },
-    {
-      key: 'assets',
-      label: t.home.goAssets,
-      onPress: () => router.push('/(tabs)/assets'),
-    },
-    {
-      key: 'voice',
-      label: t.home.goVoice,
-      onPress: () => router.push('/voice'),
-    },
-  ];
 
   return (
     <ScreenBackground>
@@ -265,34 +226,14 @@ export default function HomeScreen() {
                 )}
               </View>
             </View>
-            <Text style={styles.status} numberOfLines={1}>
+            {fieldsLine ? (
+              <Text style={styles.fields} numberOfLines={1}>
+                {fieldsLine}
+              </Text>
+            ) : null}
+            <Text style={styles.status} numberOfLines={2}>
               {statusLine}
             </Text>
-          </View>
-        </Enter>
-
-        <Enter delayMs={90}>
-          <View style={styles.actions}>
-            {actions.map((action) => (
-              <Pressable
-                key={action.key}
-                accessibilityRole="button"
-                accessibilityLabel={action.label}
-                onPress={action.onPress}
-                style={({ pressed }) => [
-                  styles.actionBtn,
-                  action.primary ? styles.actionPrimary : styles.actionSecondary,
-                  pressed && styles.pressed,
-                ]}>
-                <Text
-                  style={[
-                    styles.actionLabel,
-                    action.primary ? styles.actionLabelOnPrimary : styles.actionLabelMuted,
-                  ]}>
-                  {action.label}
-                </Text>
-              </Pressable>
-            ))}
           </View>
         </Enter>
       </ScreenScroll>
@@ -332,7 +273,7 @@ const styles = StyleSheet.create({
     ...continuous,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.xs,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
     ...shadows.soft,
@@ -370,46 +311,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: colors.surfaceMuted,
   },
-  status: {
-    ...typography.body,
+  fields: {
+    ...typography.caption,
     color: colors.textSecondary,
+    fontFamily: fonts.sansSemi,
     fontSize: 14,
     lineHeight: 18,
+    marginTop: spacing.xs,
   },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  actionBtn: {
-    width: '48%',
-    flexGrow: 1,
-    minHeight: touchTarget + 8,
-    borderRadius: radius.lg,
-    ...continuous,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  actionPrimary: {
-    backgroundColor: colors.primary,
-  },
-  actionSecondary: {
-    backgroundColor: colors.primarySoft,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSoft,
-  },
-  actionLabel: {
-    fontFamily: fonts.sansBold,
-    fontSize: 16,
-    letterSpacing: -0.3,
-  },
-  actionLabelOnPrimary: {
-    color: colors.textOnPrimary,
-  },
-  actionLabelMuted: {
-    color: colors.primary,
+  status: {
+    ...typography.body,
+    color: colors.textMuted,
+    fontSize: 14,
+    lineHeight: 18,
   },
   pressed: { opacity: 0.82 },
 });
