@@ -71,5 +71,5 @@ def test_detect_from_image_service_fallback(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     out = detect_from_image(_MIN_JPEG, mime_type="image/jpeg")
     assert out.source == "fallback"
-    # Somchai demo: jasmine rice + cassava (shared/mock/demo-farm-onboarding.json)
-    assert len(out.parcels) == 2
+    # Somchai demo: FairPrice 7 crops (shared/mock/demo-farm-onboarding.json)
+    assert len(out.parcels) == 7

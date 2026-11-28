@@ -1,5 +1,5 @@
 /**
- * Canonical Somchai demo farm — seed plots + sat image + extract theatre.
+ * Canonical Somchai demo farm — FairPrice 7 crops + sat image + extract theatre.
  *
  * Home (TH-46) uses DEMO_SATELLITE_SOURCE + DEMO_FARM_PARCELS when profile
  * has no sat/parcels yet. Onboarding detect/extract reveals the same fixture.
