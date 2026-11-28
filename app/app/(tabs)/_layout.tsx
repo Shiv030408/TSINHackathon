@@ -7,7 +7,10 @@ import { MicButton } from '@/src/components/MicButton';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import {
   colors,
+  continuous,
   fonts,
+  radius,
+  shadows,
   spacing,
   tabBarLayout,
   touchTarget,
@@ -34,7 +37,7 @@ function TabLabel({
         fontSize: 10,
         lineHeight: 12,
         fontFamily: focused ? fonts.sansSemi : fonts.sansMedium,
-        marginTop: 3,
+        marginTop: 2,
         letterSpacing: focused ? -0.2 : 0.05,
       }}>
       {label}
@@ -44,7 +47,7 @@ function TabLabel({
 
 /**
  * Filled SF Symbols (HIG tab-bars) + soft pill when selected so the active
- * tab reads clearly even next to a green FAB.
+ * tab reads clearly on the floating dock.
  */
 function TabIcon({
   name,
@@ -63,21 +66,21 @@ function TabIcon({
 }
 
 /**
- * Tab bar — navigation only, filled symbols, single-word labels
- * (tab-bars.md › Best practices). Glass-ish fill on iOS; opaque elsewhere
- * (liquid-glass.md › React Native: prefer opaque on Android).
- * Height = content row + safe-area inset so home-indicator devices stay
- * in sync with MicButton FAB clearance.
+ * Floating pill tab dock — inset horizontally, lifted above the home
+ * indicator. Opaque/glass fill (no expo-blur). Mic FAB clearance tracks
+ * `tabBarOccupiedHeight` via `fabBottomForInset`.
  */
 function TabNavigator() {
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, tabBarLayout.minBottomInset);
-  const barHeight = tabBarLayout.contentHeight + bottomInset;
+  const dockBottom = bottomInset + tabBarLayout.floatMargin;
 
   return (
     <View style={styles.root}>
       <Tabs
+        // Dock sits above the home indicator; don't double-pad inside the pill.
+        safeAreaInsets={{ bottom: 0 }}
         screenOptions={{
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.tabInactive,
@@ -87,28 +90,25 @@ function TabNavigator() {
           // double-pads with safe area and leaves an empty band under the title.
           headerShown: false,
           tabBarStyle: {
+            position: 'absolute',
+            left: tabBarLayout.floatInset,
+            right: tabBarLayout.floatInset,
+            bottom: dockBottom,
+            height: tabBarLayout.contentHeight,
+            paddingTop: spacing.xs,
+            paddingBottom: spacing.xs,
+            borderRadius: radius.xl + 6,
+            ...continuous,
+            borderTopWidth: 0,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: colors.glassBorder,
             backgroundColor:
               Platform.OS === 'ios' ? colors.glassFill : colors.bgElevated,
-            borderTopColor: colors.borderSoft,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            height: barHeight,
-            paddingTop: spacing.xs,
-            paddingBottom: bottomInset,
-            ...Platform.select({
-              ios: {
-                // Soft lift only — avoid a heavy “dock” shadow.
-                shadowColor: '#000',
-                shadowOpacity: 0.04,
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: -2 },
-              },
-              android: { elevation: 3 },
-              default: {},
-            }),
+            ...shadows.dock,
           },
           tabBarItemStyle: {
             minHeight: touchTarget,
-            paddingTop: 2,
+            paddingTop: 0,
           },
         }}>
         <Tabs.Screen
@@ -176,10 +176,10 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   iconWrap: {
-    minWidth: 52,
-    height: 28,
+    minWidth: 48,
+    height: 26,
     paddingHorizontal: 10,
-    borderRadius: 14,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },

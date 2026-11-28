@@ -19,7 +19,7 @@ import { PressScale } from './motion';
  * Floating mic that opens the voice modal.
  * Position lives on a wrapper View — not on the Link/Pressable — so expo-router
  * `asChild` Slot cannot drop `bottom` and park the FAB on the Assets tab.
- * Bottom offset tracks the live tab bar (content + safe-area + gap).
+ * Bottom offset tracks the floating dock (content + float margin + safe-area + gap).
  */
 export function MicButton() {
   const { t } = useLanguage();
