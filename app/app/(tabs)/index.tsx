@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { router } from 'expo-router';
 
 import { client } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
@@ -18,7 +19,9 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { StatTile } from '@/src/components/StatTile';
+import { useFarmer } from '@/src/farmer/FarmerContext';
 import { containsThai, localize } from '@/src/i18n';
+import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import {
   colors,
@@ -35,6 +38,7 @@ import {
 import type {
   AffordabilityResult,
   AssetOverview,
+  CashShortfallResponse,
   FarmerSummary,
   InsightsResponse,
 } from '@/src/types';
@@ -49,14 +53,13 @@ const formatMonth = (month: string, lang: 'en' | 'th') => {
   );
 };
 
-const fetchHomeData = () =>
-  Promise.all([client.getSummary(), client.getAssets(), client.getInsights()]);
-
 export default function HomeScreen() {
   const { t, lang } = useLanguage();
+  const { farmerId, lastIncome, summary: sharedSummary } = useFarmer();
   const [summary, setSummary] = useState<FarmerSummary | null>(null);
   const [assets, setAssets] = useState<AssetOverview | null>(null);
   const [insights, setInsights] = useState<InsightsResponse | null>(null);
+  const [shortfall, setShortfall] = useState<CashShortfallResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [item, setItem] = useState(DEFAULT_AFFORD_ITEM_EN);
@@ -75,19 +78,31 @@ export default function HomeScreen() {
     });
   }, [lang]);
 
+  const fetchHomeData = useCallback(
+    () =>
+      Promise.all([
+        client.getSummary(farmerId),
+        client.getAssets(farmerId),
+        client.getInsights(farmerId),
+        client.getShortfall(farmerId).catch(() => null),
+      ]),
+    [farmerId],
+  );
+
   const load = useCallback(async () => {
     try {
-      const [farmer, overview, result] = await fetchHomeData();
+      const [farmer, overview, result, gap] = await fetchHomeData();
       setSummary(farmer);
       setAssets(overview);
       setInsights(result);
+      setShortfall(gap);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : t.common.error);
     } finally {
       setLoading(false);
     }
-  }, [t.common.error]);
+  }, [fetchHomeData, t.common.error]);
 
   const retryLoad = useCallback(() => {
     setLoading(true);
@@ -98,11 +113,12 @@ export default function HomeScreen() {
   useEffect(() => {
     let active = true;
     fetchHomeData()
-      .then(([farmer, overview, result]) => {
+      .then(([farmer, overview, result, gap]) => {
         if (!active) return;
         setSummary(farmer);
         setAssets(overview);
         setInsights(result);
+        setShortfall(gap);
         setError(null);
       })
       .catch((e: unknown) => {
@@ -114,7 +130,7 @@ export default function HomeScreen() {
     return () => {
       active = false;
     };
-  }, [t.common.error]);
+  }, [fetchHomeData, t.common.error]);
 
   const maxFlow = useMemo(() => {
     if (!insights?.cashflow_6m.length) return 1;
@@ -134,7 +150,7 @@ export default function HomeScreen() {
     setCheckingAfford(true);
     setAffordError(null);
     try {
-      setAfford(await client.checkAfford('demo-somchai', item.trim(), amount));
+      setAfford(await client.checkAfford(farmerId, item.trim(), amount));
     } catch (e) {
       setAffordError(e instanceof Error ? e.message : t.common.error);
     } finally {
@@ -147,12 +163,28 @@ export default function HomeScreen() {
     return <ErrorState message={error ?? undefined} onRetry={retryLoad} />;
   }
 
+  const displayName =
+    localize(lang, summary.name_en ?? sharedSummary?.name_en, summary.name) || t.home.greeting;
+  const fill = (template: string, vars: Record<string, string | number>) =>
+    template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+
   return (
     <ScreenBackground>
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Enter>
         {client.useMocks ? <Text style={styles.badge}>{t.common.mockBadge}</Text> : null}
-        <BrandHeader title={t.home.greeting} />
+        <BrandHeader title={displayName} />
+        <Text style={styles.demoNote}>{t.home.demoSeedNote}</Text>
+      </Enter>
+
+      <Enter delayMs={60}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(tabs)/fairprice')}
+          style={({ pressed }) => [styles.cta, pressed && styles.buttonPressed]}>
+          <Text style={styles.ctaTitle}>{t.home.offerCta}</Text>
+          <Text style={styles.ctaHint}>{t.home.offerCtaHint}</Text>
+        </Pressable>
       </Enter>
 
       <Enter delayMs={80}>
@@ -161,6 +193,29 @@ export default function HomeScreen() {
           <StatTile label={t.home.cash} amount={summary.cash_on_hand_thb} />
         </View>
       </Enter>
+
+      {(shortfall || lastIncome) && (
+        <StaggerIn index={1}>
+          <Card elevated>
+            <Text style={styles.sectionTitle}>{t.home.personalSummary}</Text>
+            {shortfall ? (
+              <Text style={styles.cardBody}>
+                {localize(lang, shortfall.summary_en, shortfall.summary_th)}
+              </Text>
+            ) : null}
+            {lastIncome ? (
+              <Text style={styles.action}>
+                {fill(t.home.lastIncome, {
+                  amount: new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-GB').format(
+                    lastIncome.income_thb,
+                  ),
+                  crop: cropDisplayName(lastIncome.crop, lang),
+                })}
+              </Text>
+            ) : null}
+          </Card>
+        </StaggerIn>
+      )}
 
       <StaggerIn index={2}>
       <Card style={styles.chartCard} elevated>
@@ -337,6 +392,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: fonts.sansSemi,
     marginBottom: spacing.xs,
+  },
+  demoNote: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.xs },
+  cta: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    minHeight: touchTarget,
+    justifyContent: 'center',
+  },
+  ctaTitle: {
+    color: colors.textOnPrimary,
+    fontFamily: fonts.sansBold,
+    fontSize: 17,
+  },
+  ctaHint: {
+    ...typography.caption,
+    color: colors.textOnPrimary,
+    opacity: 0.9,
+    marginTop: 2,
   },
   row: { flexDirection: 'row', gap: spacing.sm },
   sectionTitle: { ...typography.subtitle },

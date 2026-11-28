@@ -1,6 +1,14 @@
 // T3 — Harvest Prediction tab.
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import { client } from '@/src/api/client';
 import { Monogram } from '@/src/components/AppIcon';
@@ -12,6 +20,8 @@ import { Money } from '@/src/components/Money';
 import { Enter, StaggerIn } from '@/src/components/motion';
 import { SafeGradient } from '@/src/components/SafeGradient';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
+import { useFarmer } from '@/src/farmer/FarmerContext';
+import { localize } from '@/src/i18n';
 import { cropDisplayName } from '@/src/i18n/content';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import {
@@ -22,9 +32,12 @@ import {
   layout,
   radius,
   spacing,
+  touchTarget,
   typography,
 } from '@/src/theme';
-import type { HarvestPrediction } from '@/src/types';
+import type { HarvestIncomeResponse, HarvestPrediction } from '@/src/types';
+
+const CALC_CROPS = ['jasmine_rice', 'cassava'] as const;
 
 // Seed data is anchored to this date (end of the 90-day price history), matching
 // demo_today() in api/app/services/harvest.py. Override with EXPO_PUBLIC_DEMO_TODAY.
@@ -177,18 +190,26 @@ function HarvestCard({ p }: { p: HarvestPrediction }) {
 
 export default function HarvestScreen() {
   const { lang, t } = useLanguage();
+  const { farmerId, recordIncomeCalc } = useFarmer();
+  const h = t.harvest;
   const [rows, setRows] = useState<HarvestPrediction[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [crop, setCrop] = useState<(typeof CALC_CROPS)[number]>('jasmine_rice');
+  const [qtyText, setQtyText] = useState('6000');
+  const [priceText, setPriceText] = useState('');
+  const [calc, setCalc] = useState<HarvestIncomeResponse | null>(null);
+  const [calcBusy, setCalcBusy] = useState(false);
+  const [calcErr, setCalcErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setRows(await client.getHarvest());
+      setRows(await client.getHarvest(farmerId));
     } catch (e) {
       setError(e instanceof Error ? e.message : t.common.error);
     }
-  }, [t.common.error]);
+  }, [farmerId, t.common.error]);
 
   useEffect(() => {
     void load();
@@ -200,19 +221,123 @@ export default function HarvestScreen() {
     setRefreshing(false);
   };
 
+  const onCalc = async () => {
+    const qty = Number(qtyText.replace(/,/g, ''));
+    const priceRaw = priceText.trim();
+    const price = priceRaw === '' ? undefined : Number(priceRaw.replace(/,/g, ''));
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setCalcErr(h.calcQty);
+      return;
+    }
+    if (price != null && (!Number.isFinite(price) || price <= 0)) {
+      setCalcErr(h.calcPrice);
+      return;
+    }
+    setCalcBusy(true);
+    setCalcErr(null);
+    try {
+      const res = await client.calcHarvestIncome({
+        crop,
+        quantity_kg: qty,
+        ...(price != null ? { price_thb_per_kg: price } : {}),
+      });
+      setCalc(res);
+      await recordIncomeCalc({
+        crop: res.crop,
+        quantity_kg: res.quantity_kg,
+        price_thb_per_kg: res.price_thb_per_kg,
+        income_thb: res.income_thb,
+        price_source: res.price_source,
+      });
+    } catch (e) {
+      setCalc(null);
+      setCalcErr(e instanceof Error ? e.message : t.common.error);
+    } finally {
+      setCalcBusy(false);
+    }
+  };
+
   if (error && !rows) return <ErrorState message={error} onRetry={load} />;
   if (!rows) return <LoadingState />;
 
   const total = rows.reduce((s, p) => s + p.income_thb.expected, 0);
+  const fill = (template: string, vars: Record<string, string | number>) =>
+    template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+
   return (
     <ScreenBackground>
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
       <Enter>
         <BrandHeader title={t.harvest.title} />
       </Enter>
+
+      <Enter delayMs={50}>
+        <Card elevated>
+          <Text style={styles.label}>{h.calcTitle}</Text>
+          <View style={styles.chipRow}>
+            {CALC_CROPS.map((c) => {
+              const active = c === crop;
+              return (
+                <Pressable
+                  key={c}
+                  onPress={() => setCrop(c)}
+                  style={[styles.chip, active && styles.chipActive]}>
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                    {cropDisplayName(c, lang)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.label}>{h.calcQty}</Text>
+          <TextInput
+            value={qtyText}
+            onChangeText={setQtyText}
+            keyboardType="numeric"
+            style={styles.input}
+          />
+          <Text style={styles.label}>{h.calcPrice}</Text>
+          <TextInput
+            value={priceText}
+            onChangeText={setPriceText}
+            keyboardType="numeric"
+            placeholder={h.calcPriceHint}
+            placeholderTextColor={colors.tabInactive}
+            style={styles.input}
+          />
+          <Pressable
+            onPress={() => void onCalc()}
+            disabled={calcBusy}
+            style={[styles.btn, calcBusy && { opacity: 0.5 }]}>
+            <Text style={styles.btnText}>{h.calcButton}</Text>
+          </Pressable>
+          {calcErr ? <Text style={styles.err}>{calcErr}</Text> : null}
+          {calc ? (
+            <View style={{ gap: spacing.xs, marginTop: spacing.sm }}>
+              <Text style={styles.strong}>
+                {fill(h.calcResult, {
+                  amount: new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-GB').format(
+                    calc.income_thb,
+                  ),
+                })}
+              </Text>
+              <Text style={styles.caption}>
+                {calc.price_source === 'nabc'
+                  ? fill(h.calcSourceNabc, { date: calc.price_date ?? '' })
+                  : h.calcSourceFarmer}
+              </Text>
+              <Text style={styles.caption}>
+                {localize(lang, calc.disclaimer_en, calc.disclaimer_th)}
+              </Text>
+            </View>
+          ) : null}
+        </Card>
+      </Enter>
+
       <Enter delayMs={80}>
         <SafeGradient
           colors={[colors.heroGreen, colors.heroGreenDeep]}
@@ -221,6 +346,9 @@ export default function HarvestScreen() {
           style={styles.header}>
           <Text style={styles.headerLabel}>{L[lang].totalIncome}</Text>
           <Money amount={total} style={styles.headerValue} />
+          <Text style={[styles.caption, { color: colors.accentSoft, marginTop: spacing.sm }]}>
+            {h.seedPlotsNote}
+          </Text>
         </SafeGradient>
       </Enter>
       {rows.length === 0 ? (
@@ -272,4 +400,37 @@ const styles = StyleSheet.create({
   track: { height: 12, backgroundColor: colors.surface, borderRadius: 6, overflow: 'hidden' },
   band: { position: 'absolute', top: 0, bottom: 0, borderRadius: 6 },
   marker: { position: 'absolute', top: 0, bottom: 0, width: 4, marginLeft: -2 },
+  chipRow: { flexDirection: 'row', gap: spacing.sm },
+  chip: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: touchTarget,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    backgroundColor: colors.bgElevated,
+  },
+  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { ...typography.body, color: colors.text, fontFamily: fonts.sansMedium },
+  chipTextActive: { color: colors.textOnPrimary, fontFamily: fonts.sansBold },
+  input: {
+    ...typography.subtitle,
+    minHeight: touchTarget,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.white,
+  },
+  btn: {
+    backgroundColor: colors.primary,
+    minHeight: touchTarget,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+  },
+  btnText: { color: colors.textOnPrimary, fontFamily: fonts.sansBold, fontSize: 16 },
+  err: { ...typography.caption, color: colors.danger },
 });

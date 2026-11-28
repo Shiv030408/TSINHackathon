@@ -22,7 +22,9 @@ There is no login. Every request uses `farmer_id = "demo-somchai"`. Money is in 
 | `GET /agent/status` | T5 | `{ ok: true, llm_configured: boolean, provider: string, agent_llm_timeout_s: number }` |
 | `GET /farmers/{id}/summary` | T1 | farmer profile + cash, savings, debt |
 | `GET /harvest/{id}` | T3 | `HarvestPrediction[]` |
+| `POST /harvest/income-calc` | T3 | `HarvestIncomeResponse` — farmer-entered qty × price (optional NABC price) |
 | `GET /assets/{id}` | T3 | `AssetOverview` |
+| `GET /assets/{id}/shortfall` | T3 | `CashShortfallResponse` — deterministic liquid vs expenses |
 | `POST /fairprice/compare` | T4 | `FairPriceResult` |
 | `GET /fairprice/market-prices` | T4 | `MarketPricesResponse` — NABC farm-gate quotes (`?crop=&limit=&refresh=`) |
 | `POST /fairprice/analyse-offer` | T4 | `AnalyseOfferResponse` — deterministic single-offer net + NABC reference |
@@ -49,6 +51,28 @@ type AssetOverview = {
   by_type: { type: "land" | "equipment" | "livestock" | "crop"; value_thb: number }[];
   items: { id: string; name: string; name_en?: string; type: string; quantity: number; value_thb: number; note_th?: string; note_en?: string }[];
   net_worth_thb: number;  // total assets + cash + savings - debt
+};
+
+type HarvestIncomeRequest = {
+  crop: string; quantity_kg: number; price_thb_per_kg?: number;
+};
+
+type HarvestIncomeResponse = {
+  crop: string; quantity_kg: number; price_thb_per_kg: number; income_thb: number;
+  price_source: "farmer" | "nabc";
+  price_date?: string;
+  reference_low_thb_per_kg?: number; reference_high_thb_per_kg?: number;
+  disclaimer_th: string; disclaimer_en: string;
+};
+
+type CashShortfallResponse = {
+  cash_on_hand_thb: number; savings_thb: number; debt_thb: number; liquid_thb: number;
+  next_expense?: { due_date: string; label_th: string; label_en: string; amount_thb: number };
+  shortfall_vs_next_expense_thb: number;
+  lowest_balance_month?: string; lowest_balance_thb?: number;
+  projected_shortfall_thb: number; suggested_monthly_saving_thb: number;
+  summary_th: string; summary_en: string;
+  source_note_th: string; source_note_en: string;
 };
 
 type FairPriceRequest = {

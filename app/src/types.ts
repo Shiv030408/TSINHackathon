@@ -12,6 +12,25 @@ export type HarvestPrediction = {
   explanation_en?: string;
 };
 
+export type HarvestIncomeRequest = {
+  crop: string;
+  quantity_kg: number;
+  price_thb_per_kg?: number;
+};
+
+export type HarvestIncomeResponse = {
+  crop: string;
+  quantity_kg: number;
+  price_thb_per_kg: number;
+  income_thb: number;
+  price_source: 'farmer' | 'nabc';
+  price_date?: string;
+  reference_low_thb_per_kg?: number;
+  reference_high_thb_per_kg?: number;
+  disclaimer_th: string;
+  disclaimer_en: string;
+};
+
 export type AssetOverview = {
   total_value_thb: number;
   by_type: {
@@ -29,6 +48,28 @@ export type AssetOverview = {
     note_en?: string;
   }[];
   net_worth_thb: number;
+};
+
+export type CashShortfallResponse = {
+  cash_on_hand_thb: number;
+  savings_thb: number;
+  debt_thb: number;
+  liquid_thb: number;
+  next_expense?: {
+    due_date: string;
+    label_th: string;
+    label_en: string;
+    amount_thb: number;
+  };
+  shortfall_vs_next_expense_thb: number;
+  lowest_balance_month?: string;
+  lowest_balance_thb?: number;
+  projected_shortfall_thb: number;
+  suggested_monthly_saving_thb: number;
+  summary_th: string;
+  summary_en: string;
+  source_note_th: string;
+  source_note_en: string;
 };
 
 export type FairPriceRequest = {
