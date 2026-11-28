@@ -1,15 +1,17 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { th } from '../i18n/th';
+import { useLanguage } from '../i18n/LanguageContext';
 import { colors, spacing, typography } from '../theme';
 
 type Props = { message?: string };
 
-export function LoadingState({ message = th.common.loading }: Props) {
+export function LoadingState({ message }: Props) {
+  const { t } = useLanguage();
+
   return (
     <View style={styles.wrap}>
       <ActivityIndicator color={colors.primary} size="large" />
-      <Text style={styles.text}>{message}</Text>
+      <Text style={styles.text}>{message ?? t.common.loading}</Text>
     </View>
   );
 }

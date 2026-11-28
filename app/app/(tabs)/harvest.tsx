@@ -6,11 +6,12 @@ import { Card } from '@/src/components/Card';
 import { ErrorState } from '@/src/components/ErrorState';
 import { LoadingState } from '@/src/components/LoadingState';
 import { Money } from '@/src/components/Money';
-import { th } from '@/src/i18n/th';
+import { useLanguage } from '@/src/i18n/LanguageContext';
 import { colors, spacing, typography } from '@/src/theme';
 import type { HarvestPrediction } from '@/src/types';
 
 export default function HarvestScreen() {
+  const { t } = useLanguage();
   const [rows, setRows] = useState<HarvestPrediction[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -21,11 +22,11 @@ export default function HarvestScreen() {
     try {
       setRows(await client.getHarvest());
     } catch (e) {
-      setError(e instanceof Error ? e.message : th.common.error);
+      setError(e instanceof Error ? e.message : t.common.error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.common.error]);
 
   useEffect(() => {
     void load();
@@ -36,21 +37,21 @@ export default function HarvestScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{th.harvest.title}</Text>
-      <Text style={styles.sub}>{th.harvest.subtitle}</Text>
+      <Text style={styles.title}>{t.harvest.title}</Text>
+      <Text style={styles.sub}>{t.harvest.subtitle}</Text>
       {rows.map((p) => (
         <Card key={p.plot_id}>
           <Text style={styles.cardTitle}>
             {p.crop.replace('_', ' ')} · {p.area_rai} ไร่
           </Text>
           <Text style={styles.meta}>
-            {th.harvest.harvestDate}: {p.expected_harvest_date}
+            {t.harvest.harvestDate}: {p.expected_harvest_date}
           </Text>
           <Text style={styles.meta}>
-            {th.harvest.yield}: {p.yield_kg.low}–{p.yield_kg.high} กก. (คาด{' '}
+            {t.harvest.yield}: {p.yield_kg.low}–{p.yield_kg.high} กก. (คาด{' '}
             {p.yield_kg.expected})
           </Text>
-          <Text style={styles.meta}>{th.harvest.income}</Text>
+          <Text style={styles.meta}>{t.harvest.income}</Text>
           <Money amount={p.income_thb.expected} />
           <Text style={styles.explain}>{p.explanation_th}</Text>
         </Card>
