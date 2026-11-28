@@ -106,21 +106,30 @@ export const client = {
   async agentChat(
     farmerId: string,
     message: string,
+    preferLang?: 'en' | 'th',
   ): Promise<AgentChatResponse> {
     if (USE_MOCKS) return mocks.chat;
     return apiFetch('/agent/chat', {
       method: 'POST',
-      body: JSON.stringify({ farmer_id: farmerId, message }),
+      body: JSON.stringify({
+        farmer_id: farmerId,
+        message,
+        ...(preferLang ? { prefer_lang: preferLang } : {}),
+      }),
     });
   },
 
   async agentVoice(
     audio: Blob | ArrayBuffer | { uri: string; name?: string; type?: string },
     farmerId = 'demo-somchai',
+    preferLang?: 'en' | 'th',
   ): Promise<AgentVoiceResponse> {
     if (USE_MOCKS) return mocks.voice;
     const form = new FormData();
     form.append('farmer_id', farmerId);
+    if (preferLang) {
+      form.append('prefer_lang', preferLang);
+    }
     if (audio && typeof audio === 'object' && 'uri' in audio) {
       // React Native / Expo file upload shape
       form.append('audio', {

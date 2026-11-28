@@ -154,6 +154,9 @@ class AffordabilityResult(BaseModel):
 class AgentChatRequest(BaseModel):
     farmer_id: str
     message: str
+    # App LanguageContext / UI toggle. When set, agent replies in this language
+    # as primary (still always returns both reply_th and reply_en).
+    prefer_lang: Literal["en", "th"] | None = None
 
 
 class AgentChatResponse(BaseModel):
@@ -163,6 +166,8 @@ class AgentChatResponse(BaseModel):
 
 
 class AgentVoiceResponse(BaseModel):
+    # Field name kept for contract stability; value is the STT transcript
+    # in whatever language was spoken / preferred.
     transcript_th: str
     reply_th: str
     reply_en: str

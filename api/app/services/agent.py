@@ -1,24 +1,36 @@
-"""T5 — Thai AI voice/chat agent with tool calling over farm services.
+"""T5 — bilingual AI voice/chat agent with tool calling over farm services.
 
 Tools wrap summary / harvest / assets / fairprice / insights / affordability.
 When a real service module is not importable yet, tool outputs come from
 shared/mock JSON so the demo path never hard-fails.
+
+Replies always include both reply_th and reply_en. The primary spoken language
+follows prefer_lang (from the app LanguageContext) or detected input language.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from app import llm
 from app.mock_loader import load_mock
 from app.models import AgentChatResponse
 
-SYSTEM_PROMPT = """คุณคือผู้ช่วยการเงินของเกษตรกรไทยชื่อสมชาย
+Lang = Literal["en", "th"]
+
+_THAI_CHARS = re.compile(r"[\u0E00-\u0E7F]")
+
+SYSTEM_PROMPT_TH = """คุณคือผู้ช่วยการเงินของเกษตรกรไทยชื่อสมชาย
 ตอบสั้น ๆ แบบพูดได้ ไม่เกิน 3 ประโยค ใช้ตัวเลขจริงจากเครื่องมือเท่านั้น ห้ามแต่งราคา
-Answer in simple spoken Thai. Also provide an English translation.
-Always ground numbers in the tool results. Never invent prices."""
+Answer primarily in simple spoken Thai (reply_th). Also provide reply_en.
+Always ground numbers in the tool results. Never invent prices. Always use tools."""
+
+SYSTEM_PROMPT_EN = """You are Somchai's Thai farm finance assistant.
+Answer in short spoken English, under 3 sentences. Use real numbers from tools only — never invent prices.
+Primary answer is reply_en; also provide reply_th as a Thai translation.
+Always ground numbers in the tool results. Always use tools."""
 
 REPLY_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -56,6 +68,25 @@ TOOL_SELECT_SCHEMA: dict[str, Any] = {
     },
     "required": ["tools"],
 }
+
+# Demo fallbacks when STT / LLM keys are missing
+_FALLBACK_TRANSCRIPT: dict[Lang, str] = {
+    "th": "ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?",
+    "en": "Sell rice now, or wait a month?",
+}
+
+
+def detect_lang(message: str, prefer_lang: str | None = None) -> Lang:
+    """Resolve reply language: explicit prefer_lang, else Thai-script detection."""
+    if prefer_lang in ("en", "th"):
+        return prefer_lang  # type: ignore[return-value]
+    if _THAI_CHARS.search(message or ""):
+        return "th"
+    return "en"
+
+
+def _system_prompt(lang: Lang) -> str:
+    return SYSTEM_PROMPT_EN if lang == "en" else SYSTEM_PROMPT_TH
 
 
 def _try_import(path: str, attr: str) -> Callable[..., Any] | None:
@@ -198,10 +229,23 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
             "รถไถ",
             "45000",
             "45,000",
+            "walk-behind",
         )
     )
     buyer_hit = any(
-        k in m for k in ("buyer", "ผู้ซื้อ", "โรงสี", "สหกรณ์", "ขายให้ใคร", "ราคาเป็นธรรม", "fairprice")
+        k in m
+        for k in (
+            "buyer",
+            "ผู้ซื้อ",
+            "โรงสี",
+            "สหกรณ์",
+            "ขายให้ใคร",
+            "ราคาเป็นธรรม",
+            "fairprice",
+            "best net",
+            "which buyer",
+            "pays the best",
+        )
     )
     sell_hit = any(
         k in m
@@ -217,7 +261,10 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
             "rice",
         )
     )
-    save_hit = any(k in m for k in ("ออม", "save", "saving", "เก็บเงิน"))
+    save_hit = any(
+        k in m
+        for k in ("ออม", "save", "saving", "เก็บเงิน", "how much should i save")
+    )
     asset_hit = any(k in m for k in ("ทรัพย์", "asset", "net worth", "มูลค่าสุทธิ", "ที่ดิน"))
     cash_hit = any(k in m for k in ("เงินสด", "cash", "หนี้", "debt", "สรุป"))
 
@@ -229,9 +276,9 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
                 cost = int(cost_match.group(1).replace(",", ""))
             except ValueError:
                 pass
-        item = "รถไถเดินตาม"
-        if "tractor" in m or "รถไถ" in m:
-            item = "รถไถเดินตาม"
+        item = "walk-behind tractor" if detect_lang(message) == "en" else "รถไถเดินตาม"
+        if "tractor" in m or "รถไถ" in m or "walk-behind" in m:
+            pass  # keep item
         tools.append(
             {
                 "name": "check_affordability",
@@ -287,10 +334,10 @@ def _heuristic_tools(message: str) -> list[dict[str, Any]]:
     return unique
 
 
-def _select_tools(message: str) -> list[dict[str, Any]]:
+def _select_tools(message: str, lang: Lang) -> list[dict[str, Any]]:
     prompt = (
         "Choose which tools to call for this farmer question. "
-        "Return JSON {\"tools\":[{\"name\":...,\"args\":{...}}]}.\n"
+        'Return JSON {"tools":[{"name":...,"args":{...}}]}.\n'
         f"Question: {message}\n"
         "Tool notes:\n"
         "- get_summary: cash, savings, debt\n"
@@ -300,7 +347,9 @@ def _select_tools(message: str) -> list[dict[str, Any]]:
         "- get_insights: cashflow cards and suggested saving\n"
         "- check_affordability: args item, cost_thb\n"
     )
-    raw = llm.complete(prompt, json_schema=TOOL_SELECT_SCHEMA, system=SYSTEM_PROMPT)
+    raw = llm.complete(
+        prompt, json_schema=TOOL_SELECT_SCHEMA, system=_system_prompt(lang)
+    )
     try:
         data = json.loads(raw) if raw else {}
         tools = data.get("tools") or []
@@ -355,7 +404,10 @@ def _template_reply(
         elif verdict == "wait":
             when = f" รอถึง {month}" if month else ""
             th = f"ยังไม่ควรซื้อ{item} ตอนนี้ครับ{when}. {reason_th}".strip()
-            en = f"Wait on the {item} (฿{cost:,}){(' until ' + month) if month else ''}. {reason_en}".strip()
+            en = (
+                f"Wait on the {item} (฿{cost:,})"
+                f"{(' until ' + month) if month else ''}. {reason_en}"
+            ).strip()
         else:
             th = f"ตอนนี้ซื้อ{item}ไม่ได้ครับ. {reason_th}".strip()
             en = f"Not affordable for {item} (฿{cost:,}) right now. {reason_en}".strip()
@@ -370,24 +422,30 @@ def _template_reply(
         )
         extra = fp.get("extra_vs_highest_headline_thb", 0)
         if best:
+            name_th = best.get("buyer_name") or best.get("buyer_id")
+            name_en = best.get("buyer_name_en") or name_th
             th = (
-                f"เลือก{best['buyer_name']}ได้เงินสุทธิมากสุด "
+                f"เลือก{name_th}ได้เงินสุทธิมากสุด "
                 f"ประมาณ ฿{best['net_thb']:,} "
                 f"มากกว่าโรงสีราคาสูงสุดราว ฿{extra:,}"
             )
             en = (
-                f"{best['buyer_name']} pays the best net ≈ ฿{best['net_thb']:,}, "
+                f"{name_en} pays the best net ≈ ฿{best['net_thb']:,}, "
                 f"about ฿{extra:,} more than the highest sticker-price mill."
             )
             return th, en
 
     if "get_insights" in used_tools and any(
-        k in message.lower() for k in ("ออม", "save", "saving", "เก็บเงิน")
+        k in message.lower()
+        for k in ("ออม", "save", "saving", "เก็บเงิน", "how much should i save")
     ):
         insights = results.get("get_insights") or {}
         amt = insights.get("suggested_monthly_saving_thb", 4500)
         th = f"แนะนำออมเดือนละ ฿{amt:,} เพื่อครอบคลุมค่าใช้จ่ายใหญ่และมีกันชนหนึ่งเดือนครับ"
-        en = f"Save about ฿{amt:,} per month to cover the next big expense plus a one-month buffer."
+        en = (
+            f"Save about ฿{amt:,} per month to cover the next big expense "
+            "plus a one-month buffer."
+        )
         return th, en
 
     if "get_assets" in used_tools and "get_harvest" not in used_tools:
@@ -403,7 +461,10 @@ def _template_reply(
         return th, en
 
     # Default / sell-timing path — prefer canned demo reply when tools match
-    if set(used_tools) >= {"get_harvest", "get_insights"} or "ขาย" in message:
+    sell_keys = ("ขาย", "sell", "wait", "รอ", "rice", "ข้าว")
+    if set(used_tools) >= {"get_harvest", "get_insights"} or any(
+        k in message.lower() for k in sell_keys
+    ):
         return mock_chat["reply_th"], mock_chat["reply_en"]
 
     summary = results.get("get_summary") or load_mock("farmers-summary.json")
@@ -420,37 +481,52 @@ def _template_reply(
     return th, en
 
 
-def _llm_reply(message: str, results: dict[str, Any]) -> tuple[str, str] | None:
+def _llm_reply(
+    message: str, results: dict[str, Any], lang: Lang
+) -> tuple[str, str] | None:
+    primary = "reply_en" if lang == "en" else "reply_th"
     prompt = (
         "Using ONLY these tool results, answer the farmer.\n"
         f"Question: {message}\n"
+        f"Preferred spoken language: {lang}\n"
         f"Tool results JSON:\n{json.dumps(results, ensure_ascii=False)[:6000]}\n"
-        "Return JSON {\"reply_th\": \"...\", \"reply_en\": \"...\"}. "
-        "Thai reply must be ≤3 short spoken sentences with real numbers."
+        'Return JSON {"reply_th": "...", "reply_en": "..."}. '
+        f"Make {primary} the primary short spoken answer (≤3 sentences) with real numbers; "
+        "always include both languages."
     )
-    raw = llm.complete(prompt, json_schema=REPLY_SCHEMA, system=SYSTEM_PROMPT)
+    raw = llm.complete(
+        prompt, json_schema=REPLY_SCHEMA, system=_system_prompt(lang)
+    )
     try:
         data = json.loads(raw) if raw else {}
         th = (data.get("reply_th") or "").strip()
         en = (data.get("reply_en") or "").strip()
         if th and en:
             return th, en
+        # Accept partial LLM output and fill the missing side from templates later
+        if th or en:
+            return th or en, en or th
     except Exception:
         pass
     return None
 
 
-def chat(farmer_id: str, message: str) -> AgentChatResponse:
+def chat(
+    farmer_id: str,
+    message: str,
+    prefer_lang: str | None = None,
+) -> AgentChatResponse:
     """Run the tool-calling agent for a text message."""
     message = (message or "").strip()
     if not message:
         mock = load_mock("agent-chat.json")
         return AgentChatResponse.model_validate(mock)
 
-    tool_calls = _select_tools(message)
+    lang = detect_lang(message, prefer_lang)
+    tool_calls = _select_tools(message, lang)
     used_tools, results = _run_tools(farmer_id, tool_calls)
 
-    llm_pair = _llm_reply(message, results)
+    llm_pair = _llm_reply(message, results, lang)
     if llm_pair:
         reply_th, reply_en = llm_pair
     else:
@@ -463,15 +539,28 @@ def chat(farmer_id: str, message: str) -> AgentChatResponse:
     )
 
 
-def handle_voice(farmer_id: str, audio_bytes: bytes) -> dict[str, str]:
-    """Transcribe Thai audio then run the chat agent."""
-    transcript = llm.transcribe(audio_bytes, lang="th").strip()
+def handle_voice(
+    farmer_id: str,
+    audio_bytes: bytes,
+    prefer_lang: str | None = None,
+) -> dict[str, str]:
+    """Transcribe audio (language-aware STT) then run the chat agent."""
+    # Prefer explicit UI language for STT; default Thai when unset
+    stt_lang: Lang = prefer_lang if prefer_lang in ("en", "th") else "th"  # type: ignore[assignment]
+    transcript = llm.transcribe(audio_bytes, lang=stt_lang).strip()
     if not transcript:
-        # Mic/STT unavailable — fall back to the demo question from mocks
+        # Mic/STT unavailable — bilingual canned demo question
         mock_voice = load_mock("agent-voice.json")
-        transcript = mock_voice.get("transcript_th") or "ขายข้าวตอนนี้ดีไหม หรือรออีกเดือน?"
+        if stt_lang == "en":
+            transcript = _FALLBACK_TRANSCRIPT["en"]
+        else:
+            transcript = (
+                mock_voice.get("transcript_th") or _FALLBACK_TRANSCRIPT["th"]
+            )
 
-    result = chat(farmer_id, transcript)
+    # Prefer UI lang; else detect from transcript so EN speech replies in English
+    reply_lang = prefer_lang if prefer_lang in ("en", "th") else None
+    result = chat(farmer_id, transcript, prefer_lang=reply_lang)
     return {
         "transcript_th": transcript,
         "reply_th": result.reply_th,
