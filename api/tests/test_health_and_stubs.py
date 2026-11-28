@@ -12,7 +12,10 @@ client = TestClient(app)
 def test_health():
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"ok": True}
+    body = r.json()
+    assert body["ok"] is True
+    assert "llm_configured" in body
+    assert isinstance(body["llm_configured"], bool)
 
 
 def test_farmer_summary():

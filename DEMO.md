@@ -21,7 +21,8 @@ If the engine is missing, the endpoint falls back to the old mock: co-op ฿79,2
 
 - [ ] Run through the full script twice, end to end, on the demo phone, timing it.
 - [ ] Record the **backup video** (section 4) and copy it to the laptop, the phone and the shared drive.
-- [ ] `api/.env` has the LLM key set (`LLM_PROVIDER` + `OPENAI_API_KEY` or `GEMINI_API_KEY`). **With no key, insights, FairPrice summary and voice answers come from templates/mocks.** They still work, but they're less natural (see section 5).
+- [ ] `api/.env` has the LLM key set (`LLM_PROVIDER=openai` + `OPENAI_API_KEY`). Insights and the FairPrice summary fall back to templates without it, but **the voice/chat agent does not** (see the next item).
+- [ ] **`api/.env` has `USE_AGENT_FALLBACK=true`.** Since PR #18 the agent returns **HTTP 503** ("OPENAI_API_KEY is not configured" / "LLM call failed") instead of a canned answer. That happens with no key, and also when an LLM or Whisper call fails mid-demo. With the key set **and** `USE_AGENT_FALLBACK=true`, you get real AI answers, plus a template answer if a call fails on stage. Restart the API after editing `.env`. Check: `<API_URL>/agent/status` should show `"llm_configured": true`.
 - [ ] `app/.env` has `EXPO_PUBLIC_API_URL=<Render or LAN URL>` and `EXPO_PUBLIC_USE_MOCKS=false`.
 - [ ] Phone charged. Charger and USB cable in the bag.
 - [ ] Android: `scrcpy` installed on the laptop and tested over USB. iOS: AirPlay / QuickTime mirroring tested.
@@ -75,7 +76,8 @@ Don't apologise at length. Say one line ("Let me show you the backup") and move 
 | Mic / speech-to-text fails | "Mic unavailable…" bubble, or a wrong transcript | Tap a **chip**, or type in the **"Or type a question"** box and tap **Send** | "Noisy room. Same thing by text." |
 | No spoken audio | Reply bubble appears, no sound | Phone volume up, silent switch off. Otherwise just read the bubble aloud | (read the answer) |
 | API down / Render asleep | Spinner, then error + **Retry** | Tap Retry once. If it still fails, restart Expo with `EXPO_PUBLIC_USE_MOCKS=true` (or switch to the backup video) | "Let me switch to offline mode." |
-| LLM slow or down | Short wait | Nothing. Every AI call has an **8 s timeout** and falls back to cached/template answers. Home shows the "Fallback insights" label | (keep talking over it) |
+| LLM slow or down | Short wait | Home and FairPrice: nothing to do. They have an **8 s timeout** and fall back to cached/template answers, and Home shows the "Fallback insights" label | (keep talking over it) |
+| Voice/chat shows an error about the AI / OPENAI_API_KEY | Agent returned 503 | `USE_AGENT_FALLBACK=true` was not set (or no key). Skip the voice step: go to Assets/close, or play that part of the backup video. Fix `api/.env` before the next run | "Let me skip ahead." |
 | Wi-Fi / phone can't reach laptop | Expo "network request failed" / app won't load | Switch phone + laptop to the **hotspot**, restart with `npx expo start --tunnel` | — |
 | FairPrice shows wrong ranking | Bangkok mill not last / "฿11,352" | `main` is missing PR #8 / #15 (section 0). Narrate from the cheat-sheet numbers, or play the video | — |
 | Total failure / app crash | — | **Play the backup video** and narrate over it live | "Here's the recording from this afternoon." |
@@ -100,7 +102,7 @@ Don't apologise at length. Say one line ("Let me show you the backup") and move 
 Be aware of these. Don't discover them live.
 
 - **(a) Seed dates are a year behind.** The cashflow starts at **2025-12**, the rice harvest is **2026-01-15**, school fees are due **2026-02**, and the first cashflow month dips slightly below zero. **Say "this season", "next month", "a month after harvest"**, and don't read dates aloud unless the seed has been shifted forward. The Harvest countdown is safe: it counts from a pinned demo "today" (`2025-11-28`, override with `EXPO_PUBLIC_DEMO_TODAY`), so rice shows **"in 48 days"**, and you can say "in about seven weeks".
-- **(b) Without an LLM key, the voice agent partly answers from canned text.** "Sell rice now, or wait a month?" returns the fixed reply in `shared/mock/agent-chat.json` (now says the co-op nets roughly **฿14,800** more). The buyer and tractor chips are filled from templates with real numbers. In EN mode without a key, the tractor answer can include the Thai item name ("รถไถเดินตาม") and a raw date like "2026-01". Prefer the **"Which buyer pays the best net?"** chip as the second question if there's no key.
+- **(b) Without a working LLM, the voice agent errors (503) unless `USE_AGENT_FALLBACK=true`. With it, it partly answers from canned text.** "Sell rice now, or wait a month?" returns the fixed reply in `shared/mock/agent-chat.json` (now says the co-op nets roughly **฿14,800** more). The buyer and tractor chips are filled from templates with real numbers. In EN mode without a key, the tractor answer can include the Thai item name ("รถไถเดินตาม") and a raw date like "2026-01". Prefer the **"Which buyer pays the best net?"** chip as the second question if there's no key.
 - **(c) Don't demo in the web browser.** The web build needs `web.output: "single"` in `app/app.json` locally (main has `"server"`). Use the phone (Expo Go) or an Android emulator.
 - **(d) Don't tap the Cassava chip on FairPrice.** There are no cassava buyers in the seed, so it shows "No buyers for Cassava yet". Stay on Jasmine rice.
 

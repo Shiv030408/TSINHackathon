@@ -111,6 +111,10 @@ export const en = {
     emptyHint: 'Hold the mic, type a question, or tap a suggestion',
     openMic: 'Open voice assistant',
     errorReply: 'Sorry, I could not answer just now. Please try again.',
+    llmUnavailable:
+      'OPENAI_API_KEY is not configured — set it in api/.env and restart the API (or set USE_AGENT_FALLBACK=true for demo mode).',
+    fallbackNotice:
+      'Using a canned fallback reply (OpenAI was not used) — check OPENAI_API_KEY and restart the API.',
     micUnavailable: 'Mic unavailable — type a question or tap a suggestion chip.',
     chips: {
       sellOrWait: 'Sell rice now, or wait a month?',

@@ -9,6 +9,14 @@ from pydantic import BaseModel, Field
 
 class HealthResponse(BaseModel):
     ok: bool = True
+    # True when OPENAI_API_KEY / GEMINI_API_KEY is set for the active provider (no secret).
+    llm_configured: bool = False
+
+
+class AgentStatusResponse(BaseModel):
+    ok: bool = True
+    llm_configured: bool = False
+    provider: str = "openai"
 
 
 class FarmerSummary(BaseModel):
@@ -163,6 +171,8 @@ class AgentChatResponse(BaseModel):
     reply_th: str
     reply_en: str
     used_tools: list[str]
+    # "llm" when complete() produced the reply; "fallback" for template/canned.
+    source: Literal["llm", "fallback"] = "fallback"
 
 
 class AgentVoiceResponse(BaseModel):
@@ -171,3 +181,4 @@ class AgentVoiceResponse(BaseModel):
     transcript_th: str
     reply_th: str
     reply_en: str
+    source: Literal["llm", "fallback"] = "fallback"

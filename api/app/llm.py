@@ -2,23 +2,58 @@
 
 complete() and transcribe() are stubs-safe: without API keys they return
 empty/template responses so local demos never crash.
+
+Env files are loaded from absolute paths next to this package so the
+working directory (uvicorn, pytest, Render) does not matter.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import os
+from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
 
-load_dotenv()
+logger = logging.getLogger(__name__)
+
+# api/app/llm.py → parents[1] = api/, parents[2] = repo root
+_API_DIR = Path(__file__).resolve().parents[1]
+_ROOT_DIR = _API_DIR.parent
+
+# Prefer api/.env; then fill missing keys from repo-root .env
+load_dotenv(_API_DIR / ".env")
+load_dotenv(_ROOT_DIR / ".env")
+# Optional documented defaults file (empty keys) — only fills still-missing names
+load_dotenv(_ROOT_DIR / ".env.example")
 
 LLM_TIMEOUT_S = 8.0
 
 
-def _provider() -> str:
+def provider_name() -> str:
     return os.getenv("LLM_PROVIDER", "openai").lower()
+
+
+def _provider() -> str:
+    return provider_name()
+
+
+def llm_configured() -> bool:
+    """True when the active provider has an API key set (never returns the secret)."""
+    if _provider() == "gemini":
+        return bool(os.getenv("GEMINI_API_KEY", "").strip())
+    return bool(os.getenv("OPENAI_API_KEY", "").strip())
+
+
+def agent_fallback_allowed() -> bool:
+    """Canned/template agent replies only when explicitly opted in."""
+    return os.getenv("USE_AGENT_FALLBACK", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
 
 
 def complete(
@@ -32,21 +67,41 @@ def complete(
     Falls back to "{}" / empty string when no API key is configured or the
     call fails / times out (>8s).
     """
+    empty = "{}" if json_schema else ""
     provider = _provider()
+    if not llm_configured():
+        logger.info(
+            "llm.complete skipped: no API key for provider=%s (set OPENAI_API_KEY or GEMINI_API_KEY)",
+            provider,
+        )
+        return empty
     try:
         if provider == "gemini":
-            return _complete_gemini(prompt, json_schema, system=system)
-        return _complete_openai(prompt, json_schema, system=system)
+            result = _complete_gemini(prompt, json_schema, system=system)
+        else:
+            result = _complete_openai(prompt, json_schema, system=system)
+        if not (result or "").strip():
+            logger.warning(
+                "llm.complete returned empty content (provider=%s); callers should use fallback",
+                provider,
+            )
+            return empty
+        return result
     except Exception:
-        return "{}" if json_schema else ""
+        logger.exception(
+            "llm.complete failed (provider=%s); returning empty for fallback",
+            provider,
+        )
+        return empty
 
 
 def transcribe(audio_bytes: bytes, lang: str = "th") -> str:
     """Speech-to-text. Returns "" when unavailable."""
     if not audio_bytes:
         return ""
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
+        logger.info("llm.transcribe skipped: OPENAI_API_KEY not set")
         return ""
     try:
         import httpx
@@ -63,6 +118,7 @@ def transcribe(audio_bytes: bytes, lang: str = "th") -> str:
             resp.raise_for_status()
             return resp.json().get("text", "")
     except Exception:
+        logger.exception("llm.transcribe failed")
         return ""
 
 
@@ -72,7 +128,7 @@ def _complete_openai(
     *,
     system: str | None,
 ) -> str:
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
         return "{}" if json_schema else ""
 
@@ -101,7 +157,7 @@ def _complete_openai(
             content=json.dumps(body),
         )
         resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]["content"]
+        return resp.json()["choices"][0]["message"]["content"] or ""
 
 
 def _complete_gemini(
@@ -110,7 +166,7 @@ def _complete_gemini(
     *,
     system: str | None,
 ) -> str:
-    api_key = os.getenv("GEMINI_API_KEY")
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return "{}" if json_schema else ""
 
@@ -131,4 +187,4 @@ def _complete_gemini(
         resp = client.post(url, json=body)
         resp.raise_for_status()
         parts = resp.json()["candidates"][0]["content"]["parts"]
-        return parts[0].get("text", "")
+        return parts[0].get("text", "") or ""
