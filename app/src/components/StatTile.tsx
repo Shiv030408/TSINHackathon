@@ -13,7 +13,7 @@ export function StatTile({ label, amount }: Props) {
   return (
     <View style={styles.tile} accessibilityRole="summary">
       <Text style={styles.label}>{label}</Text>
-      <Money amount={amount} style={styles.amount} />
+      <Money amount={amount} fit style={styles.amount} />
     </View>
   );
 }
@@ -21,16 +21,18 @@ export function StatTile({ label, amount }: Props) {
 const styles = StyleSheet.create({
   tile: {
     flex: 1,
-    minHeight: 96,
+    minWidth: 0,
+    minHeight: 88,
     backgroundColor: colors.bgElevated,
     borderRadius: radius.xl,
     ...continuous,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.xs,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
     justifyContent: 'space-between',
+    overflow: 'hidden',
     ...shadows.soft,
   },
   label: {
@@ -42,9 +44,9 @@ const styles = StyleSheet.create({
   },
   amount: {
     fontFamily: fonts.money,
-    fontSize: 24,
-    lineHeight: 30,
-    letterSpacing: 0.35,
+    fontSize: 20,
+    lineHeight: 24,
+    letterSpacing: 0.2,
     color: colors.primary,
   },
 });

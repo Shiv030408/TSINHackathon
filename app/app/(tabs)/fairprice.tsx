@@ -252,6 +252,7 @@ export default function FairPriceScreen() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="never"
       keyboardShouldPersistTaps="handled">
       <Enter>
         <BrandHeader title={f.title} />
@@ -678,7 +679,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: 'transparent' },
   content: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm,
     gap: spacing.lg,
     paddingBottom: layout.scrollBottomClearance,
     paddingRight: spacing.md + 56,
