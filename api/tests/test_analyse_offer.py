@@ -85,3 +85,21 @@ def test_market_prices_cassava():
     assert res.status_code == 200
     quotes = res.json()["quotes"]
     assert quotes and quotes[0]["price_thb_per_kg"] > 0
+
+
+def test_market_prices_all_crops_latest_only():
+    """No crop filter → one latest quote per mapped NABC crop (not history duplicates)."""
+    res = client.get("/fairprice/market-prices", params={"limit": 5})
+    assert res.status_code == 200, res.text
+    quotes = res.json()["quotes"]
+    crops = [q["crop"] for q in quotes]
+    assert len(crops) == len(set(crops)), "duplicate crops in latest-all response"
+    assert "jasmine_rice" in crops
+    assert "cassava" in crops
+    assert "maize" in crops
+    assert "rubber" in crops
+    assert "oil_palm" in crops
+    for q in quotes:
+        assert q["price_thb_per_kg"] and q["price_thb_per_kg"] > 0
+        assert q["product_name_th"] and q["product_name_en"]
+        assert q["market_th"] and q["market_en"]

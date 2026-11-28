@@ -289,8 +289,17 @@ def market_quotes(
     limit: int = 14,
     path: Path = DATASET_PATH,
 ) -> list[dict[str, Any]]:
-    """Newest-first quotes. If crop is None, latest point for each mapped crop."""
-    crops = [crop] if crop else sorted({c for c, _ in PRODUCT_MAP.values() if c})
+    """Newest-first quotes.
+
+    - ``crop`` set: up to ``limit`` history rows for that crop.
+    - ``crop`` None: one latest quote per mapped crop (ignore ``limit`` depth).
+    """
+    if crop:
+        crops = [crop]
+        per_crop = max(1, limit)
+    else:
+        crops = sorted({c for c, _ in PRODUCT_MAP.values() if c})
+        per_crop = 1
     rows: list[dict[str, Any]] = []
     for c in crops:
         if not c:
@@ -298,8 +307,7 @@ def market_quotes(
         pts = load_points(c, path)
         if not pts:
             continue
-        # Newest first, capped
-        for p in reversed(pts[-max(1, limit) :]):
+        for p in reversed(pts[-per_crop:]):
             rows.append(quote_dict(p))
     return rows
 
