@@ -8,41 +8,40 @@ import {
   type ReactNode,
 } from 'react';
 
+import { saveFarmerId, savePreferredCrop } from '../farmer/storage';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
+  DEMO_FARM,
+  DEMO_FARMER_ID,
+  emptyDraft,
   loadOnboardingCompleted,
   loadOnboardingProfile,
   saveOnboardingComplete,
-  type CropChoice,
+  type Draft,
+  type FarmMode,
+  type OnboardingPlot,
   type OnboardingProfile,
-  type SavingsBand,
 } from './storage';
-
-type Draft = {
-  crops: CropChoice[];
-  landRai: string;
-  savingsBand: SavingsBand;
-};
 
 type OnboardingContextValue = {
   ready: boolean;
   completed: boolean;
   profile: OnboardingProfile | null;
   draft: Draft;
-  setCrops: (crops: CropChoice[]) => void;
-  toggleCrop: (crop: CropChoice) => void;
-  setLandRai: (value: string) => void;
-  setSavingsBand: (band: SavingsBand) => void;
-  completeOnboarding: (opts?: { savingsBand?: SavingsBand }) => Promise<void>;
+  /** API farmer id — always Somchai seed for demo; own path also uses seed for now. */
+  farmerId: string;
+  startDemo: () => void;
+  startOwn: () => void;
+  setDisplayName: (name: string) => void;
+  setProvince: (province: string) => void;
+  setPlots: (plots: OnboardingPlot[]) => void;
+  updatePlot: (id: string, patch: Partial<OnboardingPlot>) => void;
+  addPlot: (plot: OnboardingPlot) => void;
+  removePlot: (id: string) => void;
+  completeOnboarding: () => Promise<void>;
 };
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
-
-const emptyDraft: Draft = {
-  crops: [],
-  landRai: '',
-  savingsBand: null,
-};
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
   const { lang, setLang } = useLanguage();
@@ -59,8 +58,14 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         loadOnboardingProfile(),
       ]);
       if (cancelled) return;
-      setCompleted(done);
-      setProfile(saved);
+      // Legacy v1 completion without a v2 profile → re-run onboarding once.
+      if (done && !saved) {
+        setCompleted(false);
+        setProfile(null);
+      } else {
+        setCompleted(done && !!saved);
+        setProfile(saved);
+      }
       if (saved?.lang === 'en' || saved?.lang === 'th') {
         setLang(saved.lang);
       }
@@ -73,52 +78,105 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     };
   }, [setLang]);
 
-  const setCrops = useCallback((crops: CropChoice[]) => {
-    setDraft((prev) => ({ ...prev, crops }));
-  }, []);
-
-  const toggleCrop = useCallback((crop: CropChoice) => {
-    setDraft((prev) => {
-      const has = prev.crops.includes(crop);
-      return {
-        ...prev,
-        crops: has ? prev.crops.filter((c) => c !== crop) : [...prev.crops, crop],
-      };
+  const startDemo = useCallback(() => {
+    setDraft({
+      mode: 'demo',
+      displayName: DEMO_FARM.displayName,
+      province: DEMO_FARM.province,
+      latitude: DEMO_FARM.latitude,
+      longitude: DEMO_FARM.longitude,
+      plots: DEMO_FARM.plots.map((p) => ({ ...p })),
     });
   }, []);
 
-  const setLandRai = useCallback((value: string) => {
-    const cleaned = value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
-    setDraft((prev) => ({ ...prev, landRai: cleaned }));
+  const startOwn = useCallback(() => {
+    setDraft({
+      mode: 'own',
+      displayName: '',
+      province: '',
+      latitude: null,
+      longitude: null,
+      plots: [
+        {
+          id: `plot-${Date.now()}`,
+          crop: 'jasmine_rice',
+          area_rai: 10,
+          planted_on: null,
+          harvest_on: null,
+          qty_kg: null,
+        },
+      ],
+    });
   }, []);
 
-  const setSavingsBand = useCallback((band: SavingsBand) => {
-    setDraft((prev) => ({ ...prev, savingsBand: band }));
+  const setDisplayName = useCallback((name: string) => {
+    setDraft((prev) => ({ ...prev, displayName: name }));
   }, []);
 
-  const completeOnboarding = useCallback(
-    async (opts?: { savingsBand?: SavingsBand }) => {
-      const land = draft.landRai.trim() === '' ? null : Number(draft.landRai);
-      const savingsBand =
-        opts && 'savingsBand' in opts ? (opts.savingsBand ?? null) : draft.savingsBand;
-      if (opts && 'savingsBand' in opts) {
-        setDraft((prev) => ({ ...prev, savingsBand }));
-      }
-      const nextProfile = {
-        crops: draft.crops,
-        landRai: land !== null && Number.isFinite(land) ? land : null,
-        savingsBand,
-        lang,
-      };
-      await saveOnboardingComplete(nextProfile);
-      setProfile({
-        ...nextProfile,
-        completedAt: new Date().toISOString().slice(0, 10),
-      });
-      setCompleted(true);
-    },
-    [draft, lang],
-  );
+  const setProvince = useCallback((province: string) => {
+    setDraft((prev) => ({ ...prev, province }));
+  }, []);
+
+  const setPlots = useCallback((plots: OnboardingPlot[]) => {
+    setDraft((prev) => ({ ...prev, plots }));
+  }, []);
+
+  const updatePlot = useCallback((id: string, patch: Partial<OnboardingPlot>) => {
+    setDraft((prev) => ({
+      ...prev,
+      plots: prev.plots.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  }, []);
+
+  const addPlot = useCallback((plot: OnboardingPlot) => {
+    setDraft((prev) => ({ ...prev, plots: [...prev.plots, plot] }));
+  }, []);
+
+  const removePlot = useCallback((id: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      plots: prev.plots.filter((p) => p.id !== id),
+    }));
+  }, []);
+
+  const completeOnboarding = useCallback(async () => {
+    const mode: FarmMode = draft.mode ?? 'demo';
+    const isDemo = mode === 'demo';
+    const plots = draft.plots.length
+      ? draft.plots
+      : isDemo
+        ? DEMO_FARM.plots.map((p) => ({ ...p }))
+        : [];
+    const next = await saveOnboardingComplete({
+      mode,
+      farmerId: DEMO_FARMER_ID,
+      displayName: isDemo
+        ? DEMO_FARM.displayName
+        : draft.displayName.trim() || 'Farmer',
+      displayNameTh: isDemo
+        ? DEMO_FARM.displayNameTh
+        : draft.displayName.trim() || 'เกษตรกร',
+      province: isDemo
+        ? DEMO_FARM.province
+        : draft.province.trim() || 'ประเทศไทย',
+      latitude: isDemo ? DEMO_FARM.latitude : draft.latitude,
+      longitude: isDemo ? DEMO_FARM.longitude : draft.longitude,
+      plots,
+      lang,
+    });
+    // Keep FarmerContext / tabs aligned with the onboarding farmer id + crop.
+    await saveFarmerId(DEMO_FARMER_ID);
+    const preferred = plots.find(
+      (p) => p.crop === 'jasmine_rice' || p.crop === 'cassava',
+    );
+    if (preferred) {
+      await savePreferredCrop(preferred.crop);
+    }
+    setProfile(next);
+    setCompleted(true);
+  }, [draft, lang]);
+
+  const farmerId = profile?.farmerId ?? DEMO_FARMER_ID;
 
   const value = useMemo(
     () => ({
@@ -126,10 +184,15 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       completed,
       profile,
       draft,
-      setCrops,
-      toggleCrop,
-      setLandRai,
-      setSavingsBand,
+      farmerId,
+      startDemo,
+      startOwn,
+      setDisplayName,
+      setProvince,
+      setPlots,
+      updatePlot,
+      addPlot,
+      removePlot,
       completeOnboarding,
     }),
     [
@@ -137,10 +200,15 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       completed,
       profile,
       draft,
-      setCrops,
-      toggleCrop,
-      setLandRai,
-      setSavingsBand,
+      farmerId,
+      startDemo,
+      startOwn,
+      setDisplayName,
+      setProvince,
+      setPlots,
+      updatePlot,
+      addPlot,
+      removePlot,
       completeOnboarding,
     ],
   );

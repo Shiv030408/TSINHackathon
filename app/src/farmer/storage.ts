@@ -27,6 +27,14 @@ export async function loadFarmerId(): Promise<string> {
   }
 }
 
+export async function saveFarmerId(id: string): Promise<void> {
+  await AsyncStorage.setItem(FARMER_ID_KEY, id);
+}
+
+export async function savePreferredCrop(crop: string): Promise<void> {
+  await AsyncStorage.setItem(PREFERRED_CROP_KEY, crop);
+}
+
 export async function loadLastIncome(): Promise<LastIncomeCalc | null> {
   try {
     const raw = await AsyncStorage.getItem(LAST_INCOME_KEY);

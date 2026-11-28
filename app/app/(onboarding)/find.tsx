@@ -7,23 +7,14 @@ import { ScreenBackground } from '@/src/components/ScreenBackground';
 import { useAppFonts } from '@/src/fonts';
 import { useLanguage } from '@/src/i18n/LanguageContext';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
-import type { CropChoice } from '@/src/onboarding/storage';
-import { ChoiceChip, OnboardingShell, PrimaryButton } from '@/src/onboarding/ui';
+import { OnboardingShell, PrimaryButton, StepHint } from '@/src/onboarding/ui';
 import { colors, radius, spacing, touchTarget, typography } from '@/src/theme';
 
-const CROP_ORDER: CropChoice[] = ['rice', 'corn', 'vegetables', 'fruit', 'other'];
-const CROP_GLYPH: Record<CropChoice, string> = {
-  rice: 'R',
-  corn: 'C',
-  vegetables: 'V',
-  fruit: 'F',
-  other: 'O',
-};
-
-export default function FarmScreen() {
+/** Manual find-farm path — no GPS required for this MVP ship. */
+export default function FindFarmScreen() {
   const { t } = useLanguage();
   const { fonts: active } = useAppFonts();
-  const { draft, toggleCrop, setLandRai } = useOnboarding();
+  const { draft, setDisplayName, setProvince } = useOnboarding();
 
   return (
     <ScreenBackground>
@@ -32,7 +23,7 @@ export default function FarmScreen() {
           footer={
             <PrimaryButton
               label={t.onboarding.continue}
-              onPress={() => router.push('/(onboarding)/savings')}
+              onPress={() => router.push('/(onboarding)/crops')}
             />
           }>
           <ScrollView
@@ -40,45 +31,45 @@ export default function FarmScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             <Enter>
+              <StepHint label={t.onboarding.findBadge} />
               <View style={styles.hero}>
                 <Text style={[styles.title, { fontFamily: active.display }]}>
-                  {t.onboarding.farmTitle}
+                  {t.onboarding.findTitle}
                 </Text>
                 <Text style={[styles.sub, { fontFamily: active.sans }]}>
-                  {t.onboarding.farmSubtitle}
+                  {t.onboarding.findSubtitle}
                 </Text>
               </View>
             </Enter>
 
             <Enter delayMs={60}>
-              <View style={styles.list}>
-                {CROP_ORDER.map((crop) => (
-                  <ChoiceChip
-                    key={crop}
-                    label={t.onboarding.crops[crop]}
-                    glyph={CROP_GLYPH[crop]}
-                    selected={draft.crops.includes(crop)}
-                    onPress={() => toggleCrop(crop)}
-                  />
-                ))}
-              </View>
-            </Enter>
-
-            <Enter delayMs={120}>
-              <View style={styles.land}>
-                <Text style={[styles.landLabel, { fontFamily: active.sansSemi }]}>
-                  {t.onboarding.landLabel}
+              <View style={styles.field}>
+                <Text style={[styles.label, { fontFamily: active.sansSemi }]}>
+                  {t.onboarding.nameLabel}
                 </Text>
                 <TextInput
-                  value={draft.landRai}
-                  onChangeText={setLandRai}
-                  placeholder={t.onboarding.landPlaceholder}
+                  value={draft.displayName}
+                  onChangeText={setDisplayName}
+                  placeholder={t.onboarding.namePlaceholder}
                   placeholderTextColor={colors.textMuted}
-                  keyboardType="decimal-pad"
-                  accessibilityLabel={t.onboarding.landLabel}
                   style={[styles.input, { fontFamily: active.sansSemi }]}
                 />
               </View>
+              <View style={styles.field}>
+                <Text style={[styles.label, { fontFamily: active.sansSemi }]}>
+                  {t.onboarding.provinceLabel}
+                </Text>
+                <TextInput
+                  value={draft.province}
+                  onChangeText={setProvince}
+                  placeholder={t.onboarding.provincePlaceholder}
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.input, { fontFamily: active.sansSemi }]}
+                />
+              </View>
+              <Text style={[styles.note, { fontFamily: active.sans }]}>
+                {t.onboarding.findNoGps}
+              </Text>
             </Enter>
           </ScrollView>
         </OnboardingShell>
@@ -98,9 +89,8 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     color: colors.textSecondary,
   },
-  list: { gap: spacing.sm },
-  land: { gap: spacing.sm, marginTop: spacing.sm },
-  landLabel: { ...typography.label },
+  field: { gap: spacing.sm },
+  label: { ...typography.label },
   input: {
     minHeight: Math.max(touchTarget + 12, 56),
     borderRadius: radius.lg,
@@ -108,7 +98,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.bgElevated,
     paddingHorizontal: spacing.md,
-    fontSize: 20,
+    fontSize: 18,
     color: colors.text,
+  },
+  note: {
+    ...typography.caption,
+    color: colors.textMuted,
   },
 });
