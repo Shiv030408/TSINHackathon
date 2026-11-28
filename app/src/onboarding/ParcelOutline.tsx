@@ -16,37 +16,50 @@ type Props = {
   label: string;
   active: boolean;
   box: { x: number; y: number; width: number; height: number };
-  onPress: () => void;
+  /** Omit for display-only (Home). */
+  onPress?: () => void;
 };
 
 export function ParcelOutline({ label, active, box, onPress }: Props) {
   const { fonts: activeFonts } = useAppFonts();
 
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[
-        styles.box,
-        {
-          left: `${box.x * 100}%` as unknown as number,
-          top: `${box.y * 100}%` as unknown as number,
-          width: `${box.width * 100}%` as unknown as number,
-          height: `${box.height * 100}%` as unknown as number,
-          borderColor: active ? DASH_ACTIVE : DASH,
-          backgroundColor: active ? MINT_FILL_ACTIVE : MINT_FILL,
-        },
-      ]}>
-      <View style={styles.labelWrap} pointerEvents="none">
-        <Text
-          numberOfLines={2}
-          style={[
-            styles.label,
-            { fontFamily: activeFonts.sansSemi },
-            active && styles.labelActive,
-          ]}>
-          {label}
-        </Text>
+  const boxStyle = [
+    styles.box,
+    {
+      left: `${box.x * 100}%` as unknown as number,
+      top: `${box.y * 100}%` as unknown as number,
+      width: `${box.width * 100}%` as unknown as number,
+      height: `${box.height * 100}%` as unknown as number,
+      borderColor: active ? DASH_ACTIVE : DASH,
+      backgroundColor: active ? MINT_FILL_ACTIVE : MINT_FILL,
+    },
+  ];
+
+  const labelNode = (
+    <View style={styles.labelWrap} pointerEvents="none">
+      <Text
+        numberOfLines={2}
+        style={[
+          styles.label,
+          { fontFamily: activeFonts.sansSemi },
+          active && styles.labelActive,
+        ]}>
+        {label}
+      </Text>
+    </View>
+  );
+
+  if (!onPress) {
+    return (
+      <View pointerEvents="none" style={boxStyle}>
+        {labelNode}
       </View>
+    );
+  }
+
+  return (
+    <Pressable onPress={onPress} style={boxStyle}>
+      {labelNode}
     </Pressable>
   );
 }

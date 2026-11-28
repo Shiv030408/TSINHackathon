@@ -15,6 +15,7 @@ export const th = {
     farmSetup: 'ตั้งค่าฟาร์ม',
     fieldsArea: '{fields} แปลง · {rai} ไร่',
     statusReady: 'ภาพรวมฟาร์ม',
+    noSatellite: 'เพิ่มรูปฟาร์ม',
     goHarvest: 'ผลผลิต',
     goFairPrice: 'ราคาเป็นธรรม',
     goAssets: 'ทรัพย์สิน',

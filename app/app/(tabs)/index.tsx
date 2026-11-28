@@ -11,6 +11,7 @@ import { router } from 'expo-router';
 import { client, seedData } from '@/src/api/client';
 import { BrandHeader } from '@/src/components/BrandHeader';
 import { ErrorState } from '@/src/components/ErrorState';
+import { FarmImageOverlay } from '@/src/components/FarmImageOverlay';
 import { Money } from '@/src/components/Money';
 import { Enter, StaticEnter } from '@/src/components/motion';
 import { ScreenBackground } from '@/src/components/ScreenBackground';
@@ -19,6 +20,7 @@ import { ScreenTopBar } from '@/src/components/ScreenTopBar';
 import { useFarmer } from '@/src/farmer/FarmerContext';
 import { localize } from '@/src/i18n';
 import { useLanguage } from '@/src/i18n/LanguageContext';
+import { DEMO_FARM_PARCELS, DEMO_SATELLITE_SOURCE } from '@/src/onboarding/demoFarm';
 import { useOnboarding } from '@/src/onboarding/OnboardingContext';
 import { parcelTotals } from '@/src/onboarding/storage';
 import {
@@ -50,10 +52,18 @@ export default function HomeScreen() {
   const { t, lang } = useLanguage();
   const { farmerId, summary: sharedSummary } = useFarmer();
   const { profile, reopenOnboarding } = useOnboarding();
-  const farmTotals = useMemo(
-    () => parcelTotals(profile?.parcels ?? []),
-    [profile?.parcels],
-  );
+
+  const farmParcels = useMemo(() => {
+    if (profile?.parcels?.length) return profile.parcels;
+    return DEMO_FARM_PARCELS;
+  }, [profile?.parcels]);
+
+  const farmImage = useMemo(() => {
+    if (profile?.satelliteUri) return { uri: profile.satelliteUri };
+    return DEMO_SATELLITE_SOURCE;
+  }, [profile?.satelliteUri]);
+
+  const farmTotals = useMemo(() => parcelTotals(farmParcels), [farmParcels]);
 
   // Prefer local seed immediately — never blank-wait on Render cold start.
   const [summary, setSummary] = useState<FarmerSummary | null>(
@@ -126,7 +136,7 @@ export default function HomeScreen() {
   }, [loadCore, loadInsights]);
 
   const statusLine = useMemo(() => {
-    if (profile?.parcels?.length) {
+    if (farmTotals.fields > 0) {
       return t.home.fieldsArea
         .replace('{fields}', String(farmTotals.fields))
         .replace('{rai}', String(farmTotals.area_rai || '—'));
@@ -150,7 +160,6 @@ export default function HomeScreen() {
     farmTotals.fields,
     insights?.cards,
     lang,
-    profile?.parcels?.length,
     shortfall,
     t.home.fieldsArea,
     t.home.statusReady,
@@ -228,29 +237,42 @@ export default function HomeScreen() {
           </View>
         </StaticEnter>
 
-        <Enter delayMs={40}>
+        <Enter delayMs={30}>
+          <FarmImageOverlay
+            imageSource={farmImage}
+            parcels={farmParcels}
+            labelFor={(p) => t.onboarding.plotCrops[p.crop]}
+            emptyLabel={t.home.noSatellite}
+          />
+        </Enter>
+
+        <Enter delayMs={60}>
           <View style={styles.overview} accessibilityRole="summary">
-            <Text style={styles.overviewLabel}>{t.home.netWorth}</Text>
-            {assets ? (
-              <Money amount={assets.net_worth_thb} fit style={styles.heroMoney} />
-            ) : (
-              <View style={styles.moneySkeleton} />
-            )}
-            <View style={styles.cashRow}>
-              <Text style={styles.cashLabel}>{t.home.cash}</Text>
-              {summary ? (
-                <Money amount={summary.cash_on_hand_thb} fit style={styles.cashMoney} />
-              ) : (
-                <View style={styles.cashSkeleton} />
-              )}
+            <View style={styles.statRow}>
+              <View style={styles.stat}>
+                <Text style={styles.statLabel}>{t.home.netWorth}</Text>
+                {assets ? (
+                  <Money amount={assets.net_worth_thb} fit style={styles.statMoney} />
+                ) : (
+                  <View style={styles.moneySkeleton} />
+                )}
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.statLabel}>{t.home.cash}</Text>
+                {summary ? (
+                  <Money amount={summary.cash_on_hand_thb} fit style={styles.statMoney} />
+                ) : (
+                  <View style={styles.cashSkeleton} />
+                )}
+              </View>
             </View>
-            <Text style={styles.status} numberOfLines={2}>
+            <Text style={styles.status} numberOfLines={1}>
               {statusLine}
             </Text>
           </View>
         </Enter>
 
-        <Enter delayMs={80}>
+        <Enter delayMs={90}>
           <View style={styles.actions}>
             {actions.map((action) => (
               <Pressable
@@ -310,61 +332,50 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     ...continuous,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.md,
     gap: spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSoft,
     ...shadows.soft,
   },
-  overviewLabel: {
+  statRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  stat: {
+    flex: 1,
+    gap: 2,
+    minWidth: 0,
+  },
+  statLabel: {
     ...typography.caption,
     color: colors.textSecondary,
     fontSize: 13,
   },
-  heroMoney: {
+  statMoney: {
     fontFamily: fonts.money,
-    fontSize: 34,
-    lineHeight: 41,
-    letterSpacing: 0.2,
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: 0.1,
     color: colors.primary,
   },
   moneySkeleton: {
-    height: 41,
-    width: '55%',
+    height: 28,
+    width: '70%',
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  cashRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  cashLabel: {
-    ...typography.caption,
-    color: colors.textMuted,
-  },
-  cashMoney: {
-    fontFamily: fonts.money,
-    fontSize: 17,
-    lineHeight: 22,
-    color: colors.text,
-    flexShrink: 1,
-    textAlign: 'right',
-  },
   cashSkeleton: {
-    height: 18,
-    width: 88,
+    height: 28,
+    width: '55%',
     borderRadius: radius.sm,
     backgroundColor: colors.surfaceMuted,
   },
   status: {
     ...typography.body,
     color: colors.textSecondary,
-    fontSize: 15,
-    lineHeight: 20,
-    marginTop: spacing.xs,
+    fontSize: 14,
+    lineHeight: 18,
   },
   actions: {
     flexDirection: 'row',
